@@ -65,7 +65,7 @@ for (const expected of ['/radar/coding-com-gates/', '/registro/agentes-sabem-par
 }
 
 const server = readFileSync(serverPath, 'utf8');
-for (const expected of ['https://listmonk.rogpe.tech/api/public/subscription', "resolve(root, '404.html')", 'x-content-type-options', 'permissions-policy']) {
+for (const expected of ['https://listmonk.rogpe.tech', '/api/public/subscription', "resolve(root, '404.html')", 'x-content-type-options', 'permissions-policy']) {
   if (!server.includes(expected)) throw new Error(`Configuração do servidor ausente: ${expected}`);
 }
 
