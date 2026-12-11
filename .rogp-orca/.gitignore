@@ -1,0 +1,6 @@
+# The checkout's bootstrap and immutable pin are versioned. Generated support and
+# local context (including receipts and profile pins) belong to this checkout.
+*
+!.gitignore
+!install-context.py
+!context-kit.json
