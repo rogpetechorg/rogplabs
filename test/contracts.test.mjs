@@ -42,7 +42,7 @@ test('HTTP intake, duplicate, consent, newsletter isolation, routing and static 
   const dir = await mkdtemp(join(tmpdir(), 'labs-http-')); let server; let subscriptionPosts = 0;
   try {
     await writeFile(join(dir, 'sitemap.xml'), '<urlset><url><loc>https://rogplabs.rogpe.tech/</loc></url></urlset>'); await writeFile(join(dir, 'index.html'), '<h1>Labs</h1>'); await writeFile(join(dir, '404.html'), '<h1>404</h1>');
-    const app = await createApp({ root: dir, dataDir: join(dir, 'data'), config: {}, request: async (url, init) => { if (url.endsWith('/subscription/form')) return new Response('<input value="00329d73-0df1-435b-ab44-ee105ec9b6a7">'); subscriptionPosts++; assert.deepEqual(JSON.parse(init.body).list_uuids, ['00329d73-0df1-435b-ab44-ee105ec9b6a7']); return Response.json({}); } });
+    const app = await createApp({ root: dir, dataDir: join(dir, 'data'), config: {}, request: async (url, init) => { if (url.endsWith('/api/public/lists')) return Response.json([{ uuid: '00329d73-0df1-435b-ab44-ee105ec9b6a7' }]); subscriptionPosts++; assert.deepEqual(JSON.parse(init.body).list_uuids, ['00329d73-0df1-435b-ab44-ee105ec9b6a7']); return Response.json({}); } });
     server = app.server; await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); const base = `http://127.0.0.1:${server.address().port}`;
     const id = randomUUID(), init = { method: 'POST', headers: { 'content-type': 'application/json', 'x-idempotency-key': id }, body: JSON.stringify(valid) };
     const first = await fetch(base + '/api/leads', init); assert.equal(first.status, 201); const result = await first.json(); assert.match(result.reference, /^LABS-/); assert.equal(JSON.stringify(result).includes(valid.email), false);
@@ -66,7 +66,7 @@ test('newsletter fails closed if its own public list is missing', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'labs-newsletter-')); let server; let posts = 0;
   try {
     await writeFile(join(dir, 'sitemap.xml'), '<urlset/>');
-    const app = await createApp({root:dir, dataDir:join(dir,'data'), config:{}, request:async (_url, init) => { if(init.method === 'POST') posts++; return new Response('<input value="another-brand">'); }});
+    const app = await createApp({root:dir, dataDir:join(dir,'data'), config:{}, request:async (_url, init) => { if(init.method === 'POST') posts++; return Response.json([{ uuid: randomUUID() }]); }});
     server=app.server; await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const r=await fetch(`http://127.0.0.1:${server.address().port}/api/newsletter/subscribe`,{method:'POST',headers:{'content-type':'application/json','x-idempotency-key':randomUUID()},body:JSON.stringify({emailConsent:true,email:valid.email})});
     assert.equal(r.status,503); assert.equal(posts,0);
@@ -98,7 +98,7 @@ test('newsletter holds ambiguous upstream effects and rejects the production lis
     await writeFile(join(dir, 'sitemap.xml'), '<urlset/>');
     const config = { PUBLIC_ORIGIN: 'https://labs-stage.test', NEWSLETTER_LIST_UUID: productionList };
     const request = async (_url, init) => {
-      if (!init.method) return new Response(`<input value="${stageList}">`);
+      if (!init.method) return Response.json([{ uuid: stageList }]);
       posts++;
       submittedLists = JSON.parse(init.body).list_uuids;
       throw new Error('lost upstream response');
@@ -125,6 +125,39 @@ test('newsletter holds ambiguous upstream effects and rejects the production lis
     assert.deepEqual(await (await fetch(endpoint, init)).json(), receipt);
     assert.equal(posts, 1);
     assert.deepEqual(submittedLists, [stageList]);
+  } finally {
+    if (server?.listening) await new Promise(resolve => server.close(resolve));
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('newsletter never replays an accepted receipt from another list or posts again', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'labs-newsletter-scope-'));
+  let server;
+  try {
+    await writeFile(join(dir, 'sitemap.xml'), '<urlset/>');
+    const config = { PUBLIC_ORIGIN: 'https://labs-stage.test', NEWSLETTER_LIST_UUID: randomUUID() };
+    let providerReads = 0;
+    const app = await createApp({
+      root: dir,
+      dataDir: join(dir, 'data'),
+      config,
+      request: async () => { providerReads++; return Response.json([]); },
+    });
+    const id = randomUUID();
+    await app.storage.create('newsletter', {
+      id, reference: 'LABS-N-SCOPE', state: 'accepted', scope: 'different-list', createdAt: new Date().toISOString(),
+    });
+    server = app.server;
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const result = await fetch(`http://127.0.0.1:${server.address().port}/api/newsletter/subscribe`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-idempotency-key': id },
+      body: JSON.stringify({ email: valid.email, emailConsent: true }),
+    });
+    assert.equal(result.status, 409);
+    assert.deepEqual(await result.json(), { error: 'confirmation_unknown', reference: 'LABS-N-SCOPE' });
+    assert.equal(providerReads, 0);
   } finally {
     if (server?.listening) await new Promise(resolve => server.close(resolve));
     await rm(dir, { recursive: true, force: true });

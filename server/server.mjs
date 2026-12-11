@@ -27,13 +27,15 @@ export async function createApp({ root = resolve('dist'), dataDir = process.env.
   const stageList = config.NEWSLETTER_LIST_UUID;
   const newsletterList = production ? productionList : UUID.test(stageList || '') && stageList !== productionList ? stageList : '';
   const newsletterBase = (config.NEWSLETTER_BASE_URL || 'https://listmonk.rogpe.tech').replace(/\/$/, '');
+  const newsletterScope = createHash('sha256').update(JSON.stringify([publicOrigin, newsletterBase, newsletterList])).digest('hex');
   let newsletterAvailable = false, newsletterCheckedAt = 0;
   async function newsletterReady() {
     if (!newsletterList) return false;
     if (Date.now() - newsletterCheckedAt < 60000) return newsletterAvailable;
     try {
-      const response = await request(`${newsletterBase}/subscription/form`, { signal: AbortSignal.timeout(5000) });
-      newsletterAvailable = response.ok && (await response.text()).includes(`value="${newsletterList}"`);
+      const response = await request(`${newsletterBase}/api/public/lists`, { signal: AbortSignal.timeout(5000) });
+      const lists = response.ok ? await response.json() : null;
+      newsletterAvailable = Array.isArray(lists) && lists.some(list => list?.uuid === newsletterList);
     } catch { newsletterAvailable = false; }
     newsletterCheckedAt = Date.now();
     return newsletterAvailable;
@@ -76,13 +78,13 @@ export async function createApp({ root = resolve('dist'), dataDir = process.env.
           if (input.emailConsent !== true) return json(res, 422, { error: 'email_consent_required' });
           const id = String(req.headers['x-idempotency-key'] || '');
           if (!UUID.test(id)) return json(res, 400, { error: 'idempotency_key' });
-          const replyWithReceipt = receipt => receipt.state === 'accepted'
+          const replyWithReceipt = receipt => receipt.scope === newsletterScope && receipt.state === 'accepted'
             ? json(res, 202, { status: 'confirmation_required', reference: receipt.reference })
             : json(res, 409, { error: 'confirmation_unknown', reference: receipt.reference });
           const existing = await storage.get('newsletter', id);
           if (existing) return replyWithReceipt(existing);
           if (!await newsletterReady()) return json(res, 503, { error: 'newsletter_unavailable' });
-          const receipt = { id, reference: `LABS-N-${id.slice(0, 8).toUpperCase()}`, state: 'pending', createdAt: new Date().toISOString() };
+          const receipt = { id, scope: newsletterScope, reference: `LABS-N-${id.slice(0, 8).toUpperCase()}`, state: 'pending', createdAt: new Date().toISOString() };
           if (!await storage.create('newsletter', receipt)) return replyWithReceipt(await storage.get('newsletter', id));
           try {
             const response = await request(`${newsletterBase}/api/public/subscription`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: input.email.trim().toLowerCase(), list_uuids: [newsletterList] }), signal: AbortSignal.timeout(15000) });

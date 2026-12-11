@@ -54,7 +54,7 @@ Discussões abertas ficam no [GitHub Discussions](https://github.com/rogpetechor
 
 O formulário exige autorização para o briefing e envia a inscrição para `/api/newsletter/subscribe`. O servidor usa a lista pública de produção do Labs no domínio oficial. Um `PUBLIC_ORIGIN` de homologação exige `NEWSLETTER_LIST_UUID` próprio e recusa o UUID de produção. Configure `NEWSLETTER_BASE_URL` no servidor conforme o ambiente.
 
-Antes de enviar, o backend verifica se a lista aparece no formulário público do provedor. A lista precisa ser provisionada como duplo opt-in no Listmonk. O recibo `LABS-N-…` registra a solicitação. A confirmação ocorre pelo e-mail do Listmonk. Uma resposta incerta mantém o mesmo recibo e não repete o envio. Conferir o efeito com o operador da lista antes do reenvio. Recibos locais sem e-mail expiram após 30 dias.
+Antes de enviar, o backend verifica se a lista aparece na API de listas públicas do provedor. A lista precisa ser provisionada como duplo opt-in no Listmonk. O recibo `LABS-N-…` registra a solicitação. A confirmação ocorre pelo e-mail do Listmonk. Uma resposta incerta mantém o mesmo recibo e não repete o envio. Conferir o efeito com o operador da lista antes do reenvio. Recibos locais sem e-mail expiram após 30 dias.
 
 O Listmonk administra a confirmação e o descadastro. A homologação precisa provar confirmação, duplicatas, reenvio e descadastro com a lista de teste e uma caixa autorizada. [API oficial do Listmonk](https://listmonk.app/docs/apis/subscribers/)
 

@@ -34,3 +34,9 @@ Public endpoints checked on 2026-12-10. [Live site](https://rogplabs.rogpe.tech/
 | Deployment | External blocker | Docker still denies socket access. No authorized staging Listmonk list, test mailbox, Twenty tenant or gateway receipt has been supplied in this execution. Deploy and rollback remain gated. |
 
 Workspace result for item 3 is in `.launch-local/continuity-final.log`. Nine contracts and the 17-page build passed. Chromium passed nine widths, keyboard navigation, the phone format check, the persisted contact and newsletter fixture receipts, and consented UTM attribution across navigation. Home and contact reported zero axe A/AA violations. Chromium logged zero page errors. The test excluded the submitted phone, free-text values and raw campaign string from telemetry.
+
+## QA-7 · 2026-12-11
+
+The QA-7 authorized mailbox is available for a single confirmation after the staging list and send history are verified. The public Listmonk API returned three active lists and zero Labs matches. Neither candidate staging hostname presented a trusted TLS certificate, and this workspace exposed no authenticated Listmonk administration or mailbox search. The Gmail connector search did not return results because the call failed. No upstream subscription request was sent.
+
+The backend now checks the exact configured UUID in Listmonk’s public lists API. Receipts are scoped to the origin, provider base and list UUID. An old or mismatched receipt remains unresolved and cannot trigger another POST with the same key. Resume once the Labs staging list, double opt-in settings and prior send history can be verified.
