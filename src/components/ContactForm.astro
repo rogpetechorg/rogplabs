@@ -1,11 +1,19 @@
-<form class="request-form contact-form" data-contact-form novalidate>
+<form class="request-form contact-form" method="post" action="/api/leads" data-contact-form novalidate>
   <label for="contact-name">Nome</label><input id="contact-name" name="name" autocomplete="name" required maxlength="120" />
   <label for="contact-email">E-mail</label><input id="contact-email" name="email" type="email" autocomplete="email" required maxlength="180" />
+  <label for="contact-whatsapp">WhatsApp (obrigatório para retorno por WhatsApp)</label>
+  <input id="contact-whatsapp" name="whatsapp" type="tel" autocomplete="tel" pattern="[+][1-9][0-9]{7,14}" maxlength="16" aria-describedby="contact-whatsapp-help" />
+  <p id="contact-whatsapp-help" class="form-note">Digite o código do país e o número sem espaços, como +5511999999999.</p>
   <label for="contact-company">Empresa ou organização (opcional)</label><input id="contact-company" name="company" autocomplete="organization" maxlength="160" />
   <label for="contact-interest">Sobre o que vamos conversar?</label><select id="contact-interest" name="interest" required><option value="">Selecione</option><option value="partnership">Parceria com o laboratório</option><option value="experiment">Experimento ou projeto</option><option value="training">Interesse em capacitação</option><option value="other">Outro assunto</option></select>
   <label for="contact-context">Contexto</label><textarea id="contact-context" name="context" rows="5" minlength="20" maxlength="4000" required></textarea>
   <div class="contact-trap" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off" /></label></div>
-  <label class="contact-consent"><input type="checkbox" name="consent" required /> <span>Aceito o tratamento destes dados para receber retorno. <a href="/privacidade/">Política de privacidade</a>.</span></label>
+  <fieldset>
+    <legend>Como podemos responder? Escolha pelo menos um canal.</legend>
+    <label class="contact-consent"><input type="checkbox" name="emailConsent" /> <span>Autorizo o retorno por e-mail.</span></label>
+    <label class="contact-consent"><input type="checkbox" name="whatsappConsent" /> <span>Autorizo o retorno por WhatsApp.</span></label>
+  </fieldset>
+  <p class="form-note"><a href="/privacidade/">Política de privacidade</a></p>
   <button class="button button-primary" type="submit">Enviar contexto</button><p class="form-message" data-contact-message role="status" aria-live="polite"></p>
   <p class="form-note">O envio registra uma solicitação. Escopo, disponibilidade, prazo e condições serão definidos na conversa.</p>
 </form>
@@ -13,15 +21,26 @@
   document.querySelectorAll<HTMLFormElement>('[data-contact-form]').forEach(form => {
     let key = crypto.randomUUID(); let pending = false;
     const signal = (phase: string, reason?: string) => document.dispatchEvent(new CustomEvent('rogplabs:form', { detail: { form: 'contact', phase, reason } }));
+    const emailConsent = form.querySelector<HTMLInputElement>('[name=emailConsent]')!;
+    const whatsappConsent = form.querySelector<HTMLInputElement>('[name=whatsappConsent]')!;
+    const whatsapp = form.querySelector<HTMLInputElement>('[name=whatsapp]')!;
+    const validateChannels = () => {
+      whatsapp.required = whatsappConsent.checked;
+      emailConsent.setCustomValidity(emailConsent.checked || whatsappConsent.checked ? '' : 'Escolha pelo menos um canal de retorno.');
+    };
+    emailConsent.addEventListener('change', validateChannels);
+    whatsappConsent.addEventListener('change', validateChannels);
     form.addEventListener('submit', async event => {
-      event.preventDefault(); if (pending || !form.reportValidity()) return;
+      event.preventDefault();
+      validateChannels();
+      if (pending || !form.reportValidity()) return;
       const button = form.querySelector<HTMLButtonElement>('button[type=submit]')!, message = form.querySelector<HTMLElement>('[data-contact-message]')!;
       pending = true; button.disabled = true; button.textContent = 'Enviando…'; message.textContent = ''; signal('submit');
       try {
         const data = Object.fromEntries(new FormData(form));
-        const response = await fetch('/api/leads', { method: 'POST', headers: { 'content-type': 'application/json', 'x-idempotency-key': key }, body: JSON.stringify({ ...data, consent: form.querySelector<HTMLInputElement>('[name=consent]')!.checked }) });
+        const response = await fetch('/api/leads', { method: 'POST', headers: { 'content-type': 'application/json', 'x-idempotency-key': key }, body: JSON.stringify({ ...data, emailConsent: emailConsent.checked, whatsappConsent: whatsappConsent.checked }) });
         const result = await response.json(); if (!response.ok || !result.reference) throw new Error('server');
-        message.textContent = `Recebemos seu contexto. Protocolo: ${result.reference}.`; form.reset(); key = crypto.randomUUID(); signal('success');
+        message.textContent = `Recebemos seu contexto. Protocolo: ${result.reference}.`; form.reset(); validateChannels(); key = crypto.randomUUID(); signal('success');
       } catch { message.textContent = 'Não foi possível confirmar o registro agora. Seus dados foram mantidos; tente novamente.'; signal('error', 'server'); }
       finally { pending = false; button.disabled = false; button.textContent = 'Enviar contexto'; }
     });

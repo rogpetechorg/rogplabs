@@ -22,3 +22,15 @@ Baseline `6f612bd6fed78241ce67c3b44abe603bcdd547ef` on `origin/main`. Profile [r
 Workspace evidence is in `.launch-local/stage-final.log` and `.launch-local/artifacts/`. Staging is the built Astro site on the real Node app with loopback-only binding and temporary data. The newsletter upstream is a fixture. The browser contact journey proves local intake; the contract suite covers simulated upstream delivery.
 
 Public endpoints checked on 2026-12-10. [Live site](https://rogplabs.rogpe.tech/) · [YouTube handle](https://www.youtube.com/@rogpLabs) · [YouTube channel ID](https://www.youtube.com/channel/UCIZEqdzCZVFv5SCtVc78gJA) · [Discussions](https://github.com/rogpetechorg/rogplabs/discussions)
+
+## Continuity item 3 · 2026-12-11
+
+| Check | Status | Evidence and next action |
+| --- | --- | --- |
+| Offer and community | Preview | Profile decisions `ROGPLABS-20261207-Q09`, `Q10` and `Q13`. Home prioritizes participation and links the existing free discussion surface. The Clinic has its own page with the approved pilot format, conditional availability and a contact CTA. |
+| Private intake | Local | Native name, email and phone validation, separate reply permissions and a persisted receipt. Twenty receives only the authorized reply details using its existing fields. Confirm destination validation on the authorized staging tenant, including WhatsApp-only records. |
+| Listmonk | External blocker | Both the public subscription form and `GET /api/public/lists` omit the existing Labs UUID. Staging refuses the production UUID and requires its own configuration. Provider confirmation, address-level deduplication, resend, revocation and unsubscribe await the authorized staging list and mailbox. Local receipt tests cover repeated requests and ambiguous upstream responses without repeating the effect. |
+| Attribution and activation | Partial | Source and medium are allowlisted and retained in the tab after measurement consent. Contact receipt is locally observable. Gateway delivery, confirmed opt-in and downstream activation await destination access. |
+| Deployment | External blocker | Docker still denies socket access. No authorized staging Listmonk list, test mailbox, Twenty tenant or gateway receipt has been supplied in this execution. Deploy and rollback remain gated. |
+
+Workspace result for item 3 is in `.launch-local/continuity-final.log`. Nine contracts and the 17-page build passed. Chromium passed nine widths, keyboard navigation, the phone format check, the persisted contact and newsletter fixture receipts, and consented UTM attribution across navigation. Home and contact reported zero axe A/AA violations. Chromium logged zero page errors. The test excluded the submitted phone, free-text values and raw campaign string from telemetry.

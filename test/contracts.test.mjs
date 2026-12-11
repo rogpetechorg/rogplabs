@@ -39,10 +39,10 @@ test('gateway signature and dimensions belong to Labs', async () => {
   await deliverEvent(record, { EVENT_GATEWAY_URL: 'https://gateway.test', EVENT_GATEWAY_SOURCE: 'urn:rogpe:rogplabs:production', EVENT_GATEWAY_KEY: 'x'.repeat(32) }, async (url, init) => { const payload = JSON.parse(init.body); assert.equal(payload.data.brand, 'rogpLabs'); assert.match(init.headers['x-rogpe-signature'], /^v1=[0-9a-f]{64}$/); return new Response('{}', { status: 202 }); });
 });
 test('HTTP intake, duplicate, consent, newsletter isolation, routing and static errors', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'labs-http-')); let server;
+  const dir = await mkdtemp(join(tmpdir(), 'labs-http-')); let server; let subscriptionPosts = 0;
   try {
     await writeFile(join(dir, 'sitemap.xml'), '<urlset><url><loc>https://rogplabs.rogpe.tech/</loc></url></urlset>'); await writeFile(join(dir, 'index.html'), '<h1>Labs</h1>'); await writeFile(join(dir, '404.html'), '<h1>404</h1>');
-    const app = await createApp({ root: dir, dataDir: join(dir, 'data'), config: {}, request: async (url, init) => { if (url.endsWith('/subscription/form')) return new Response('<input value="00329d73-0df1-435b-ab44-ee105ec9b6a7">'); assert.deepEqual(JSON.parse(init.body).list_uuids, ['00329d73-0df1-435b-ab44-ee105ec9b6a7']); return Response.json({}); } });
+    const app = await createApp({ root: dir, dataDir: join(dir, 'data'), config: {}, request: async (url, init) => { if (url.endsWith('/subscription/form')) return new Response('<input value="00329d73-0df1-435b-ab44-ee105ec9b6a7">'); subscriptionPosts++; assert.deepEqual(JSON.parse(init.body).list_uuids, ['00329d73-0df1-435b-ab44-ee105ec9b6a7']); return Response.json({}); } });
     server = app.server; await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); const base = `http://127.0.0.1:${server.address().port}`;
     const id = randomUUID(), init = { method: 'POST', headers: { 'content-type': 'application/json', 'x-idempotency-key': id }, body: JSON.stringify(valid) };
     const first = await fetch(base + '/api/leads', init); assert.equal(first.status, 201); const result = await first.json(); assert.match(result.reference, /^LABS-/); assert.equal(JSON.stringify(result).includes(valid.email), false);
@@ -50,7 +50,14 @@ test('HTTP intake, duplicate, consent, newsletter isolation, routing and static 
     assert.equal((await app.storage.get('leads', id)).brand, 'rogpLabs');
     assert.equal((await fetch(base + '/api/leads', { ...init, headers: { ...init.headers, origin: 'https://evil.test' } })).status, 403);
     assert.equal((await fetch(base + '/api/events', { ...init, body: '{}' })).status, 422);
-    assert.equal((await fetch(base + '/api/newsletter/subscribe', { ...init, body: JSON.stringify({ email: valid.email, list_uuids: ['other'] }) })).status, 202);
+    assert.equal((await fetch(base + '/api/newsletter/subscribe', { ...init, body: JSON.stringify({ email: valid.email }) })).status, 422);
+    const newsletter = { ...init, body: JSON.stringify({ emailConsent: true, email: valid.email, list_uuids: ['other'] }) };
+    const accepted = await fetch(base + '/api/newsletter/subscribe', newsletter);
+    assert.equal(accepted.status, 202);
+    const receipt = await accepted.json();
+    assert.match(receipt.reference, /^LABS-N-/);
+    assert.deepEqual(await (await fetch(base + '/api/newsletter/subscribe', newsletter)).json(), receipt);
+    assert.equal(subscriptionPosts, 1);
     assert.equal((await fetch(base + '/missing')).status, 404); assert.equal((await fetch(base + '/', { method: 'HEAD' })).status, 200);
   } finally { if (server) await new Promise(resolve => server.close(resolve)); await rm(dir, { recursive: true, force: true }); }
 });
@@ -61,7 +68,65 @@ test('newsletter fails closed if its own public list is missing', async () => {
     await writeFile(join(dir, 'sitemap.xml'), '<urlset/>');
     const app = await createApp({root:dir, dataDir:join(dir,'data'), config:{}, request:async (_url, init) => { if(init.method === 'POST') posts++; return new Response('<input value="another-brand">'); }});
     server=app.server; await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-    const r=await fetch(`http://127.0.0.1:${server.address().port}/api/newsletter/subscribe`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:valid.email})});
+    const r=await fetch(`http://127.0.0.1:${server.address().port}/api/newsletter/subscribe`,{method:'POST',headers:{'content-type':'application/json','x-idempotency-key':randomUUID()},body:JSON.stringify({emailConsent:true,email:valid.email})});
     assert.equal(r.status,503); assert.equal(posts,0);
   } finally { if(server) await new Promise(resolve=>server.close(resolve)); await rm(dir,{recursive:true,force:true}); }
+});
+
+test('contact records independent reply permissions and withholds unapproved channels from Twenty', () => {
+  const whatsapp = '+5511999999999';
+  const id = randomUUID();
+  const whatsappOnly = intake({ ...valid, emailConsent: false, whatsappConsent: true, whatsapp }, id);
+  assert.equal(whatsappOnly.whatsapp, whatsapp);
+  assert.equal(crmPayload(whatsappOnly).contactEmail, '');
+  assert.match(crmPayload(whatsappOnly).context, /WhatsApp autorizado/);
+  const emailOnly = intake({ ...valid, emailConsent: true, whatsappConsent: false, whatsapp }, id);
+  assert.equal(emailOnly.whatsapp, '');
+  assert.equal(crmPayload(emailOnly).contactEmail, valid.email);
+  assert.equal(intake({ ...valid, emailConsent: false, whatsappConsent: false }, id), null);
+  assert.equal(intake({ ...valid, emailConsent: false, whatsappConsent: true, whatsapp: '123' }, id), null);
+});
+
+test('newsletter holds ambiguous upstream effects and rejects the production list in a staging origin', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'labs-newsletter-receipt-'));
+  const productionList = '00329d73-0df1-435b-ab44-ee105ec9b6a7';
+  const stageList = randomUUID();
+  let posts = 0;
+  let submittedLists;
+  let server;
+  try {
+    await writeFile(join(dir, 'sitemap.xml'), '<urlset/>');
+    const config = { PUBLIC_ORIGIN: 'https://labs-stage.test', NEWSLETTER_LIST_UUID: productionList };
+    const request = async (_url, init) => {
+      if (!init.method) return new Response(`<input value="${stageList}">`);
+      posts++;
+      submittedLists = JSON.parse(init.body).list_uuids;
+      throw new Error('lost upstream response');
+    };
+    const open = async () => {
+      const app = await createApp({ root: dir, dataDir: join(dir, 'data'), config, request });
+      server = app.server;
+      await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+      return `http://127.0.0.1:${server.address().port}/api/newsletter/subscribe`;
+    };
+    const init = { method: 'POST', headers: { 'content-type': 'application/json', 'x-idempotency-key': randomUUID() }, body: JSON.stringify({ emailConsent: true, email: valid.email }) };
+    let endpoint = await open();
+    assert.equal((await fetch(endpoint, init)).status, 503);
+    assert.equal(posts, 0);
+    await new Promise(resolve => server.close(resolve));
+    config.NEWSLETTER_LIST_UUID = stageList;
+    endpoint = await open();
+    const ambiguous = await fetch(endpoint, init);
+    assert.equal(ambiguous.status, 409);
+    const receipt = await ambiguous.json();
+    assert.match(receipt.reference, /^LABS-N-/);
+    await new Promise(resolve => server.close(resolve));
+    endpoint = await open();
+    assert.deepEqual(await (await fetch(endpoint, init)).json(), receipt);
+    assert.equal(posts, 1);
+    assert.deepEqual(submittedLists, [stageList]);
+  } finally {
+    if (server?.listening) await new Promise(resolve => server.close(resolve));
+    await rm(dir, { recursive: true, force: true });
+  }
 });

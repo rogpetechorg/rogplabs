@@ -10,7 +10,7 @@ const params = new URLSearchParams(location.search);
 const sourceNames = ['google', 'bing', 'instagram', 'facebook', 'youtube', 'linkedin', 'newsletter'];
 let source = sourceNames.includes(params.get('utm_source')) ? params.get('utm_source') : params.has('utm_source') ? 'other' : 'direct';
 if (source === 'direct' && document.referrer) { try { const host = new URL(document.referrer).hostname; if (host !== location.hostname) source = sourceNames.find(name => host === `${name}.com` || host.endsWith(`.${name}.com`)) || 'referral'; } catch { /* Ignore invalid referrers. */ } }
-const medium = ['organic', 'social', 'email', 'cpc', 'paid_social', 'referral'].includes(params.get('utm_medium')) ? params.get('utm_medium') : params.has('utm_medium') ? 'other' : source === 'direct' ? 'none' : 'referral';
+let medium = ['organic', 'social', 'email', 'cpc', 'paid_social', 'referral'].includes(params.get('utm_medium')) ? params.get('utm_medium') : params.has('utm_medium') ? 'other' : source === 'direct' ? 'none' : 'referral';
 const device = innerWidth < 768 ? 'mobile' : innerWidth < 1024 ? 'tablet' : 'desktop';
 function track(name, properties = {}) {
   if (!consent) return;
@@ -21,6 +21,15 @@ function accrue() { const now = performance.now(); if (wasVisible && consent) ac
 function start() {
   session = read('sessionStorage', 'rogplabs_session');
   if (!UUID.test(session || '')) { session = crypto.randomUUID(); write('sessionStorage', 'rogplabs_session', session); }
+  const attributionKey = 'rogplabs_attribution';
+  const savedAttribution = read('sessionStorage', attributionKey);
+  if (!params.has('utm_source') && !params.has('utm_medium') && savedAttribution) {
+    const [savedSource, savedMedium] = savedAttribution.split('/');
+    const attribution = safeProperties({ source: savedSource, medium: savedMedium });
+    source = attribution.source ?? source;
+    medium = attribution.medium ?? medium;
+  }
+  write('sessionStorage', attributionKey, `${source}/${medium}`);
   last = performance.now(); active = 0; started = true; viewed.clear(); depths.clear();
   track('page_view');
   requestAnimationFrame(() => document.querySelectorAll('[data-metric-section]').forEach(element => { const box = element.getBoundingClientRect(); if (box.top < innerHeight * .8 && box.bottom > 0) { const section = element.dataset.metricSection; viewed.add(section); lastSection = section; track('section_view', { section }); } }));
@@ -32,12 +41,12 @@ const preferences = document.createElement('button'); preferences.type = 'button
 preferences.onclick = () => { dialog.hidden = false; dialog.querySelector('button').focus(); };
 function choose(allowed) {
   consent = allowed; write('localStorage', key, `${VERSION}:${allowed ? 'yes' : 'no'}`); dialog.hidden = true;
-  if (allowed) start(); else { session = ''; active = 0; forms.clear(); clear('sessionStorage', 'rogplabs_session'); }
+  if (allowed) start(); else { session = ''; active = 0; forms.clear(); clear('sessionStorage', 'rogplabs_session'); clear('sessionStorage', 'rogplabs_attribution'); }
 }
 dialog.querySelector('[data-measure-accept]').onclick = () => choose(true);
 dialog.querySelector('[data-measure-refuse]').onclick = () => choose(false);
 const saved = read('localStorage', key); if (saved === `${VERSION}:yes`) { consent = true; dialog.hidden = true; start(); } else if (saved === `${VERSION}:no`) dialog.hidden = true;
-addEventListener('storage', event => { if (event.key === key) { consent = event.newValue === `${VERSION}:yes`; if (consent) start(); else { session = ''; forms.clear(); clear('sessionStorage', 'rogplabs_session'); } } });
+addEventListener('storage', event => { if (event.key === key) { consent = event.newValue === `${VERSION}:yes`; if (consent) start(); else { session = ''; forms.clear(); clear('sessionStorage', 'rogplabs_session'); clear('sessionStorage', 'rogplabs_attribution'); } } });
 const sections = [...document.querySelectorAll('main > section, main > article, main > header')];
 sections.forEach((element, index) => element.dataset.metricSection = `s${index + 1}`);
 const observer = new IntersectionObserver(entries => {

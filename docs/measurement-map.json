@@ -92,13 +92,13 @@
       },
       {
         "target": "c12",
-        "label": "Explorar o radar →",
-        "href": "/radar/"
+        "label": "Participar da comunidade →",
+        "href": "#pedidos"
       },
       {
         "target": "c13",
-        "label": "Propor uma investigação",
-        "href": "#participar"
+        "label": "Explorar o radar",
+        "href": "/radar/"
       },
       {
         "target": "c14",
@@ -167,23 +167,23 @@
       },
       {
         "target": "c27",
-        "label": "Quando um agente precisa saber a hora de parar",
-        "href": "/registro/agentes-sabem-parar/"
-      },
-      {
-        "target": "c28",
-        "label": "↗",
-        "href": "/registro/agentes-sabem-parar/"
-      },
-      {
-        "target": "c29",
         "label": "Interfaces explicáveis entram no radar",
         "href": "/registro/interfaces-explicaveis-entram-no-radar/"
       },
       {
-        "target": "c30",
+        "target": "c28",
         "label": "↗",
         "href": "/registro/interfaces-explicaveis-entram-no-radar/"
+      },
+      {
+        "target": "c29",
+        "label": "Quando um agente precisa saber a hora de parar",
+        "href": "/registro/agentes-sabem-parar/"
+      },
+      {
+        "target": "c30",
+        "label": "↗",
+        "href": "/registro/agentes-sabem-parar/"
       },
       {
         "target": "c31",
@@ -825,65 +825,70 @@
       },
       {
         "target": "c12",
+        "label": "Clínica de Agentes de IA",
+        "href": "/clinica/"
+      },
+      {
+        "target": "c13",
         "label": "participe das Discussões",
         "href": "https://github.com/rogpetechorg/rogplabs/discussions"
       },
       {
-        "target": "c13",
+        "target": "c14",
         "label": "Política de privacidade",
         "href": "/privacidade/"
       },
       {
-        "target": "c14",
+        "target": "c15",
         "label": "Enviar contexto"
       },
       {
-        "target": "c15",
+        "target": "c16",
         "label": "rogpLabs",
         "href": "/"
       },
       {
-        "target": "c16",
+        "target": "c17",
         "label": "Radar",
         "href": "/radar/"
       },
       {
-        "target": "c17",
+        "target": "c18",
         "label": "Registro",
         "href": "/registro/"
       },
       {
-        "target": "c18",
+        "target": "c19",
         "label": "Projetos e evidências",
         "href": "/projetos/"
       },
       {
-        "target": "c19",
+        "target": "c20",
         "label": "Contato e parcerias",
         "href": "/contato/"
       },
       {
-        "target": "c20",
+        "target": "c21",
         "label": "Discussões",
         "href": "https://github.com/rogpetechorg/rogplabs/discussions"
       },
       {
-        "target": "c21",
+        "target": "c22",
         "label": "YouTube",
         "href": "https://www.youtube.com/@rogpLabs"
       },
       {
-        "target": "c22",
+        "target": "c23",
         "label": "Privacidade",
         "href": "/privacidade/"
       },
       {
-        "target": "c23",
+        "target": "c24",
         "label": "Termos",
         "href": "/termos/"
       },
       {
-        "target": "c24",
+        "target": "c25",
         "label": "Contato",
         "href": "mailto:labs@rogpe.tech"
       }
@@ -2136,6 +2141,131 @@
         "target": "c13",
         "label": "interfaces que explicam ia →",
         "href": "/radar/interfaces-que-explicam-ia/"
+      },
+      {
+        "target": "c14",
+        "label": "rogpLabs",
+        "href": "/"
+      },
+      {
+        "target": "c15",
+        "label": "Radar",
+        "href": "/radar/"
+      },
+      {
+        "target": "c16",
+        "label": "Registro",
+        "href": "/registro/"
+      },
+      {
+        "target": "c17",
+        "label": "Projetos e evidências",
+        "href": "/projetos/"
+      },
+      {
+        "target": "c18",
+        "label": "Contato e parcerias",
+        "href": "/contato/"
+      },
+      {
+        "target": "c19",
+        "label": "Discussões",
+        "href": "https://github.com/rogpetechorg/rogplabs/discussions"
+      },
+      {
+        "target": "c20",
+        "label": "YouTube",
+        "href": "https://www.youtube.com/@rogpLabs"
+      },
+      {
+        "target": "c21",
+        "label": "Privacidade",
+        "href": "/privacidade/"
+      },
+      {
+        "target": "c22",
+        "label": "Termos",
+        "href": "/termos/"
+      },
+      {
+        "target": "c23",
+        "label": "Contato",
+        "href": "mailto:labs@rogpe.tech"
+      }
+    ]
+  },
+  "/clinica/": {
+    "sections": [
+      {
+        "section": "s1",
+        "heading": "Clínica de Agentes de IA"
+      }
+    ],
+    "targets": [
+      {
+        "target": "c1",
+        "label": "rogpLabs tecnologiaem público",
+        "href": "/"
+      },
+      {
+        "target": "c2",
+        "label": "Radar",
+        "href": "/radar/"
+      },
+      {
+        "target": "c3",
+        "label": "Registro",
+        "href": "/registro/"
+      },
+      {
+        "target": "c4",
+        "label": "Projetos",
+        "href": "/projetos/"
+      },
+      {
+        "target": "c5",
+        "label": "Participar",
+        "href": "/#participar"
+      },
+      {
+        "target": "c6",
+        "label": "Receber o briefing",
+        "href": "/#newsletter"
+      },
+      {
+        "target": "c7",
+        "label": "Radar",
+        "href": "/radar/"
+      },
+      {
+        "target": "c8",
+        "label": "Registro",
+        "href": "/registro/"
+      },
+      {
+        "target": "c9",
+        "label": "Projetos",
+        "href": "/projetos/"
+      },
+      {
+        "target": "c10",
+        "label": "Participar",
+        "href": "/#participar"
+      },
+      {
+        "target": "c11",
+        "label": "Receber o briefing",
+        "href": "/#newsletter"
+      },
+      {
+        "target": "c12",
+        "label": "← Voltar ao início",
+        "href": "/"
+      },
+      {
+        "target": "c13",
+        "label": "Manifestar interesse na Clínica",
+        "href": "/contato/"
       },
       {
         "target": "c14",

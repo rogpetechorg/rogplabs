@@ -11,6 +11,7 @@ const requiredRoutes = [
   'privacidade/index.html',
   'termos/index.html',
   'contato/index.html',
+  'clinica/index.html',
   'projetos/index.html',
   'llms.txt',
   'robots.txt',

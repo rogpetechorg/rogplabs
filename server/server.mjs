@@ -22,10 +22,14 @@ export async function createApp({ root = resolve('dist'), dataDir = process.env.
   const paths = new Set([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => new URL(m[1]).pathname));
   const limits = new Map(), working = new Set();
   const publicOrigin = config.PUBLIC_ORIGIN || 'https://rogplabs.rogpe.tech';
-  const newsletterList = '00329d73-0df1-435b-ab44-ee105ec9b6a7';
+  const productionList = '00329d73-0df1-435b-ab44-ee105ec9b6a7';
+  const production = publicOrigin === 'https://rogplabs.rogpe.tech';
+  const stageList = config.NEWSLETTER_LIST_UUID;
+  const newsletterList = production ? productionList : UUID.test(stageList || '') && stageList !== productionList ? stageList : '';
   const newsletterBase = (config.NEWSLETTER_BASE_URL || 'https://listmonk.rogpe.tech').replace(/\/$/, '');
   let newsletterAvailable = false, newsletterCheckedAt = 0;
   async function newsletterReady() {
+    if (!newsletterList) return false;
     if (Date.now() - newsletterCheckedAt < 60000) return newsletterAvailable;
     try {
       const response = await request(`${newsletterBase}/subscription/form`, { signal: AbortSignal.timeout(5000) });
@@ -69,9 +73,25 @@ export async function createApp({ root = resolve('dist'), dataDir = process.env.
         const input = await body(req);
         if (url.pathname === '/api/newsletter/subscribe') {
           if (!input || typeof input.email !== 'string' || input.email.length > 180 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)) return json(res, 422, { error: 'invalid_email' });
+          if (input.emailConsent !== true) return json(res, 422, { error: 'email_consent_required' });
+          const id = String(req.headers['x-idempotency-key'] || '');
+          if (!UUID.test(id)) return json(res, 400, { error: 'idempotency_key' });
+          const replyWithReceipt = receipt => receipt.state === 'accepted'
+            ? json(res, 202, { status: 'confirmation_required', reference: receipt.reference })
+            : json(res, 409, { error: 'confirmation_unknown', reference: receipt.reference });
+          const existing = await storage.get('newsletter', id);
+          if (existing) return replyWithReceipt(existing);
           if (!await newsletterReady()) return json(res, 503, { error: 'newsletter_unavailable' });
-          const response = await request(`${newsletterBase}/api/public/subscription`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: input.email.trim(), list_uuids: [newsletterList] }), signal: AbortSignal.timeout(15000) });
-          return json(res, response.ok ? 202 : 502, response.ok ? { status: 'confirmation_required' } : { error: 'newsletter_unavailable' });
+          const receipt = { id, reference: `LABS-N-${id.slice(0, 8).toUpperCase()}`, state: 'pending', createdAt: new Date().toISOString() };
+          if (!await storage.create('newsletter', receipt)) return replyWithReceipt(await storage.get('newsletter', id));
+          try {
+            const response = await request(`${newsletterBase}/api/public/subscription`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: input.email.trim().toLowerCase(), list_uuids: [newsletterList] }), signal: AbortSignal.timeout(15000) });
+            if (response.ok) {
+              await storage.save('newsletter', { ...receipt, state: 'accepted' });
+              receipt.state = 'accepted';
+            }
+          } catch { /* The upstream effect may already exist. Keep the receipt and reconcile before retrying. */ }
+          return replyWithReceipt(receipt);
         }
         const kind = isEvent ? 'events' : 'leads';
         if (!isEvent && url.pathname !== '/api/leads') return json(res, 404, { error: 'not_found' });
