@@ -1,5 +1,5 @@
 # rogpLabs launch handoff
 
-The [acceptance matrix](../docs/launch-acceptance.md) records the verified site and channel identity, code changes, provider blockers and release gate. The source of truth is [rogpLabs r6 and YouTube r4](../docs/profile-pointer.json).
+The [acceptance matrix](../docs/launch-acceptance.md) records the verified site and channel identity, staging proof and release gates. [Draft PR #1](https://github.com/rogpetechorg/rogplabs/pull/1) carries the fixes on `launch/rogplabs-acceptance` in the main project checkout. The baseline was `6f612bd`, the tested application revision was `763bbb0`, and the [pinned profile](../docs/profile-pointer.json) is rogpLabs r6 with YouTube r4. The [editorial pilot](../docs/editorial/pilot-channel-link.md) is a draft for Rodolfo.
 
-Resume from this branch in the rogpLabs main checkout. Restore the authorized Labs Listmonk list, recover the Studio evidence and refresh the review, then verify actual staging provider delivery and rollback. Rodolfo owns the decision to release or publish.
+Resume with the authorized Labs Listmonk list, the Studio evidence and refreshed package review, then verify actual staging provider delivery and rollback. Rodolfo owns the decision to release or publish.

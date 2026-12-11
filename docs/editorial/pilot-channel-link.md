@@ -4,11 +4,11 @@ Rascunho para revisão do Rodolfo · vídeo curto de rogpLabs · destino previst
 
 ## Fala
 
-O botão dizia “Abrir o canal”. Eu cliquei e o YouTube devolveu um 404. Na página inicial, no cartão do episódio e no rodapé, o site apontava para o mesmo endereço antigo.
+O botão dizia “Abrir o canal”. Quando testamos o endereço, o YouTube devolveu um 404. Na página inicial, no cartão do episódio e no rodapé, o site apontava para o mesmo endereço antigo.
 
-Achei um endereço que respondia 200. Mas isso só prova que alguma página respondeu. Abri a página do YouTube e comparei o identificador do canal com o endereço permanente que estava registrado. Os dois mostraram o mesmo ID. Aí sim troquei o endereço nos três caminhos.
+Encontramos um endereço que respondia 200. Mas isso só prova que alguma página respondeu. Abrimos a página do YouTube e comparamos o identificador do canal com o endereço permanente que estava registrado. Os dois mostraram o mesmo ID. Aí sim trocamos o endereço nos três caminhos.
 
-Na prévia, conferi os três links na página servida pelo site. O cartão do episódio também passou a dizer que abre o canal, porque ainda falta um link para aquele episódio.
+Na prévia, conferimos os três links na página servida pelo site. O cartão do episódio também passou a dizer que abre o canal, porque ainda falta um link para aquele episódio.
 
 Se você mantém um site, escolha um link que leva para fora dele. Abra o destino e anote o que prova que você chegou à conta, ao vídeo ou ao documento certo. Conta lá nas Discussões qual link você testou e que evidência encontrou.
 
