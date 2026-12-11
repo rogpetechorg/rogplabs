@@ -1,5 +1,4 @@
 ---
-import { labsYouTubeUrl } from '../lib/content';
 import { getCollection, type CollectionEntry } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import RadarCard from '../components/RadarCard.astro';
@@ -7,7 +6,7 @@ import StateBadge from '../components/StateBadge.astro';
 import NewsletterForm from '../components/NewsletterForm.astro';
 import RequestForm from '../components/RequestForm.astro';
 import EpisodeFlow from '../components/EpisodeFlow.astro';
-import { formatDate, recommendationLabels, toIsoDate, type Recommendation } from '../lib/content';
+import { formatDate, labsYouTubeUrl, recommendationLabels, toIsoDate, type Recommendation } from '../lib/content';
 
 const radar: CollectionEntry<'radar'>[] = await getCollection('radar');
 radar.sort((a: CollectionEntry<'radar'>, b: CollectionEntry<'radar'>) => a.data.order - b.data.order);
@@ -39,7 +38,7 @@ const counts = (Object.keys(recommendationLabels) as Recommendation[]).map((reco
       </div>
       <article class="now-card">
         <div class="now-topline">
-          <span class="eyebrow">agora no laboratório</span>
+          <span class="eyebrow eyebrow-inverse">agora no laboratório</span>
           <time datetime={toIsoDate(featured.data.updatedAt)}>{formatDate(featured.data.updatedAt, 'short')}</time>
         </div>
         <StateBadge recommendation={featured.data.recommendation} />
