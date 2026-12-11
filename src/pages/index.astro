@@ -1,4 +1,5 @@
 ---
+import { labsYouTubeUrl } from '../lib/content';
 import { getCollection, type CollectionEntry } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import RadarCard from '../components/RadarCard.astro';
@@ -94,7 +95,7 @@ const counts = (Object.keys(recommendationLabels) as Recommendation[]).map((reco
         <span class="eyebrow eyebrow-inverse">youtube é parte do laboratório</span>
         <h2 id="participation-title">Cada vídeo continua depois do play.</h2>
         <p>O canal mostra o experimento. O site guarda as referências, a decisão e as perguntas que seguem abertas.</p>
-        <a class="button button-inverse" href="https://www.youtube.com/@rodolfog.peixoto" target="_blank" rel="noreferrer">Abrir o canal <span aria-hidden="true">↗</span></a>
+        <a class="button button-inverse" href={labsYouTubeUrl} target="_blank" rel="noreferrer">Abrir o canal <span aria-hidden="true">↗</span></a>
       </div>
       {currentVideo && <EpisodeFlow video={currentVideo} />}
     </div>

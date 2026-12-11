@@ -1,0 +1,16 @@
+# rogpLabs launch acceptance
+
+Baseline `6f612bd6fed78241ce67c3b44abe603bcdd547ef` on `origin/main`. Profile [rogpLabs r6, YouTube r4](profile-pointer.json). Launch remains gated on staging, rollback and Rodolfo’s review.
+
+| Check | Status | Evidence and next action |
+| --- | --- | --- |
+| Live site and profile | Verified | The live homepage, health endpoint and sitemap returned HTTP 200. Profile commit and version resolved in the read-only checkout. |
+| YouTube identity and site CTAs | Reproduced and fixed in branch | The live home used `@rodolfog.peixoto`, which returned 404. The other personal candidate `@rodolfogpeixoto` also returned 404. YouTube’s public HTML for `@rogpLabs` and the registered channel ID resolves to title **rogpLabs** and ID `UCIZEqdzCZVFv5SCtVc78gJA`. Home, episode fallback and footer now share the verified channel URL. The fallback says it opens the channel. |
+| Links and assets | Public read checks passed | Built public HTTPS link destinations resolved after redirects with the recorded YouTube defect and the intentional 404 page. Discussions returned 200. The logged-out GitHub issue entry redirects to sign-in. Live favicon and 1200×630 social PNG matched the checked-in SHA-256 values. Live mailbox delivery and authenticated issue creation remain unverified. |
+| Newsletter | Provider blocked | The public Listmonk form omits the configured Labs list. The service fails closed in this state. Recover the intended list and run an authorized double opt-in test before release. |
+| Brand and editorial | Located | [Source-based method and Studio workflow](editorial/WORKFLOW.md). The planned primary community CTA and the existing Discussions destination are recorded with their respective scope. |
+| Studio manifests | Package blocked | Read-only check of the T01 package at Studio `6491ea12` rejected three absent authorship evidence files and an expired review. The historical Labs Shorts batch has 32 distinct slots and all bridge descriptions match their related-video IDs. This checks file consistency. Studio delivery and link persistence require an authorized Studio check. T11 checkpoint `7f68379` records MP4 QA failure and unfinished package links. |
+| Release and rollback | Gated | Docker socket access is denied to this workspace user. The deploy and promotion scripts reserve production deployment, and the previous rollback image is documented in [measurement release](measurement-release.md). Confirm the real staging image, upstream connectivity, rollback and product review before promotion. |
+| Trial or purchasing | Outside this release | Scope contains the existing site and editorial preview. |
+
+Public endpoints checked on 2026-12-10. [Live site](https://rogplabs.rogpe.tech/) · [YouTube handle](https://www.youtube.com/@rogpLabs) · [YouTube channel ID](https://www.youtube.com/channel/UCIZEqdzCZVFv5SCtVc78gJA) · [Discussions](https://github.com/rogpetechorg/rogplabs/discussions)
