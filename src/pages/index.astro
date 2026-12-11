@@ -6,7 +6,7 @@ import StateBadge from '../components/StateBadge.astro';
 import NewsletterForm from '../components/NewsletterForm.astro';
 import RequestForm from '../components/RequestForm.astro';
 import EpisodeFlow from '../components/EpisodeFlow.astro';
-import { formatDate, recommendationLabels, toIsoDate, type Recommendation } from '../lib/content';
+import { formatDate, labsYouTubeUrl, recommendationLabels, toIsoDate, type Recommendation } from '../lib/content';
 
 const radar: CollectionEntry<'radar'>[] = await getCollection('radar');
 radar.sort((a: CollectionEntry<'radar'>, b: CollectionEntry<'radar'>) => a.data.order - b.data.order);
@@ -32,13 +32,13 @@ const counts = (Object.keys(recommendationLabels) as Recommendation[]).map((reco
         <h1>Tecnologia que<br /><em>a gente testa junto.</em></h1>
         <p class="lead">O rogpLabs publica o processo: hipótese, teste, evidência e mudança de decisão. Sem contador decorativo e sem esconder o que ainda não sabemos.</p>
         <div class="hero-actions">
-          <a class="button button-primary" href="/radar/">Explorar o radar <span aria-hidden="true">→</span></a>
-          <a class="text-link" href="#participar">Propor uma investigação</a>
+          <a class="button button-primary" href="#pedidos">Participar da comunidade <span aria-hidden="true">→</span></a>
+          <a class="text-link" href="/radar/">Explorar o radar</a>
         </div>
       </div>
       <article class="now-card">
         <div class="now-topline">
-          <span class="eyebrow">agora no laboratório</span>
+          <span class="eyebrow eyebrow-inverse">agora no laboratório</span>
           <time datetime={toIsoDate(featured.data.updatedAt)}>{formatDate(featured.data.updatedAt, 'short')}</time>
         </div>
         <StateBadge recommendation={featured.data.recommendation} />
@@ -94,7 +94,7 @@ const counts = (Object.keys(recommendationLabels) as Recommendation[]).map((reco
         <span class="eyebrow eyebrow-inverse">youtube é parte do laboratório</span>
         <h2 id="participation-title">Cada vídeo continua depois do play.</h2>
         <p>O canal mostra o experimento. O site guarda as referências, a decisão e as perguntas que seguem abertas.</p>
-        <a class="button button-inverse" href="https://www.youtube.com/@rodolfog.peixoto" target="_blank" rel="noreferrer">Abrir o canal <span aria-hidden="true">↗</span></a>
+        <a class="button button-inverse" href={labsYouTubeUrl} target="_blank" rel="noreferrer">Abrir o canal <span aria-hidden="true">↗</span></a>
       </div>
       {currentVideo && <EpisodeFlow video={currentVideo} />}
     </div>
