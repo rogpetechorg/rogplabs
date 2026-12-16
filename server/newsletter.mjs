@@ -4,8 +4,10 @@ export const liveNewsletter = Object.freeze({
   name: 'rogpLabs — Caderno de protótipos',
 });
 
-export function isolatedNewsletter(base, uuid, credentials, request) {
-  if (!credentials || uuid !== liveNewsletter.uuid || base !== 'https://listmonk.rogpe.tech') return null;
+export function isolatedNewsletter(base, uuid, credentials, request, internalOrigin) {
+  const internalListmonk = /^http:\/\/[a-z][a-z0-9_-]*(?::[0-9]{1,5})?$/.test(base)
+    && base === internalOrigin;
+  if (!credentials || uuid !== liveNewsletter.uuid || (base !== 'https://listmonk.rogpe.tech' && !internalListmonk)) return null;
   const authorization = 'Basic ' + Buffer.from(credentials).toString('base64');
 
   async function call(path, body) {

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { intake, event, crmPayload } from '../server/domain.mjs';
 import { Store } from '../server/store.mjs';
 import { createApp } from '../server/server.mjs';
-import { liveNewsletter } from '../server/newsletter.mjs';
+import { isolatedNewsletter, liveNewsletter } from '../server/newsletter.mjs';
 import { deliverLead, deliverEvent } from '../server/delivery.mjs';
 const valid = { name: 'Teste', email: 'test@example.com', company: 'Validação', interest: 'experiment', context: 'Verificação controlada do laboratório.', consent: true };
 test('public input cannot change company, brand or pipeline', () => {
@@ -236,4 +236,19 @@ test('production newsletter sends one confirmation through its dedicated list an
     if (server?.listening) await new Promise(resolve => server.close(resolve));
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('production credentials travel to the internal Listmonk DNS only when explicitly bound', async () => {
+  const internalUrl = 'http://listmonk-production:9000';
+  const calls = [];
+  const request = async (url, init) => {
+    calls.push({ url, redirect: init.redirect });
+    return Response.json({ data: { total: 1, results: [{ ...liveNewsletter, optin: 'double', type: 'public', status: 'active' }] } });
+  };
+  assert.equal(isolatedNewsletter(internalUrl, liveNewsletter.uuid, 'labs:fixture', request), null);
+  const externalUrl = 'http://listmonk.example.com:9000';
+  assert.equal(isolatedNewsletter(externalUrl, liveNewsletter.uuid, 'labs:fixture', request, externalUrl), null);
+  const provider = isolatedNewsletter(internalUrl, liveNewsletter.uuid, 'labs:fixture', request, internalUrl);
+  assert.equal(await provider.ready(), true);
+  assert.deepEqual(calls, [{ url: internalUrl + '/api/lists?page=1&per_page=2', redirect: 'error' }]);
 });

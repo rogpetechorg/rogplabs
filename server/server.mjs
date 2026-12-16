@@ -32,7 +32,10 @@ export async function createApp({ root = resolve('dist'), dataDir = process.env.
     .some(uuid => uuid.toLowerCase() === configuredList?.toLowerCase());
   const newsletterList = UUID.test(configuredList || '') && !conflictsWithProduction ? configuredList.toLowerCase() : '';
   const newsletterBase = (config.NEWSLETTER_BASE_URL || 'https://listmonk.rogpe.tech').replace(/\/$/, '');
-  const scopedNewsletter = production ? isolatedNewsletter(newsletterBase, newsletterList, config.LISTMONK_LABS_OPTIN_CREDENTIALS, request) : null;
+  const scopedNewsletter = production ? isolatedNewsletter(
+    newsletterBase, newsletterList, config.LISTMONK_LABS_OPTIN_CREDENTIALS, request,
+    config.LISTMONK_LABS_OPTIN_INTERNAL_ORIGIN,
+  ) : null;
   const newsletterScopeParts = [publicOrigin, newsletterBase, newsletterList];
   if (production) newsletterScopeParts.push('scoped-optin');
   const newsletterScope = createHash('sha256').update(JSON.stringify(newsletterScopeParts)).digest('hex');
