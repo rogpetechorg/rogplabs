@@ -20,15 +20,21 @@ try {
   }
   assert.equal(events.length, 0, 'No analytics before consent');
   await page.getByRole('button', { name: 'Recusar', exact: true }).click(); await page.getByRole('link', { name: 'Projetos', exact: true }).first().click(); await page.waitForLoadState('networkidle'); assert.equal(events.length, 0);
+  await page.goto(base + '/?utm_source=youtube&utm_medium=social&utm_campaign=private-canary');
   await page.getByRole('button', { name: 'Preferências de medição', exact: true }).click(); await page.getByRole('button', { name: 'Aceitar medição', exact: true }).click(); await page.waitForTimeout(400);
   assert(events.some(e => e.name === 'page_view')); assert(events.some(e => e.name === 'section_view'));
   await page.goto(base + '/contato/', {waitUntil:'domcontentloaded'}); await page.locator('[data-contact-form]').waitFor();
   await page.addScriptTag({ content: axe.source }); const accessibility = await page.evaluate(() => axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a','wcag2aa','wcag21aa'] } }));
   await writeFile(`${output}/accessibility.json`, JSON.stringify(accessibility.violations, null, 2));
   assert.deepEqual(accessibility.violations.map(v => `${v.id}: ${v.nodes.length}`), []);
-  const form = page.locator('[data-contact-form]'); await form.locator('[name=name]').fill('Teste de navegador'); await form.locator('[name=email]').fill('private-canary@example.com'); await form.locator('[name=company]').fill('Canary Private'); await form.locator('[name=interest]').selectOption('experiment'); await form.locator('[name=context]').fill('Contexto confidencial canary que nunca deve entrar em eventos.'); await form.locator('[name=consent]').check();
+  const form = page.locator('[data-contact-form]'); await form.locator('[name=name]').fill('Teste de navegador'); await form.locator('[name=email]').fill('private-canary@example.com'); await form.locator('[name=company]').fill('Canary Private'); await form.locator('[name=interest]').selectOption('experiment'); await form.locator('[name=context]').fill('Contexto confidencial canary que nunca deve entrar em eventos.'); await form.locator('[name=emailConsent]').check();
+  await form.locator('[name=whatsappConsent]').check();
+  const whatsapp = form.locator('[name=whatsapp]');
+  await whatsapp.fill('123');
+  assert.equal(await whatsapp.evaluate(input => input.validity.patternMismatch), true);
+  await whatsapp.fill('+5511999999999');
   await form.locator('button').click(); await page.getByText(/Recebemos seu contexto. Protocolo: LABS-/).waitFor();
-  await page.waitForTimeout(400); assert(events.some(e => e.name === 'form_success' && e.properties.form === 'contact')); assert.equal(JSON.stringify(events).includes('canary'), false);
+  await page.waitForTimeout(400); assert(events.some(e => e.name === 'form_success' && e.properties.form === 'contact' && e.properties.source === 'youtube' && e.properties.medium === 'social')); assert.doesNotMatch(JSON.stringify(events), /canary|5511999999999/);
   await page.screenshot({ path: `${output}/contact-success.png`, fullPage: true });
   await page.getByRole('button', { name: 'Preferências de medição', exact: true }).click(); await page.getByRole('button', { name: 'Recusar', exact: true }).click(); const count = events.length;
   await page.goto(base + '/radar/'); await page.waitForLoadState('networkidle'); await page.locator('[data-filter=testar]').click(); await page.waitForTimeout(200); assert.equal(events.length, count);

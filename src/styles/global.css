@@ -195,7 +195,7 @@ section[id] { scroll-margin-top: 6rem; }
 .request-section .text-link { margin-top: 1.5rem; }
 .request-form { padding: clamp(1.4rem, 3vw, 2.2rem); border: 1px solid var(--border); border-radius: .8rem; background: var(--surface); box-shadow: .9rem .9rem 0 #e7e2f4; }
 .request-form > label, .newsletter-form > label { display: block; margin-bottom: .55rem; font-size: .76rem; font-weight: 700; }
-.request-form > input, .newsletter-form input { width: 100%; min-height: 3.2rem; padding: .75rem .9rem; border: 1px solid #999ba1; border-radius: .45rem; background: #fff; color: var(--ink); outline: 0; }
+.request-form > input, .newsletter-form input[type=email] { width: 100%; min-height: 3.2rem; padding: .75rem .9rem; border: 1px solid #999ba1; border-radius: .45rem; background: #fff; color: var(--ink); outline: 0; }
 .request-form input:focus, .newsletter-form input:focus { border-color: var(--accent); box-shadow: 0 0 0 .2rem rgb(91 70 178 / .15); }
 .request-form fieldset { padding: 0; margin: 1.4rem 0; border: 0; }
 .request-form legend { margin-bottom: .65rem; font-size: .76rem; font-weight: 700; }
@@ -213,7 +213,7 @@ section[id] { scroll-margin-top: 6rem; }
 .newsletter-form { align-self: end; }
 .newsletter-form > label { color: var(--inverse); }
 .newsletter-form .form-row { display: flex; gap: .65rem; }
-.newsletter-form input { border-color: #62646c; background: #26272d; color: #fff; }
+.newsletter-form input[type=email] { border-color: #62646c; background: #26272d; color: #fff; }
 .newsletter-form .button { flex: 0 0 auto; }
 .form-message { min-height: 1.5rem; margin-top: .55rem; color: #d8d0fa !important; font-size: .75rem; }
 

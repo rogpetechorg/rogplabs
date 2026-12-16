@@ -1,3 +1,5 @@
+export const labsYouTubeUrl = 'https://www.youtube.com/@rogpLabs';
+
 export const recommendationLabels = {
   adotar: 'Adotar',
   testar: 'Testar',

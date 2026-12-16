@@ -1,0 +1,11 @@
+{
+  "repository": "rodolfopeixoto/rogp-profiles",
+  "commit": "5839afb281f181d13dcfdff27edcb3b70f8ebc03",
+  "version": "0.3.0",
+  "profile": "rogplabs",
+  "revision": 8,
+  "channel": {
+    "profile": "youtube-rogplabs",
+    "revision": 4
+  }
+}

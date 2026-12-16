@@ -1,14 +1,15 @@
 ---
+import { labsYouTubeUrl } from '../lib/content';
 import type { CollectionEntry } from 'astro:content';
 interface Props { video: CollectionEntry<'videos'> }
 const { video } = Astro.props;
-const destination = video.data.youtubeUrl ?? 'https://www.youtube.com/@rodolfog.peixoto';
+const destination = video.data.youtubeUrl ?? labsYouTubeUrl;
 ---
 <div class="episode-flow" data-episode-flow aria-label="O caminho do próximo episódio rogpLabs">
   <a class="episode-panel episode-featured" href={destination} target="_blank" rel="noreferrer">
     <span class="episode-index">01 / vídeo</span>
     <strong>{video.data.title}</strong>
-    <span class="episode-meta">EP. {String(video.data.episode).padStart(3, '0')} <b aria-hidden="true">↗</b></span>
+    <span class="episode-meta">EP. {String(video.data.episode).padStart(3, '0')}{!video.data.youtubeUrl && ' · Abrir o canal'} <b aria-hidden="true">↗</b></span>
   </a>
   <article class="episode-panel episode-references">
     <span class="episode-index">02 / referências</span>

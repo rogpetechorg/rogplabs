@@ -11,6 +11,7 @@ const requiredRoutes = [
   'privacidade/index.html',
   'termos/index.html',
   'contato/index.html',
+  'clinica/index.html',
   'projetos/index.html',
   'llms.txt',
   'robots.txt',
@@ -55,6 +56,7 @@ for (const file of htmlFiles) {
 }
 
 const home = readFileSync(join(dist, 'index.html'), 'utf8');
+if (!home.includes('href="https://www.instagram.com/rogplabs/"')) throw new Error('Canal oficial do Instagram ausente da home.');
 for (const expected of ['agora no laboratório', 'Cada posição precisa explicar o porquê', 'data-request-form', '/api/newsletter/subscribe', 'Confira seu e-mail para confirmar a inscrição.']) {
   if (!home.includes(expected)) throw new Error(`Conteúdo essencial ausente da home: ${expected}`);
 }
@@ -65,7 +67,7 @@ for (const expected of ['/radar/coding-com-gates/', '/registro/agentes-sabem-par
 }
 
 const server = readFileSync(serverPath, 'utf8');
-for (const expected of ['https://listmonk.rogpe.tech/api/public/subscription', "resolve(root, '404.html')", 'x-content-type-options', 'permissions-policy']) {
+for (const expected of ['https://listmonk.rogpe.tech', '/api/public/subscription', "resolve(root, '404.html')", 'x-content-type-options', 'permissions-policy']) {
   if (!server.includes(expected)) throw new Error(`Configuração do servidor ausente: ${expected}`);
 }
 

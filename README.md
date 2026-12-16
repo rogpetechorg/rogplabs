@@ -52,11 +52,11 @@ Discussões abertas ficam no [GitHub Discussions](https://github.com/rogpetechor
 
 ## Newsletter
 
-O formulário envia inscrições para a lista pública de opt-in do Listmonk por `/api/newsletter/subscribe`. O servidor Node encaminha apenas essa rota para `listmonk.rogpe.tech`, sem credencial no navegador. O assinante recebe um e-mail de confirmação antes de entrar na lista.
+O formulário exige autorização para o briefing. O candidato de produção usa a lista pública de duplo opt-in **rogpLabs — Caderno de protótipos** (ID 6, UUID `347d53d1-7a7e-4f46-9f11-ae8db196a5d2`). `NEWSLETTER_PRODUCTION_LIST_UUID`, se configurado, precisa corresponder a essa lista para o envio isolado. Um `PUBLIC_ORIGIN` de homologação exige `NEWSLETTER_LIST_UUID` próprio e recusa os UUIDs de produção conhecido, configurado e histórico.
 
-Antes de aceitar a inscrição, o backend verifica se o UUID aparece no formulário público do Listmonk (cache de 60 segundos). Sem essa lista, responde indisponibilidade e não encaminha o e-mail.
+Para o fluxo de produção, injete `LISTMONK_LABS_OPTIN_CREDENTIALS` pelo cofre no formato usuário:token. A conta de API deve ter leitura e gestão de assinantes exclusivamente na lista 6. No Swarm, se o domínio público estiver inacessível pela rede interna, use o mesmo endereço HTTP DNS de serviço Listmonk em `NEWSLETTER_BASE_URL` e `LISTMONK_LABS_OPTIN_INTERNAL_ORIGIN`. A segunda variável autoriza explicitamente a credencial nesse endereço da rede privada `dokploy-network`. Antes de registrar, o backend compara o catálogo público e as listas que a conta enxerga, incluindo identidade, visibilidade e duplo opt-in. Mantenha desligado o envio automático global no Listmonk compartilhado. O backend usa o endpoint de confirmação do provedor uma única vez após obter o recibo de criação de um assinante pendente na lista 6. Um endereço já conhecido pelo provedor fica para reconciliação, sem reenvio automático.
 
-Não troque o UUID da lista pública por uma lista privada e não use a API administrativa no bundle.
+O recibo local `LABS-N-…` registra o resultado da solicitação. Uma resposta incerta mantém o recibo para conferência antes de outro envio. Recibos locais sem e-mail expiram após 30 dias. Para comprovar o mesmo adaptador em homologação com Mailpit, configure `LISTMONK_LABS_STAGE_OPTIN_CREDENTIALS` com uma conta exclusiva da lista 4 e `NEWSLETTER_BASE_URL=https://stage.listmonk.rogpe.tech`. Use o UUID de homologação `cad0f6ec-12eb-42d8-af6e-03eb96270a27`. Se o teste exigir DNS interno, autorize esse endereço em `LISTMONK_LABS_STAGE_OPTIN_INTERNAL_ORIGIN`, junto da mesma URL em `NEWSLETTER_BASE_URL`. O fluxo público continua disponível em homologação sem a credencial de stage e cobre apenas a associação quando o envio global está desligado. [API oficial do Listmonk](https://listmonk.app/docs/apis/subscribers/)
 
 ## Deploy no Dokploy
 

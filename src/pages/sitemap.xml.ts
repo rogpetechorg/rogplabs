@@ -5,7 +5,7 @@ export const GET: APIRoute = async ({ site }) => {
   const base = site ?? new URL('https://rogplabs.rogpe.tech');
   const radar = await getCollection('radar');
   const records = await getCollection('registro', ({ data }) => !data.draft);
-  const staticPaths = ['/', '/radar/', '/registro/', '/projetos/', '/contato/', '/privacidade/', '/termos/'];
+  const staticPaths = ['/', '/radar/', '/registro/', '/projetos/', '/contato/', '/clinica/', '/privacidade/', '/termos/'];
   const entries = [
     ...staticPaths.map((path) => ({ path })),
     ...radar.map((item) => ({ path: `/radar/${item.id}/`, modified: item.data.updatedAt })),

@@ -3,7 +3,7 @@ export const ROUTING = Object.freeze({ tenant: 'rogpe', brand: 'rogpLabs', syste
 export const EVENTS = new Set(['page_view', 'click', 'section_view', 'scroll_depth', 'engagement', 'page_exit', 'form_start', 'form_field', 'form_submit', 'form_success', 'form_error', 'form_abandon', 'radar_filter', 'web_vital']);
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const enums = {
-  form: ['contact', 'newsletter', 'request'], field: ['name', 'email', 'company', 'interest', 'context', 'consent', 'topic', 'format'],
+  form: ['contact', 'newsletter', 'request'], field: ['name', 'email', 'company', 'interest', 'context', 'consent', 'whatsapp', 'emailConsent', 'whatsappConsent', 'topic', 'format'],
   source: ['direct', 'google', 'bing', 'instagram', 'facebook', 'youtube', 'linkedin', 'newsletter', 'referral', 'other'],
   medium: ['organic', 'social', 'email', 'cpc', 'paid_social', 'referral', 'none', 'other'],
   destination: ['internal', 'github', 'youtube', 'email', 'external'],
