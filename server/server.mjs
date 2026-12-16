@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { UUID } from '../public/measurement-contract.js';
 import { event, intake } from './domain.mjs';
 import { Store } from './store.mjs';
+import { isolatedNewsletter, liveNewsletter } from './newsletter.mjs';
 import { deliverLead, deliverEvent } from './delivery.mjs';
 
 const headers = { 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()', 'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" };
@@ -23,18 +24,29 @@ export async function createApp({ root = resolve('dist'), dataDir = process.env.
   const limits = new Map(), working = new Set();
   const publicOrigin = config.PUBLIC_ORIGIN || 'https://rogplabs.rogpe.tech';
   const historicalProductionList = '00329d73-0df1-435b-ab44-ee105ec9b6a7';
-  const productionList = config.NEWSLETTER_PRODUCTION_LIST_UUID ?? historicalProductionList;
+  const productionList = config.NEWSLETTER_PRODUCTION_LIST_UUID ?? liveNewsletter.uuid;
   const production = publicOrigin === 'https://rogplabs.rogpe.tech';
   const stageList = config.NEWSLETTER_LIST_UUID;
   const configuredList = production ? productionList : stageList;
-  const conflictsWithProduction = !production && [productionList, historicalProductionList]
+  const conflictsWithProduction = !production && [productionList, liveNewsletter.uuid, historicalProductionList]
     .some(uuid => uuid.toLowerCase() === configuredList?.toLowerCase());
   const newsletterList = UUID.test(configuredList || '') && !conflictsWithProduction ? configuredList.toLowerCase() : '';
   const newsletterBase = (config.NEWSLETTER_BASE_URL || 'https://listmonk.rogpe.tech').replace(/\/$/, '');
-  const newsletterScope = createHash('sha256').update(JSON.stringify([publicOrigin, newsletterBase, newsletterList])).digest('hex');
+  const stageOptinCredentials = config.LISTMONK_LABS_STAGE_OPTIN_CREDENTIALS;
+  const scopedMode = production || Boolean(stageOptinCredentials);
+  const scopedNewsletter = scopedMode ? isolatedNewsletter(
+    newsletterBase, newsletterList,
+    production ? config.LISTMONK_LABS_OPTIN_CREDENTIALS : stageOptinCredentials,
+    request,
+    production ? config.LISTMONK_LABS_OPTIN_INTERNAL_ORIGIN : config.LISTMONK_LABS_STAGE_OPTIN_INTERNAL_ORIGIN,
+    production,
+  ) : null;
+  const newsletterScopeParts = [publicOrigin, newsletterBase, newsletterList];
+  if (scopedMode) newsletterScopeParts.push('scoped-optin');
+  const newsletterScope = createHash('sha256').update(JSON.stringify(newsletterScopeParts)).digest('hex');
   let newsletterAvailable = false, newsletterCheckedAt = 0;
   async function newsletterReady() {
-    if (!newsletterList) return false;
+    if (!newsletterList || (scopedMode && !scopedNewsletter)) return false;
     if (Date.now() - newsletterCheckedAt < 60000) return newsletterAvailable;
     try {
       const response = await request(`${newsletterBase}/api/public/lists`, { signal: AbortSignal.timeout(5000) });
@@ -87,12 +99,17 @@ export async function createApp({ root = resolve('dist'), dataDir = process.env.
             : json(res, 409, { error: 'confirmation_unknown', reference: receipt.reference });
           const existing = await storage.get('newsletter', id);
           if (existing) return replyWithReceipt(existing);
-          if (!await newsletterReady()) return json(res, 503, { error: 'newsletter_unavailable' });
+          if (!await newsletterReady() || (scopedMode && !await scopedNewsletter.ready().catch(() => false))) {
+            return json(res, 503, { error: 'newsletter_unavailable' });
+          }
           const receipt = { id, scope: newsletterScope, reference: `LABS-N-${id.slice(0, 8).toUpperCase()}`, state: 'pending', createdAt: new Date().toISOString() };
           if (!await storage.create('newsletter', receipt)) return replyWithReceipt(await storage.get('newsletter', id));
           try {
-            const response = await request(`${newsletterBase}/api/public/subscription`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: input.email.trim().toLowerCase(), list_uuids: [newsletterList] }), signal: AbortSignal.timeout(15000) });
-            if (response.ok) {
+            const email = input.email.trim().toLowerCase();
+            const accepted = scopedMode
+              ? await scopedNewsletter.subscribe(email)
+              : (await request(`${newsletterBase}/api/public/subscription`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, list_uuids: [newsletterList] }), signal: AbortSignal.timeout(15000) })).ok;
+            if (accepted) {
               await storage.save('newsletter', { ...receipt, state: 'accepted' });
               receipt.state = 'accepted';
             }
