@@ -40,9 +40,10 @@ test('gateway signature and dimensions belong to Labs', async () => {
 });
 test('HTTP intake, duplicate, consent, newsletter isolation, routing and static errors', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'labs-http-')); let server; let subscriptionPosts = 0;
+  const replacementList = randomUUID();
   try {
     await writeFile(join(dir, 'sitemap.xml'), '<urlset><url><loc>https://rogplabs.rogpe.tech/</loc></url></urlset>'); await writeFile(join(dir, 'index.html'), '<h1>Labs</h1>'); await writeFile(join(dir, '404.html'), '<h1>404</h1>');
-    const app = await createApp({ root: dir, dataDir: join(dir, 'data'), config: {}, request: async (url, init) => { if (url.endsWith('/api/public/lists')) return Response.json([{ uuid: '00329d73-0df1-435b-ab44-ee105ec9b6a7' }]); subscriptionPosts++; assert.deepEqual(JSON.parse(init.body).list_uuids, ['00329d73-0df1-435b-ab44-ee105ec9b6a7']); return Response.json({}); } });
+    const app = await createApp({ root: dir, dataDir: join(dir, 'data'), config: { NEWSLETTER_PRODUCTION_LIST_UUID: replacementList }, request: async (url, init) => { if (url.endsWith('/api/public/lists')) return Response.json([{ uuid: replacementList }]); subscriptionPosts++; assert.deepEqual(JSON.parse(init.body).list_uuids, [replacementList]); return Response.json({}); } });
     server = app.server; await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); const base = `http://127.0.0.1:${server.address().port}`;
     const id = randomUUID(), init = { method: 'POST', headers: { 'content-type': 'application/json', 'x-idempotency-key': id }, body: JSON.stringify(valid) };
     const first = await fetch(base + '/api/leads', init); assert.equal(first.status, 201); const result = await first.json(); assert.match(result.reference, /^LABS-/); assert.equal(JSON.stringify(result).includes(valid.email), false);
@@ -96,7 +97,12 @@ test('newsletter holds ambiguous upstream effects and rejects the production lis
   let server;
   try {
     await writeFile(join(dir, 'sitemap.xml'), '<urlset/>');
-    const config = { PUBLIC_ORIGIN: 'https://labs-stage.test', NEWSLETTER_LIST_UUID: productionList };
+    const replacementList = randomUUID();
+    const config = {
+      PUBLIC_ORIGIN: 'https://labs-stage.test',
+      NEWSLETTER_LIST_UUID: productionList,
+      NEWSLETTER_PRODUCTION_LIST_UUID: replacementList,
+    };
     const request = async (_url, init) => {
       if (!init.method) return Response.json([{ uuid: stageList }]);
       posts++;
@@ -111,6 +117,11 @@ test('newsletter holds ambiguous upstream effects and rejects the production lis
     };
     const init = { method: 'POST', headers: { 'content-type': 'application/json', 'x-idempotency-key': randomUUID() }, body: JSON.stringify({ emailConsent: true, email: valid.email }) };
     let endpoint = await open();
+    assert.equal((await fetch(endpoint, init)).status, 503);
+    assert.equal(posts, 0);
+    await new Promise(resolve => server.close(resolve));
+    config.NEWSLETTER_LIST_UUID = replacementList.toUpperCase();
+    endpoint = await open();
     assert.equal((await fetch(endpoint, init)).status, 503);
     assert.equal(posts, 0);
     await new Promise(resolve => server.close(resolve));
