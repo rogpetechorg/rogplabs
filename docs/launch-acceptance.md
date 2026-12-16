@@ -58,3 +58,7 @@ Rodolfo autorizou preparar e comprovar em Sandbox a oferta registrada da Clínic
 ## Lista editorial live · 2026-12-16
 
 O catálogo público confirma **rogpLabs — Caderno de protótipos**, UUID `347d53d1-7a7e-4f46-9f11-ae8db196a5d2`. Rodolfo conferiu ID 6, visibilidade pública e duplo opt-in. O candidato usa esse UUID e exige uma conta de API restrita à lista 6 para disparar a confirmação individual após a criação inédita e pendente. A flag global permanece desligada para preservar o fluxo atual do Games. A confirmação de produção está condicionada à credencial exclusiva do Labs e à comprovação do envio no candidato. Acesso à lista pública prova roteamento, e o teste local com provedor simulado cobre escopo excessivo, ausência de credencial, repetição do recibo e e-mail já cadastrado.
+
+O Postiz de produção, na organização ROGPE, confirmou o Instagram `rogplabs` como um perfil ativo da marca em 16/12. O candidato inclui o link no rodapé. A URL pública foi localizada pelo registro de conta do Postiz. [Instagram rogpLabs](https://www.instagram.com/rogplabs/)
+
+A credencial exclusiva da lista 6 foi validada em leitura. O catálogo autenticado retornou apenas a lista editorial ativa, pública e com duplo opt-in. As listas 1 e 2 retornaram 403. A pré-verificação do candidato passou usando somente GET.

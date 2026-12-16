@@ -56,6 +56,7 @@ for (const file of htmlFiles) {
 }
 
 const home = readFileSync(join(dist, 'index.html'), 'utf8');
+if (!home.includes('href="https://www.instagram.com/rogplabs/"')) throw new Error('Canal oficial do Instagram ausente da home.');
 for (const expected of ['agora no laboratório', 'Cada posição precisa explicar o porquê', 'data-request-form', '/api/newsletter/subscribe', 'Confira seu e-mail para confirmar a inscrição.']) {
   if (!home.includes(expected)) throw new Error(`Conteúdo essencial ausente da home: ${expected}`);
 }
