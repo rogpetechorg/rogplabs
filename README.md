@@ -52,7 +52,7 @@ Discussões abertas ficam no [GitHub Discussions](https://github.com/rogpetechor
 
 ## Newsletter
 
-O formulário exige autorização para o briefing e envia a inscrição para `/api/newsletter/subscribe`. O servidor usa a lista pública de produção do Labs no domínio oficial. Um `PUBLIC_ORIGIN` de homologação exige `NEWSLETTER_LIST_UUID` próprio e recusa o UUID de produção. Configure `NEWSLETTER_BASE_URL` no servidor conforme o ambiente.
+O formulário exige autorização para o briefing e envia a inscrição para `/api/newsletter/subscribe`. No domínio oficial, configure `NEWSLETTER_PRODUCTION_LIST_UUID` com o UUID confirmado da lista pública de produção. Sem essa configuração, o servidor consulta o UUID histórico. Um `PUBLIC_ORIGIN` de homologação exige `NEWSLETTER_LIST_UUID` próprio e recusa os UUIDs de produção configurado e histórico. Configure `NEWSLETTER_BASE_URL` no servidor conforme o ambiente.
 
 Antes de enviar, o backend verifica se a lista aparece na API de listas públicas do provedor. A lista precisa ser provisionada como duplo opt-in no Listmonk. O recibo `LABS-N-…` registra a solicitação. A confirmação ocorre pelo e-mail do Listmonk. Uma resposta incerta mantém o mesmo recibo e não repete o envio. Conferir o efeito com o operador da lista antes do reenvio. Recibos locais sem e-mail expiram após 30 dias.
 

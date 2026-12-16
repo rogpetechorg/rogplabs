@@ -40,3 +40,11 @@ Workspace result for item 3 is in `.launch-local/continuity-final.log`. Nine con
 The QA-7 authorized mailbox is available for a single confirmation after the staging list and send history are verified. The public Listmonk API returned three active lists and zero Labs matches. Neither candidate staging hostname presented a trusted TLS certificate, and this workspace exposed no authenticated Listmonk administration or mailbox search. The Gmail connector search did not return results because the call failed. No upstream subscription request was sent.
 
 The backend now checks the exact configured UUID in Listmonk’s public lists API. Receipts are scoped to the origin, provider base and list UUID. An old or mismatched receipt remains unresolved and cannot trigger another POST with the same key. Resume once the Labs staging list, double opt-in settings and prior send history can be verified.
+
+## Integrações do redesign · 2026-12-16
+
+| Frente | Evidência | Próxima condição |
+| --- | --- | --- |
+| Newsletter | Rodolfo indicou **rogpLabs — Caderno de protótipos** para produção. O relato de retomada confirma a lista 4 pública com duplo opt-in em stage e registra falha de resolução de `db` após essa consulta. O banco e o UUID da lista de stage ainda pendem de nova verificação. A API pública de produção retornou 404 e o endpoint oficial do Dokploy e seu conector retornaram 502. | Recuperar a consulta de stage e obter do Listmonk o UUID da lista de produção pelo nome aprovado. Configurar `NEWSLETTER_PRODUCTION_LIST_UUID` apenas com esse UUID. |
+| Pagamento | O perfil rogpLabs r7 aprova o piloto da Clínica de Agentes de IA por R$ 149, 45 minutos e cinco vagas. Os preços de kits e workshops seguem como hipóteses. O brief da biblioteca aponta o Asaas e a integração do rogpGames como referência técnica. O registro do rogpGames menciona uma liquidação histórica no Sandbox, com autenticação atual pendente naquele registro. | Confirmar abertura e condições comerciais da Clínica, entrega e conta Asaas de homologação do Labs antes de integrar o checkout. |
+| Instagram | O hub registra YouTube como canal próprio e a busca pública pelo nome da marca no Instagram não confirmou um perfil próprio. | Obter o URL do perfil ou o identificador da conta profissional acompanhado de confirmação de titularidade. |

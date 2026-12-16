@@ -22,10 +22,14 @@ export async function createApp({ root = resolve('dist'), dataDir = process.env.
   const paths = new Set([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => new URL(m[1]).pathname));
   const limits = new Map(), working = new Set();
   const publicOrigin = config.PUBLIC_ORIGIN || 'https://rogplabs.rogpe.tech';
-  const productionList = '00329d73-0df1-435b-ab44-ee105ec9b6a7';
+  const historicalProductionList = '00329d73-0df1-435b-ab44-ee105ec9b6a7';
+  const productionList = config.NEWSLETTER_PRODUCTION_LIST_UUID ?? historicalProductionList;
   const production = publicOrigin === 'https://rogplabs.rogpe.tech';
   const stageList = config.NEWSLETTER_LIST_UUID;
-  const newsletterList = production ? productionList : UUID.test(stageList || '') && stageList !== productionList ? stageList : '';
+  const configuredList = production ? productionList : stageList;
+  const conflictsWithProduction = !production && [productionList, historicalProductionList]
+    .some(uuid => uuid.toLowerCase() === configuredList?.toLowerCase());
+  const newsletterList = UUID.test(configuredList || '') && !conflictsWithProduction ? configuredList.toLowerCase() : '';
   const newsletterBase = (config.NEWSLETTER_BASE_URL || 'https://listmonk.rogpe.tech').replace(/\/$/, '');
   const newsletterScope = createHash('sha256').update(JSON.stringify([publicOrigin, newsletterBase, newsletterList])).digest('hex');
   let newsletterAvailable = false, newsletterCheckedAt = 0;
