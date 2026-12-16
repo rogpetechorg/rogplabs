@@ -4,10 +4,18 @@ export const liveNewsletter = Object.freeze({
   name: 'rogpLabs — Caderno de protótipos',
 });
 
-export function isolatedNewsletter(base, uuid, credentials, request, internalOrigin) {
+export const stageNewsletter = Object.freeze({
+  id: 4,
+  uuid: 'cad0f6ec-12eb-42d8-af6e-03eb96270a27',
+  name: 'rogpLabs / stage',
+});
+
+export function isolatedNewsletter(base, uuid, credentials, request, internalOrigin, production = true) {
+  const list = production ? liveNewsletter : stageNewsletter;
+  const expectedOrigin = production ? 'https://listmonk.rogpe.tech' : 'https://stage.listmonk.rogpe.tech';
   const internalListmonk = /^http:\/\/[a-z][a-z0-9_-]*(?::[0-9]{1,5})?$/.test(base)
     && base === internalOrigin;
-  if (!credentials || uuid !== liveNewsletter.uuid || (base !== 'https://listmonk.rogpe.tech' && !internalListmonk)) return null;
+  if (!credentials || uuid !== list.uuid || (base !== expectedOrigin && !internalListmonk)) return null;
   const authorization = 'Basic ' + Buffer.from(credentials).toString('base64');
 
   async function call(path, body) {
@@ -26,9 +34,9 @@ export function isolatedNewsletter(base, uuid, credentials, request, internalOri
       if (!response.ok) return false;
       const { data } = await response.json();
       if (data?.total !== 1 || data.results?.length !== 1) return false;
-      const [list] = data.results;
-      return list.id === liveNewsletter.id && list.uuid === uuid && list.name === liveNewsletter.name
-        && list.type === 'public' && list.optin === 'double' && list.status === 'active';
+      const [visibleList] = data.results;
+      return visibleList.id === list.id && visibleList.uuid === uuid && visibleList.name === list.name
+        && visibleList.type === 'public' && visibleList.optin === 'double' && visibleList.status === 'active';
     },
     async subscribe(email) {
       // Only a successful creation can trigger confirmation. The provider owns email uniqueness.
@@ -36,13 +44,13 @@ export function isolatedNewsletter(base, uuid, credentials, request, internalOri
         email,
         name: email,
         status: 'enabled',
-        lists: [liveNewsletter.id],
+        lists: [list.id],
         preconfirm_subscriptions: false,
       });
       if (!response.ok) return false;
       const { data: subscriber } = await response.json();
       if (!Number.isSafeInteger(subscriber?.id) || subscriber.id < 1 || subscriber.lists?.length !== 1
-        || subscriber.lists[0]?.id !== liveNewsletter.id
+        || subscriber.lists[0]?.id !== list.id
         || subscriber.lists[0]?.subscription_status !== 'unconfirmed') return false;
       const confirmation = await call(`/api/subscribers/${subscriber.id}/optin`, {});
       return confirmation.ok && (await confirmation.json()).data === true;

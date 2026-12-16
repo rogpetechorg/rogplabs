@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { intake, event, crmPayload } from '../server/domain.mjs';
 import { Store } from '../server/store.mjs';
 import { createApp } from '../server/server.mjs';
-import { isolatedNewsletter, liveNewsletter } from '../server/newsletter.mjs';
+import { isolatedNewsletter, liveNewsletter, stageNewsletter } from '../server/newsletter.mjs';
 import { deliverLead, deliverEvent } from '../server/delivery.mjs';
 const valid = { name: 'Teste', email: 'test@example.com', company: 'Validação', interest: 'experiment', context: 'Verificação controlada do laboratório.', consent: true };
 test('public input cannot change company, brand or pipeline', () => {
@@ -251,4 +251,49 @@ test('production credentials travel to the internal Listmonk DNS only when expli
   const provider = isolatedNewsletter(internalUrl, liveNewsletter.uuid, 'labs:fixture', request, internalUrl);
   assert.equal(await provider.ready(), true);
   assert.deepEqual(calls, [{ url: internalUrl + '/api/lists?page=1&per_page=2', redirect: 'error' }]);
+});
+
+test('stage can prove the same scoped opt-in adapter on its own list', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'labs-stage-scoped-optin-'));
+  const list = { ...stageNewsletter, optin: 'double', type: 'public', status: 'active' };
+  const writes = [];
+  let server;
+  try {
+    await writeFile(join(dir, 'sitemap.xml'), '<urlset/>');
+    const app = await createApp({
+      root: dir,
+      dataDir: join(dir, 'data'),
+      config: {
+        PUBLIC_ORIGIN: 'https://labs-stage.test',
+        NEWSLETTER_BASE_URL: 'https://stage.listmonk.rogpe.tech',
+        NEWSLETTER_LIST_UUID: list.uuid,
+        LISTMONK_LABS_STAGE_OPTIN_CREDENTIALS: 'stage-test:fixture',
+      },
+      request: async (target, init) => {
+        const url = new URL(target);
+        assert.equal(url.origin, 'https://stage.listmonk.rogpe.tech');
+        if (url.pathname === '/api/public/lists') return Response.json([{ uuid: list.uuid }]);
+        assert.equal(init.headers.authorization, 'Basic ' + Buffer.from('stage-test:fixture').toString('base64'));
+        if (url.pathname === '/api/lists') return Response.json({ data: { total: 1, results: [list] } });
+        writes.push(url.pathname);
+        if (url.pathname === '/api/subscribers') {
+          assert.deepEqual(JSON.parse(init.body).lists, [list.id]);
+          return Response.json({ data: { id: 102, lists: [{ id: list.id, subscription_status: 'unconfirmed' }] } });
+        }
+        return Response.json({ data: true });
+      },
+    });
+    server = app.server;
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const result = await fetch(`http://127.0.0.1:${server.address().port}/api/newsletter/subscribe`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-idempotency-key': randomUUID() },
+      body: JSON.stringify({ email: valid.email, emailConsent: true }),
+    });
+    assert.equal(result.status, 202);
+    assert.deepEqual(writes, ['/api/subscribers', '/api/subscribers/102/optin']);
+  } finally {
+    if (server?.listening) await new Promise(resolve => server.close(resolve));
+    await rm(dir, { recursive: true, force: true });
+  }
 });

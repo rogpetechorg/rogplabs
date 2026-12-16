@@ -32,16 +32,21 @@ export async function createApp({ root = resolve('dist'), dataDir = process.env.
     .some(uuid => uuid.toLowerCase() === configuredList?.toLowerCase());
   const newsletterList = UUID.test(configuredList || '') && !conflictsWithProduction ? configuredList.toLowerCase() : '';
   const newsletterBase = (config.NEWSLETTER_BASE_URL || 'https://listmonk.rogpe.tech').replace(/\/$/, '');
-  const scopedNewsletter = production ? isolatedNewsletter(
-    newsletterBase, newsletterList, config.LISTMONK_LABS_OPTIN_CREDENTIALS, request,
-    config.LISTMONK_LABS_OPTIN_INTERNAL_ORIGIN,
+  const stageOptinCredentials = config.LISTMONK_LABS_STAGE_OPTIN_CREDENTIALS;
+  const scopedMode = production || Boolean(stageOptinCredentials);
+  const scopedNewsletter = scopedMode ? isolatedNewsletter(
+    newsletterBase, newsletterList,
+    production ? config.LISTMONK_LABS_OPTIN_CREDENTIALS : stageOptinCredentials,
+    request,
+    production ? config.LISTMONK_LABS_OPTIN_INTERNAL_ORIGIN : config.LISTMONK_LABS_STAGE_OPTIN_INTERNAL_ORIGIN,
+    production,
   ) : null;
   const newsletterScopeParts = [publicOrigin, newsletterBase, newsletterList];
-  if (production) newsletterScopeParts.push('scoped-optin');
+  if (scopedMode) newsletterScopeParts.push('scoped-optin');
   const newsletterScope = createHash('sha256').update(JSON.stringify(newsletterScopeParts)).digest('hex');
   let newsletterAvailable = false, newsletterCheckedAt = 0;
   async function newsletterReady() {
-    if (!newsletterList || (production && !scopedNewsletter)) return false;
+    if (!newsletterList || (scopedMode && !scopedNewsletter)) return false;
     if (Date.now() - newsletterCheckedAt < 60000) return newsletterAvailable;
     try {
       const response = await request(`${newsletterBase}/api/public/lists`, { signal: AbortSignal.timeout(5000) });
@@ -94,14 +99,14 @@ export async function createApp({ root = resolve('dist'), dataDir = process.env.
             : json(res, 409, { error: 'confirmation_unknown', reference: receipt.reference });
           const existing = await storage.get('newsletter', id);
           if (existing) return replyWithReceipt(existing);
-          if (!await newsletterReady() || (production && !await scopedNewsletter.ready().catch(() => false))) {
+          if (!await newsletterReady() || (scopedMode && !await scopedNewsletter.ready().catch(() => false))) {
             return json(res, 503, { error: 'newsletter_unavailable' });
           }
           const receipt = { id, scope: newsletterScope, reference: `LABS-N-${id.slice(0, 8).toUpperCase()}`, state: 'pending', createdAt: new Date().toISOString() };
           if (!await storage.create('newsletter', receipt)) return replyWithReceipt(await storage.get('newsletter', id));
           try {
             const email = input.email.trim().toLowerCase();
-            const accepted = production
+            const accepted = scopedMode
               ? await scopedNewsletter.subscribe(email)
               : (await request(`${newsletterBase}/api/public/subscription`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, list_uuids: [newsletterList] }), signal: AbortSignal.timeout(15000) })).ok;
             if (accepted) {
