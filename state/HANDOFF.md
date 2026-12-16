@@ -13,3 +13,5 @@ QA-7 authorizes one staging opt-in confirmation to the QA-7 authorized mailbox. 
 ## 2026-12-16 · Integrações do redesign
 
 Worktree Orca `labs-integracoes`, baseada em `1d73e66`. Perfil rogpLabs r7 em `eb5d797`, decisão da Clínica `ROGPLABS-20261207-Q10`. A alteração permite configurar o UUID renovado de produção, com validação exata no catálogo e proteção contra reuso em stage. Dois contratos focados validaram a troca e o isolamento. A matriz registra a evidência de oferta, cobrança, Instagram e disponibilidade dos serviços. O próximo passo operacional é restaurar o Listmonk e confirmar os UUIDs nos respectivos ambientes.
+
+O candidato da newsletter live está na worktree `labs-listmonk-live`. O catálogo público confirmou o UUID da lista editorial e a autorização da credencial de envio deve ser restrita à lista 6. A prova real depende dessa credencial e do gate de release. O teste local cobre o disparo individual e a prevenção de repetição com o provedor simulado.

@@ -54,3 +54,7 @@ Em nova consulta, o conector Dokploy respondeu com saúde normal e identificou o
 Na retomada, o catálogo oficial de homologação voltou a responder HTTP 200 e mostrou `rogpLabs / stage` com UUID `cad0f6ec-12eb-42d8-af6e-03eb96270a27`. A confirmação no Mailpit foi comprovada na execução relatada por Rodolfo. O catálogo de produção ainda não mostra **rogpLabs — Caderno de protótipos**.
 
 Rodolfo autorizou preparar e comprovar em Sandbox a oferta registrada da Clínica. O insumo pendente é a identificação da conta ou subconta Asaas Sandbox do rogpLabs e a referência da credencial dessa conta no cofre ou ambiente de homologação. O primeiro check autenticado deve conferir a conta no endpoint Sandbox oficial antes de criar a operação de teste. A evidência de checkout deve conter a referência da cobrança e sua confirmação no Sandbox.
+
+## Lista editorial live · 2026-12-16
+
+O catálogo público confirma **rogpLabs — Caderno de protótipos**, UUID `347d53d1-7a7e-4f46-9f11-ae8db196a5d2`. Rodolfo conferiu ID 6, visibilidade pública e duplo opt-in. O candidato usa esse UUID e exige uma conta de API restrita à lista 6 para disparar a confirmação individual após a criação inédita e pendente. A flag global permanece desligada para preservar o fluxo atual do Games. A confirmação de produção está condicionada à credencial exclusiva do Labs e à comprovação do envio no candidato. Acesso à lista pública prova roteamento, e o teste local com provedor simulado cobre escopo excessivo, ausência de credencial, repetição do recibo e e-mail já cadastrado.

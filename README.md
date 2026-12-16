@@ -52,11 +52,11 @@ Discussões abertas ficam no [GitHub Discussions](https://github.com/rogpetechor
 
 ## Newsletter
 
-O formulário exige autorização para o briefing e envia a inscrição para `/api/newsletter/subscribe`. No domínio oficial, configure `NEWSLETTER_PRODUCTION_LIST_UUID` com o UUID confirmado da lista pública de produção. Sem essa configuração, o servidor consulta o UUID histórico. Um `PUBLIC_ORIGIN` de homologação exige `NEWSLETTER_LIST_UUID` próprio e recusa os UUIDs de produção configurado e histórico. Configure `NEWSLETTER_BASE_URL` no servidor conforme o ambiente.
+O formulário exige autorização para o briefing. O candidato de produção usa a lista pública de duplo opt-in **rogpLabs — Caderno de protótipos** (ID 6, UUID `347d53d1-7a7e-4f46-9f11-ae8db196a5d2`). `NEWSLETTER_PRODUCTION_LIST_UUID`, se configurado, precisa corresponder a essa lista para o envio isolado. Um `PUBLIC_ORIGIN` de homologação exige `NEWSLETTER_LIST_UUID` próprio e recusa os UUIDs de produção conhecido, configurado e histórico.
 
-Antes de enviar, o backend verifica se a lista aparece na API de listas públicas do provedor. A lista precisa ser provisionada como duplo opt-in no Listmonk. O recibo `LABS-N-…` registra a solicitação. A confirmação ocorre pelo e-mail do Listmonk. Uma resposta incerta mantém o mesmo recibo e não repete o envio. Conferir o efeito com o operador da lista antes do reenvio. Recibos locais sem e-mail expiram após 30 dias.
+Para o fluxo de produção, injete `LISTMONK_LABS_OPTIN_CREDENTIALS` pelo cofre no formato usuário:token. A conta de API deve ter leitura e gestão de assinantes exclusivamente na lista 6. Antes de registrar, o backend compara o catálogo público e as listas que a conta enxerga, incluindo identidade, visibilidade e duplo opt-in. Mantenha desligado o envio automático global no Listmonk compartilhado. O backend usa o endpoint de confirmação do provedor uma única vez após obter o recibo de criação de um assinante pendente na lista 6. Um endereço já conhecido pelo provedor fica para reconciliação, sem reenvio automático.
 
-O Listmonk administra a confirmação e o descadastro. A homologação precisa provar confirmação, duplicatas, reenvio e descadastro com a lista de teste e uma caixa autorizada. [API oficial do Listmonk](https://listmonk.app/docs/apis/subscribers/)
+O recibo local `LABS-N-…` registra o resultado da solicitação. Uma resposta incerta mantém o recibo para conferência antes de outro envio. Recibos locais sem e-mail expiram após 30 dias. Homologação continua usando a inscrição pública da sua própria lista. [API oficial do Listmonk](https://listmonk.app/docs/apis/subscribers/)
 
 ## Deploy no Dokploy
 
