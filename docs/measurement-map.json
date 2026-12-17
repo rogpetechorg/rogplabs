@@ -3,19 +3,19 @@
     "sections": [
       {
         "section": "s1",
-        "heading": "Tecnologia quea gente testa junto."
+        "heading": "Tecnologia que a gente testa junto"
       },
       {
         "section": "s2",
-        "heading": "Cada posição precisa explicar o porquê."
+        "heading": "Cada posição precisa explicar o porquê"
       },
       {
         "section": "s3",
-        "heading": "O que mudou e o que vem depois."
+        "heading": "O que mudou e o que vem depois"
       },
       {
         "section": "s4",
-        "heading": "Cada vídeo continua depois do play."
+        "heading": "Cada vídeo continua depois do play"
       },
       {
         "section": "s5",
@@ -23,21 +23,21 @@
       },
       {
         "section": "s6",
-        "heading": "Cursos nascem dos testes, não de uma promessa vazia."
+        "heading": "Cursos nascem dos testes"
       },
       {
         "section": "s7",
-        "heading": "Uma pergunta pode virar o próximo experimento."
+        "heading": "Briefing semanal do laboratório"
       },
       {
         "section": "s8",
-        "heading": "Uma vez por semana, o que vale acompanhar."
+        "heading": "Uma pergunta pode virar experimento"
       }
     ],
     "targets": [
       {
         "target": "c1",
-        "label": "rogpLabs tecnologiaem público",
+        "label": "rogpLabs",
         "href": "/"
       },
       {
@@ -92,17 +92,17 @@
       },
       {
         "target": "c12",
-        "label": "Participar da comunidade →",
-        "href": "#pedidos"
-      },
-      {
-        "target": "c13",
         "label": "Explorar o radar",
         "href": "/radar/"
       },
       {
+        "target": "c13",
+        "label": "Propor uma investigação",
+        "href": "#pedidos"
+      },
+      {
         "target": "c14",
-        "label": "Ler a decisão e as evidências ↗",
+        "label": "Ler a decisão e as evidências",
         "href": "/radar/agentes-memoria-verificavel/"
       },
       {
@@ -132,7 +132,7 @@
       },
       {
         "target": "c20",
-        "label": "Ver decisão →",
+        "label": "Ver decisão",
         "href": "/radar/agentes-memoria-verificavel/"
       },
       {
@@ -142,7 +142,7 @@
       },
       {
         "target": "c22",
-        "label": "Ver decisão →",
+        "label": "Ver decisão",
         "href": "/radar/interfaces-que-explicam-ia/"
       },
       {
@@ -152,76 +152,76 @@
       },
       {
         "target": "c24",
-        "label": "Ver decisão →",
+        "label": "Ver decisão",
         "href": "/radar/mcp-menor-acesso/"
       },
       {
         "target": "c25",
-        "label": "Ver todos os itens do radar",
+        "label": "Ver todo o radar",
         "href": "/radar/"
       },
       {
         "target": "c26",
-        "label": "Abrir o registro completo →",
+        "label": "Abrir o registro completo",
         "href": "/registro/"
       },
       {
         "target": "c27",
-        "label": "Interfaces explicáveis entram no radar",
-        "href": "/registro/interfaces-explicaveis-entram-no-radar/"
-      },
-      {
-        "target": "c28",
-        "label": "↗",
-        "href": "/registro/interfaces-explicaveis-entram-no-radar/"
-      },
-      {
-        "target": "c29",
         "label": "Quando um agente precisa saber a hora de parar",
         "href": "/registro/agentes-sabem-parar/"
       },
       {
-        "target": "c30",
-        "label": "↗",
+        "target": "c28",
+        "label": "Ler registro",
         "href": "/registro/agentes-sabem-parar/"
       },
       {
+        "target": "c29",
+        "label": "Interfaces explicáveis entram no radar",
+        "href": "/registro/interfaces-explicaveis-entram-no-radar/"
+      },
+      {
+        "target": "c30",
+        "label": "Ler registro",
+        "href": "/registro/interfaces-explicaveis-entram-no-radar/"
+      },
+      {
         "target": "c31",
-        "label": "Abrir o canal ↗",
+        "label": "Abrir o canal",
         "href": "https://www.youtube.com/@rogpLabs"
       },
       {
         "target": "c32",
-        "label": "01 / vídeo IA não substitui critério técnico EP. 018 · Abrir o canal ↗",
+        "label": "Em produção IA não substitui critério técnico Episódio 018 · Abrir o canal",
         "href": "https://www.youtube.com/@rogpLabs"
       },
       {
         "target": "c33",
-        "label": "Entrar na conversa ↘",
+        "label": "Entrar na conversa",
         "href": "#pedidos"
       },
       {
         "target": "c34",
-        "label": "Prefere conversar primeiro? Use as Discussões ↗",
+        "label": "Conversar nas Discussões",
         "href": "https://github.com/rogpetechorg/rogplabs/discussions"
       },
       {
         "target": "c35",
-        "label": "Revisar pedido no GitHub ↗"
+        "label": "Revisar pedido no GitHub"
       },
       {
         "target": "c36",
-        "label": "Ver projetos e evidências",
-        "href": "/projetos/"
+        "label": "Quero o briefing"
       },
       {
         "target": "c37",
-        "label": "Conversar com o rogpLabs",
-        "href": "/contato/"
+        "label": "Ver projetos",
+        "href": "/projetos/"
       },
       {
         "target": "c38",
-        "label": "Quero o briefing"
+        "label": "Conversar com o rogpLabs",
+        "href": "/contato/"
       },
       {
         "target": "c39",
@@ -284,7 +284,7 @@
     "sections": [
       {
         "section": "s1",
-        "heading": "Uma posição é uma decisão, não um selo de moda."
+        "heading": "Uma posição é uma decisão"
       },
       {
         "section": "s2",
@@ -294,7 +294,7 @@
     "targets": [
       {
         "target": "c1",
-        "label": "rogpLabs tecnologiaem público",
+        "label": "rogpLabs",
         "href": "/"
       },
       {
@@ -374,7 +374,7 @@
       },
       {
         "target": "c18",
-        "label": "Ver decisão →",
+        "label": "Ver decisão",
         "href": "/radar/agentes-memoria-verificavel/"
       },
       {
@@ -384,7 +384,7 @@
       },
       {
         "target": "c20",
-        "label": "Ver decisão →",
+        "label": "Ver decisão",
         "href": "/radar/interfaces-que-explicam-ia/"
       },
       {
@@ -394,7 +394,7 @@
       },
       {
         "target": "c22",
-        "label": "Ver decisão →",
+        "label": "Ver decisão",
         "href": "/radar/mcp-menor-acesso/"
       },
       {
@@ -404,7 +404,7 @@
       },
       {
         "target": "c24",
-        "label": "Ver decisão →",
+        "label": "Ver decisão",
         "href": "/radar/rag-sem-avaliacao/"
       },
       {
@@ -414,7 +414,7 @@
       },
       {
         "target": "c26",
-        "label": "Ver decisão →",
+        "label": "Ver decisão",
         "href": "/radar/coding-com-gates/"
       },
       {
@@ -424,7 +424,7 @@
       },
       {
         "target": "c28",
-        "label": "Ver decisão →",
+        "label": "Ver decisão",
         "href": "/radar/browser-automation-supervisionada/"
       },
       {
@@ -488,7 +488,7 @@
     "sections": [
       {
         "section": "s1",
-        "heading": "O rastro do que testamos."
+        "heading": "O rastro do que testamos"
       },
       {
         "section": "s2",
@@ -498,7 +498,7 @@
     "targets": [
       {
         "target": "c1",
-        "label": "rogpLabs tecnologiaem público",
+        "label": "rogpLabs",
         "href": "/"
       },
       {
@@ -558,7 +558,7 @@
       },
       {
         "target": "c13",
-        "label": "Ler registro →",
+        "label": "Ler registro",
         "href": "/registro/agentes-sabem-parar/"
       },
       {
@@ -568,7 +568,7 @@
       },
       {
         "target": "c15",
-        "label": "Ler registro →",
+        "label": "Ler registro",
         "href": "/registro/interfaces-explicaveis-entram-no-radar/"
       },
       {
@@ -632,7 +632,7 @@
     "sections": [
       {
         "section": "s1",
-        "heading": "O processo também é parte da entrega."
+        "heading": "O processo faz parte da entrega"
       },
       {
         "section": "s2",
@@ -646,7 +646,7 @@
     "targets": [
       {
         "target": "c1",
-        "label": "rogpLabs tecnologiaem público",
+        "label": "rogpLabs",
         "href": "/"
       },
       {
@@ -706,71 +706,81 @@
       },
       {
         "target": "c13",
+        "label": "Ler registro",
+        "href": "/registro/agentes-sabem-parar/"
+      },
+      {
+        "target": "c14",
         "label": "Interfaces explicáveis entram no radar",
         "href": "/registro/interfaces-explicaveis-entram-no-radar/"
       },
       {
-        "target": "c14",
-        "label": "Explorar critérios e evidências no radar",
+        "target": "c15",
+        "label": "Ler registro",
+        "href": "/registro/interfaces-explicaveis-entram-no-radar/"
+      },
+      {
+        "target": "c16",
+        "label": "Explorar o radar",
         "href": "/radar/"
       },
       {
-        "target": "c15",
+        "target": "c17",
         "label": "Conversar com o rogpLabs",
         "href": "/contato/"
       },
       {
-        "target": "c16",
+        "target": "c18",
         "label": "rogpLabs",
         "href": "/"
       },
       {
-        "target": "c17",
+        "target": "c19",
         "label": "Radar",
         "href": "/radar/"
       },
       {
-        "target": "c18",
+        "target": "c20",
         "label": "Registro",
         "href": "/registro/"
       },
       {
-        "target": "c19",
+        "target": "c21",
         "label": "Projetos e evidências",
         "href": "/projetos/"
       },
       {
-        "target": "c20",
+        "target": "c22",
         "label": "Contato e parcerias",
         "href": "/contato/"
       },
       {
-        "target": "c21",
+        "target": "c23",
         "label": "Discussões",
         "href": "https://github.com/rogpetechorg/rogplabs/discussions"
       },
       {
-        "target": "c22",
+        "target": "c24",
         "label": "YouTube",
         "href": "https://www.youtube.com/@rogpLabs"
       },
       {
-        "target": "c23",
+        "target": "c25",
         "label": "Privacidade",
         "href": "/privacidade/"
       },
       {
-        "target": "c24",
+        "target": "c26",
         "label": "Termos",
         "href": "/termos/"
       },
       {
-        "target": "c25",
+        "target": "c27",
         "label": "Contato",
         "href": "mailto:labs@rogpe.tech"
       },
       {
-        "target": "c26",
+        "target": "c28",
         "label": "Instagram",
         "href": "https://www.instagram.com/rogplabs/"
       }
@@ -780,17 +790,17 @@
     "sections": [
       {
         "section": "s1",
-        "heading": "Uma boa conversa começa com uma pergunta concreta."
+        "heading": "Comece por uma pergunta concreta"
       },
       {
         "section": "s2",
-        "heading": "Envie em privado."
+        "heading": "Envie em privado"
       }
     ],
     "targets": [
       {
         "target": "c1",
-        "label": "rogpLabs tecnologiaem público",
+        "label": "rogpLabs",
         "href": "/"
       },
       {
@@ -919,17 +929,17 @@
       }
     ]
   },
-  "/privacidade/": {
+  "/clinica/": {
     "sections": [
       {
         "section": "s1",
-        "heading": "Privacidade"
+        "heading": "Clínica de Agentes de IA"
       }
     ],
     "targets": [
       {
         "target": "c1",
-        "label": "rogpLabs tecnologiaem público",
+        "label": "rogpLabs",
         "href": "/"
       },
       {
@@ -985,6 +995,136 @@
       {
         "target": "c12",
         "label": "← Voltar ao início",
+        "href": "/"
+      },
+      {
+        "target": "c13",
+        "label": "Manifestar interesse na Clínica",
+        "href": "/contato/"
+      },
+      {
+        "target": "c14",
+        "label": "rogpLabs",
+        "href": "/"
+      },
+      {
+        "target": "c15",
+        "label": "Radar",
+        "href": "/radar/"
+      },
+      {
+        "target": "c16",
+        "label": "Registro",
+        "href": "/registro/"
+      },
+      {
+        "target": "c17",
+        "label": "Projetos e evidências",
+        "href": "/projetos/"
+      },
+      {
+        "target": "c18",
+        "label": "Contato e parcerias",
+        "href": "/contato/"
+      },
+      {
+        "target": "c19",
+        "label": "Discussões",
+        "href": "https://github.com/rogpetechorg/rogplabs/discussions"
+      },
+      {
+        "target": "c20",
+        "label": "YouTube",
+        "href": "https://www.youtube.com/@rogpLabs"
+      },
+      {
+        "target": "c21",
+        "label": "Privacidade",
+        "href": "/privacidade/"
+      },
+      {
+        "target": "c22",
+        "label": "Termos",
+        "href": "/termos/"
+      },
+      {
+        "target": "c23",
+        "label": "Contato",
+        "href": "mailto:labs@rogpe.tech"
+      },
+      {
+        "target": "c24",
+        "label": "Instagram",
+        "href": "https://www.instagram.com/rogplabs/"
+      }
+    ]
+  },
+  "/privacidade/": {
+    "sections": [
+      {
+        "section": "s1",
+        "heading": "Privacidade"
+      }
+    ],
+    "targets": [
+      {
+        "target": "c1",
+        "label": "rogpLabs",
+        "href": "/"
+      },
+      {
+        "target": "c2",
+        "label": "Radar",
+        "href": "/radar/"
+      },
+      {
+        "target": "c3",
+        "label": "Registro",
+        "href": "/registro/"
+      },
+      {
+        "target": "c4",
+        "label": "Projetos",
+        "href": "/projetos/"
+      },
+      {
+        "target": "c5",
+        "label": "Participar",
+        "href": "/#participar"
+      },
+      {
+        "target": "c6",
+        "label": "Receber o briefing",
+        "href": "/#newsletter"
+      },
+      {
+        "target": "c7",
+        "label": "Radar",
+        "href": "/radar/"
+      },
+      {
+        "target": "c8",
+        "label": "Registro",
+        "href": "/registro/"
+      },
+      {
+        "target": "c9",
+        "label": "Projetos",
+        "href": "/projetos/"
+      },
+      {
+        "target": "c10",
+        "label": "Participar",
+        "href": "/#participar"
+      },
+      {
+        "target": "c11",
+        "label": "Receber o briefing",
+        "href": "/#newsletter"
+      },
+      {
+        "target": "c12",
+        "label": "Voltar ao início",
         "href": "/"
       },
       {
@@ -1059,7 +1199,7 @@
     "targets": [
       {
         "target": "c1",
-        "label": "rogpLabs tecnologiaem público",
+        "label": "rogpLabs",
         "href": "/"
       },
       {
@@ -1114,7 +1254,7 @@
       },
       {
         "target": "c12",
-        "label": "← Voltar ao início",
+        "label": "Voltar ao início",
         "href": "/"
       },
       {
@@ -1184,141 +1324,6 @@
       }
     ]
   },
-  "/radar/browser-automation-supervisionada/": {
-    "sections": [
-      {
-        "section": "s1",
-        "heading": "Browser automation com supervisão"
-      }
-    ],
-    "targets": [
-      {
-        "target": "c1",
-        "label": "rogpLabs tecnologiaem público",
-        "href": "/"
-      },
-      {
-        "target": "c2",
-        "label": "Radar",
-        "href": "/radar/"
-      },
-      {
-        "target": "c3",
-        "label": "Registro",
-        "href": "/registro/"
-      },
-      {
-        "target": "c4",
-        "label": "Projetos",
-        "href": "/projetos/"
-      },
-      {
-        "target": "c5",
-        "label": "Participar",
-        "href": "/#participar"
-      },
-      {
-        "target": "c6",
-        "label": "Receber o briefing",
-        "href": "/#newsletter"
-      },
-      {
-        "target": "c7",
-        "label": "Radar",
-        "href": "/radar/"
-      },
-      {
-        "target": "c8",
-        "label": "Registro",
-        "href": "/registro/"
-      },
-      {
-        "target": "c9",
-        "label": "Projetos",
-        "href": "/projetos/"
-      },
-      {
-        "target": "c10",
-        "label": "Participar",
-        "href": "/#participar"
-      },
-      {
-        "target": "c11",
-        "label": "Receber o briefing",
-        "href": "/#newsletter"
-      },
-      {
-        "target": "c12",
-        "label": "← Voltar ao radar",
-        "href": "/radar/"
-      },
-      {
-        "target": "c13",
-        "label": "Responder nas Discussões ↗",
-        "href": "https://github.com/rogpetechorg/rogplabs/discussions"
-      },
-      {
-        "target": "c14",
-        "label": "OWASP Top 10 for LLM Applications ↗",
-        "href": "https://genai.owasp.org/llm-top-10/"
-      },
-      {
-        "target": "c15",
-        "label": "rogpLabs",
-        "href": "/"
-      },
-      {
-        "target": "c16",
-        "label": "Radar",
-        "href": "/radar/"
-      },
-      {
-        "target": "c17",
-        "label": "Registro",
-        "href": "/registro/"
-      },
-      {
-        "target": "c18",
-        "label": "Projetos e evidências",
-        "href": "/projetos/"
-      },
-      {
-        "target": "c19",
-        "label": "Contato e parcerias",
-        "href": "/contato/"
-      },
-      {
-        "target": "c20",
-        "label": "Discussões",
-        "href": "https://github.com/rogpetechorg/rogplabs/discussions"
-      },
-      {
-        "target": "c21",
-        "label": "YouTube",
-        "href": "https://www.youtube.com/@rogpLabs"
-      },
-      {
-        "target": "c22",
-        "label": "Privacidade",
-        "href": "/privacidade/"
-      },
-      {
-        "target": "c23",
-        "label": "Termos",
-        "href": "/termos/"
-      },
-      {
-        "target": "c24",
-        "label": "Contato",
-        "href": "mailto:labs@rogpe.tech"
-      },
-      {
-        "target": "c25",
-        "label": "Instagram",
-        "href": "https://www.instagram.com/rogplabs/"
-      }
-    ]
-  },
   "/radar/agentes-memoria-verificavel/": {
     "sections": [
       {
@@ -1329,7 +1334,7 @@
     "targets": [
       {
         "target": "c1",
-        "label": "rogpLabs tecnologiaem público",
+        "label": "rogpLabs",
         "href": "/"
       },
       {
@@ -1384,22 +1389,22 @@
       },
       {
         "target": "c12",
-        "label": "← Voltar ao radar",
+        "label": "Voltar ao radar",
         "href": "/radar/"
       },
       {
         "target": "c13",
-        "label": "Responder nas Discussões ↗",
+        "label": "Responder nas Discussões",
         "href": "https://github.com/rogpetechorg/rogplabs/discussions"
       },
       {
         "target": "c14",
-        "label": "Registro 017 do laboratório ↗",
+        "label": "Registro 017 do laboratório",
         "href": "/registro/agentes-sabem-parar"
       },
       {
         "target": "c15",
-        "label": "Documentação do OpenAI Agents SDK sobre sessões ↗",
+        "label": "Documentação do OpenAI Agents SDK sobre sessões",
         "href": "https://openai.github.io/openai-agents-python/sessions/"
       },
       {
@@ -1459,17 +1464,17 @@
       }
     ]
   },
-  "/radar/coding-com-gates/": {
+  "/radar/browser-automation-supervisionada/": {
     "sections": [
       {
         "section": "s1",
-        "heading": "Coding com IA e gates reais"
+        "heading": "Browser automation com supervisão"
       }
     ],
     "targets": [
       {
         "target": "c1",
-        "label": "rogpLabs tecnologiaem público",
+        "label": "rogpLabs",
         "href": "/"
       },
       {
@@ -1524,22 +1529,157 @@
       },
       {
         "target": "c12",
-        "label": "← Voltar ao radar",
+        "label": "Voltar ao radar",
         "href": "/radar/"
       },
       {
         "target": "c13",
-        "label": "Responder nas Discussões ↗",
+        "label": "Responder nas Discussões",
         "href": "https://github.com/rogpetechorg/rogplabs/discussions"
       },
       {
         "target": "c14",
-        "label": "Registro 017 do laboratório ↗",
+        "label": "OWASP Top 10 for LLM Applications",
+        "href": "https://genai.owasp.org/llm-top-10/"
+      },
+      {
+        "target": "c15",
+        "label": "rogpLabs",
+        "href": "/"
+      },
+      {
+        "target": "c16",
+        "label": "Radar",
+        "href": "/radar/"
+      },
+      {
+        "target": "c17",
+        "label": "Registro",
+        "href": "/registro/"
+      },
+      {
+        "target": "c18",
+        "label": "Projetos e evidências",
+        "href": "/projetos/"
+      },
+      {
+        "target": "c19",
+        "label": "Contato e parcerias",
+        "href": "/contato/"
+      },
+      {
+        "target": "c20",
+        "label": "Discussões",
+        "href": "https://github.com/rogpetechorg/rogplabs/discussions"
+      },
+      {
+        "target": "c21",
+        "label": "YouTube",
+        "href": "https://www.youtube.com/@rogpLabs"
+      },
+      {
+        "target": "c22",
+        "label": "Privacidade",
+        "href": "/privacidade/"
+      },
+      {
+        "target": "c23",
+        "label": "Termos",
+        "href": "/termos/"
+      },
+      {
+        "target": "c24",
+        "label": "Contato",
+        "href": "mailto:labs@rogpe.tech"
+      },
+      {
+        "target": "c25",
+        "label": "Instagram",
+        "href": "https://www.instagram.com/rogplabs/"
+      }
+    ]
+  },
+  "/radar/coding-com-gates/": {
+    "sections": [
+      {
+        "section": "s1",
+        "heading": "Coding com IA e gates reais"
+      }
+    ],
+    "targets": [
+      {
+        "target": "c1",
+        "label": "rogpLabs",
+        "href": "/"
+      },
+      {
+        "target": "c2",
+        "label": "Radar",
+        "href": "/radar/"
+      },
+      {
+        "target": "c3",
+        "label": "Registro",
+        "href": "/registro/"
+      },
+      {
+        "target": "c4",
+        "label": "Projetos",
+        "href": "/projetos/"
+      },
+      {
+        "target": "c5",
+        "label": "Participar",
+        "href": "/#participar"
+      },
+      {
+        "target": "c6",
+        "label": "Receber o briefing",
+        "href": "/#newsletter"
+      },
+      {
+        "target": "c7",
+        "label": "Radar",
+        "href": "/radar/"
+      },
+      {
+        "target": "c8",
+        "label": "Registro",
+        "href": "/registro/"
+      },
+      {
+        "target": "c9",
+        "label": "Projetos",
+        "href": "/projetos/"
+      },
+      {
+        "target": "c10",
+        "label": "Participar",
+        "href": "/#participar"
+      },
+      {
+        "target": "c11",
+        "label": "Receber o briefing",
+        "href": "/#newsletter"
+      },
+      {
+        "target": "c12",
+        "label": "Voltar ao radar",
+        "href": "/radar/"
+      },
+      {
+        "target": "c13",
+        "label": "Responder nas Discussões",
+        "href": "https://github.com/rogpetechorg/rogplabs/discussions"
+      },
+      {
+        "target": "c14",
+        "label": "Registro 017 do laboratório",
         "href": "/registro/agentes-sabem-parar"
       },
       {
         "target": "c15",
-        "label": "Repositório público do rogpLabs ↗",
+        "label": "Repositório público do rogpLabs",
         "href": "https://github.com/rogpetechorg/rogplabs"
       },
       {
@@ -1609,7 +1749,7 @@
     "targets": [
       {
         "target": "c1",
-        "label": "rogpLabs tecnologiaem público",
+        "label": "rogpLabs",
         "href": "/"
       },
       {
@@ -1664,17 +1804,17 @@
       },
       {
         "target": "c12",
-        "label": "← Voltar ao radar",
+        "label": "Voltar ao radar",
         "href": "/radar/"
       },
       {
         "target": "c13",
-        "label": "Responder nas Discussões ↗",
+        "label": "Responder nas Discussões",
         "href": "https://github.com/rogpetechorg/rogplabs/discussions"
       },
       {
         "target": "c14",
-        "label": "NIST AI Risk Management Framework ↗",
+        "label": "NIST AI Risk Management Framework",
         "href": "https://www.nist.gov/itl/ai-risk-management-framework"
       },
       {
@@ -1744,7 +1884,7 @@
     "targets": [
       {
         "target": "c1",
-        "label": "rogpLabs tecnologiaem público",
+        "label": "rogpLabs",
         "href": "/"
       },
       {
@@ -1799,17 +1939,17 @@
       },
       {
         "target": "c12",
-        "label": "← Voltar ao radar",
+        "label": "Voltar ao radar",
         "href": "/radar/"
       },
       {
         "target": "c13",
-        "label": "Responder nas Discussões ↗",
+        "label": "Responder nas Discussões",
         "href": "https://github.com/rogpetechorg/rogplabs/discussions"
       },
       {
         "target": "c14",
-        "label": "Especificação do Model Context Protocol ↗",
+        "label": "Especificação do Model Context Protocol",
         "href": "https://modelcontextprotocol.io/specification/"
       },
       {
@@ -1879,7 +2019,7 @@
     "targets": [
       {
         "target": "c1",
-        "label": "rogpLabs tecnologiaem público",
+        "label": "rogpLabs",
         "href": "/"
       },
       {
@@ -1934,17 +2074,17 @@
       },
       {
         "target": "c12",
-        "label": "← Voltar ao radar",
+        "label": "Voltar ao radar",
         "href": "/radar/"
       },
       {
         "target": "c13",
-        "label": "Responder nas Discussões ↗",
+        "label": "Responder nas Discussões",
         "href": "https://github.com/rogpetechorg/rogplabs/discussions"
       },
       {
         "target": "c14",
-        "label": "Guia de avaliação do OpenAI Cookbook ↗",
+        "label": "Guia de avaliação do OpenAI Cookbook",
         "href": "https://cookbook.openai.com/examples/evaluation/getting_started_with_openai_evals"
       },
       {
@@ -2014,7 +2154,7 @@
     "targets": [
       {
         "target": "c1",
-        "label": "rogpLabs tecnologiaem público",
+        "label": "rogpLabs",
         "href": "/"
       },
       {
@@ -2069,17 +2209,17 @@
       },
       {
         "target": "c12",
-        "label": "← Voltar ao registro",
+        "label": "Voltar ao registro",
         "href": "/registro/"
       },
       {
         "target": "c13",
-        "label": "agentes memoria verificavel →",
+        "label": "agentes memoria verificavel",
         "href": "/radar/agentes-memoria-verificavel/"
       },
       {
         "target": "c14",
-        "label": "coding com gates →",
+        "label": "coding com gates",
         "href": "/radar/coding-com-gates/"
       },
       {
@@ -2149,140 +2289,10 @@
     "targets": [
       {
         "target": "c1",
-        "label": "rogpLabs tecnologiaem público",
-        "href": "/"
-      },
-      {
-        "target": "c2",
-        "label": "Radar",
-        "href": "/radar/"
-      },
-      {
-        "target": "c3",
-        "label": "Registro",
-        "href": "/registro/"
-      },
-      {
-        "target": "c4",
-        "label": "Projetos",
-        "href": "/projetos/"
-      },
-      {
-        "target": "c5",
-        "label": "Participar",
-        "href": "/#participar"
-      },
-      {
-        "target": "c6",
-        "label": "Receber o briefing",
-        "href": "/#newsletter"
-      },
-      {
-        "target": "c7",
-        "label": "Radar",
-        "href": "/radar/"
-      },
-      {
-        "target": "c8",
-        "label": "Registro",
-        "href": "/registro/"
-      },
-      {
-        "target": "c9",
-        "label": "Projetos",
-        "href": "/projetos/"
-      },
-      {
-        "target": "c10",
-        "label": "Participar",
-        "href": "/#participar"
-      },
-      {
-        "target": "c11",
-        "label": "Receber o briefing",
-        "href": "/#newsletter"
-      },
-      {
-        "target": "c12",
-        "label": "← Voltar ao registro",
-        "href": "/registro/"
-      },
-      {
-        "target": "c13",
-        "label": "interfaces que explicam ia →",
-        "href": "/radar/interfaces-que-explicam-ia/"
-      },
-      {
-        "target": "c14",
         "label": "rogpLabs",
         "href": "/"
       },
       {
-        "target": "c15",
-        "label": "Radar",
-        "href": "/radar/"
-      },
-      {
-        "target": "c16",
-        "label": "Registro",
-        "href": "/registro/"
-      },
-      {
-        "target": "c17",
-        "label": "Projetos e evidências",
-        "href": "/projetos/"
-      },
-      {
-        "target": "c18",
-        "label": "Contato e parcerias",
-        "href": "/contato/"
-      },
-      {
-        "target": "c19",
-        "label": "Discussões",
-        "href": "https://github.com/rogpetechorg/rogplabs/discussions"
-      },
-      {
-        "target": "c20",
-        "label": "YouTube",
-        "href": "https://www.youtube.com/@rogpLabs"
-      },
-      {
-        "target": "c21",
-        "label": "Privacidade",
-        "href": "/privacidade/"
-      },
-      {
-        "target": "c22",
-        "label": "Termos",
-        "href": "/termos/"
-      },
-      {
-        "target": "c23",
-        "label": "Contato",
-        "href": "mailto:labs@rogpe.tech"
-      },
-      {
-        "target": "c24",
-        "label": "Instagram",
-        "href": "https://www.instagram.com/rogplabs/"
-      }
-    ]
-  },
-  "/clinica/": {
-    "sections": [
-      {
-        "section": "s1",
-        "heading": "Clínica de Agentes de IA"
-      }
-    ],
-    "targets": [
-      {
-        "target": "c1",
-        "label": "rogpLabs tecnologiaem público",
-        "href": "/"
-      },
-      {
         "target": "c2",
         "label": "Radar",
         "href": "/radar/"
@@ -2334,13 +2344,13 @@
       },
       {
         "target": "c12",
-        "label": "← Voltar ao início",
-        "href": "/"
+        "label": "Voltar ao registro",
+        "href": "/registro/"
       },
       {
         "target": "c13",
-        "label": "Manifestar interesse na Clínica",
-        "href": "/contato/"
+        "label": "interfaces que explicam ia",
+        "href": "/radar/interfaces-que-explicam-ia/"
       },
       {
         "target": "c14",

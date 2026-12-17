@@ -9,7 +9,10 @@ const states = Object.entries(recommendationLabels) as [Recommendation, string][
 ---
 <BaseLayout title="Radar" description="Decisões do rogpLabs sobre tecnologias e práticas: o que adotar, testar, acompanhar ou evitar por enquanto.">
   <header class="page-hero section-pad">
-    <div class="container narrow"><span class="eyebrow">radar do laboratório</span><h1>Uma posição é uma decisão, não um selo de moda.</h1><p>Leia a lista, filtre pelo estado e abra cada item para ver critério, evidência, histórico e próxima ação.</p></div>
+    <div class="container narrow">
+      <h1>Uma posição é uma decisão</h1>
+      <p>Filtre por estado e abra cada item para ver critério e evidência.</p>
+    </div>
   </header>
   <section class="radar-page section-pad" aria-labelledby="radar-list-title">
     <div class="container">
@@ -46,7 +49,7 @@ const states = Object.entries(recommendationLabels) as [Recommendation, string][
       item.hidden = !show;
       if (show) visible += 1;
     });
-    if (status) status.textContent = `${visible} ${visible === 1 ? 'item exibido' : 'itens exibidos'}.`;
+    if (status) status.textContent = `${visible} ${visible === 1 ? 'item exibido' : 'itens exibidos'}`;
     if (updateUrl) {
       const url = new URL(window.location.href);
       if (selected === 'todos') url.searchParams.delete('estado');

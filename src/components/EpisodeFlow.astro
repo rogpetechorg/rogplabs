@@ -4,22 +4,23 @@ import type { CollectionEntry } from 'astro:content';
 interface Props { video: CollectionEntry<'videos'> }
 const { video } = Astro.props;
 const destination = video.data.youtubeUrl ?? labsYouTubeUrl;
+const statusLabel = video.data.status.charAt(0).toUpperCase() + video.data.status.slice(1);
 ---
 <div class="episode-flow" data-episode-flow aria-label="O caminho do próximo episódio rogpLabs">
   <a class="episode-panel episode-featured" href={destination} target="_blank" rel="noreferrer">
-    <span class="episode-index">01 / vídeo</span>
+    <span class="episode-label">{statusLabel}</span>
     <strong>{video.data.title}</strong>
-    <span class="episode-meta">EP. {String(video.data.episode).padStart(3, '0')}{!video.data.youtubeUrl && ' · Abrir o canal'} <b aria-hidden="true">↗</b></span>
+    <span class="episode-meta">Episódio {String(video.data.episode).padStart(3, '0')}{!video.data.youtubeUrl && ' · Abrir o canal'}</span>
   </a>
   <article class="episode-panel episode-references">
-    <span class="episode-index">02 / referências</span>
-    <strong>Roteiro, links e teste aberto.</strong>
-    <p>O registro mostra o que sustenta cada decisão e o que ainda precisa ser testado.</p>
+    <span class="episode-label">Referências</span>
+    <strong>Roteiro, links e teste aberto</strong>
+    <p>O registro mostra o que sustenta cada decisão e o que ainda precisa de teste.</p>
   </article>
   <article class="episode-panel episode-debate">
-    <span class="episode-index">03 / debate</span>
-    <strong>Perguntas viram o próximo roteiro.</strong>
-    <a href="#pedidos">Entrar na conversa <span aria-hidden="true">↘</span></a>
+    <span class="episode-label">Debate</span>
+    <strong>Perguntas viram o próximo roteiro</strong>
+    <a href="#pedidos">Entrar na conversa</a>
   </article>
 </div>
 
