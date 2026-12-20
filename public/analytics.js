@@ -48,12 +48,12 @@ dialog.querySelector('[data-measure-refuse]').onclick = () => choose(false);
 const saved = read('localStorage', key); if (saved === `${VERSION}:yes`) { consent = true; dialog.hidden = true; start(); } else if (saved === `${VERSION}:no`) dialog.hidden = true;
 addEventListener('storage', event => { if (event.key === key) { consent = event.newValue === `${VERSION}:yes`; if (consent) start(); else { session = ''; forms.clear(); clear('sessionStorage', 'rogplabs_session'); clear('sessionStorage', 'rogplabs_attribution'); } } });
 const sections = [...document.querySelectorAll('main > section, main > article, main > header')];
-sections.forEach((element, index) => element.dataset.metricSection = `s${index + 1}`);
+sections.forEach((element, index) => { element.dataset.metricSection = `s${index + 1}`; });
 const observer = new IntersectionObserver(entries => {
   if (!consent) return;
   for (const entry of entries) if (entry.isIntersecting) { const section = entry.target.dataset.metricSection; lastSection = section; if (!viewed.has(section)) { viewed.add(section); track('section_view', { section }); } }
 }, { rootMargin: '0px 0px -20% 0px', threshold: 0 });
-sections.forEach(element => observer.observe(element));
+for (const element of sections) observer.observe(element);
 document.querySelectorAll('header a, main a, main button, main summary, footer a').forEach((element, index) => {
   element.dataset.metricTarget = `c${index + 1}`;
   element.addEventListener('click', () => {

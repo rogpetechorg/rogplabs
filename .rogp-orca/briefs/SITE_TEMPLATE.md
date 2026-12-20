@@ -1,4 +1,5 @@
 # Entrega de site
+
 Objetivo concreto:
 Domínio, ambiente, revisão e serviço de hospedagem:
 Artefato esperado:

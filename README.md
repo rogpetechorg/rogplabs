@@ -4,7 +4,7 @@ Laboratório público da ROGPE para testar tecnologias, registrar decisões e tr
 
 ## Rodar localmente
 
-Requer Node.js 22 ou superior e pnpm 11.
+Requer Node.js 22.23.4 ou superior (mínimo do Astro 7) e pnpm 11.
 
 ```bash
 corepack enable
