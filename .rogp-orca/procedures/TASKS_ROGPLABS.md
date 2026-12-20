@@ -32,7 +32,7 @@ Quando usar: levar uma revisão revisada da `main` para produção, sempre com a
 
 1. Rode `pnpm run check:all` no commit revisado.
 2. No host de deploy, construa `rogplabs-release:<sha>` e valide-a no ambiente isolado (README, "Deploy no Dokploy").
-3. Compare o ID da tag com o ID testado e rode `flock /tmp/rogp-heavy.lock sh scripts/promote-release.sh <sha>`.
+3. Compare o ID da tag com o ID testado e rode `sh scripts/promote-release.sh <sha>` sob o lock compartilhado descrito em `docs/measurement-release.md`.
 4. Confira a convergência do serviço, o volume `rogplabs-production-data:/app/data`, `/healthz`, o contato e os eventos. Registre a imagem anterior para rollback (`docs/measurement-release.md`, "Runtime e reversão").
 
 Prova de aceite: serviço convergido na imagem testada, `/healthz` 200 e rollback documentado com a tag anterior.
