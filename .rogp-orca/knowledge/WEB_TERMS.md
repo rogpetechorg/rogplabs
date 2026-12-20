@@ -1,4 +1,5 @@
 # Vocabulário comum para discutir serviços web
+
 Rota identifica a regra que associa método e caminho HTTP a um tratamento. GET /planos e POST /planos podem ter comportamentos distintos.
 Contrato descreve as entradas aceitas, os resultados observáveis e os erros de uma operação.
 Ambiente identifica uma instalação com configuração e dados próprios, como homologação.

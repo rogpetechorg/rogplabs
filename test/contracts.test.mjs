@@ -31,13 +31,13 @@ test('atomic duplicate intake retains the first complete record', async () => {
 });
 test('CRM retries reconcile the same record ID without posting a duplicate', async () => {
   const record = intake(valid, randomUUID()); let posts = 0, exists = false;
-  const request = async (url, init) => { if (init.method === 'POST') { posts++; exists = true; assert.equal(JSON.parse(init.body).id, record.id); return new Response('{}', { status: 201 }); } return exists ? Response.json({ data: { intakeRequest: { externalId: record.id, brandKey: 'rogpLabs', systemKey: 'rogplabs.rogpe.tech' } } }) : new Response('{}', { status: 404 }); };
+  const request = async (_url, init) => { if (init.method === 'POST') { posts++; exists = true; assert.equal(JSON.parse(init.body).id, record.id); return new Response('{}', { status: 201 }); } return exists ? Response.json({ data: { intakeRequest: { externalId: record.id, brandKey: 'rogpLabs', systemKey: 'rogplabs.rogpe.tech' } } }) : new Response('{}', { status: 404 }); };
   const config = { CRM_BASE_URL: 'https://crm.test', CRM_API_KEY: 'test' };
   assert.equal(await deliverLead(record, config, request), true); assert.equal(await deliverLead(record, config, request), true); assert.equal(posts, 1);
 });
 test('gateway signature and dimensions belong to Labs', async () => {
   const record = event({ id: randomUUID(), sessionId: randomUUID(), name: 'page_view', path: '/', consentVersion: '2026-09-26' }, new Set(['/']));
-  await deliverEvent(record, { EVENT_GATEWAY_URL: 'https://gateway.test', EVENT_GATEWAY_SOURCE: 'urn:rogpe:rogplabs:production', EVENT_GATEWAY_KEY: 'x'.repeat(32) }, async (url, init) => { const payload = JSON.parse(init.body); assert.equal(payload.data.brand, 'rogpLabs'); assert.match(init.headers['x-rogpe-signature'], /^v1=[0-9a-f]{64}$/); return new Response('{}', { status: 202 }); });
+  await deliverEvent(record, { EVENT_GATEWAY_URL: 'https://gateway.test', EVENT_GATEWAY_SOURCE: 'urn:rogpe:rogplabs:production', EVENT_GATEWAY_KEY: 'x'.repeat(32) }, async (_url, init) => { const payload = JSON.parse(init.body); assert.equal(payload.data.brand, 'rogpLabs'); assert.match(init.headers['x-rogpe-signature'], /^v1=[0-9a-f]{64}$/); return new Response('{}', { status: 202 }); });
 });
 test('HTTP intake, duplicate, consent, newsletter isolation, routing and static errors', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'labs-http-')); let server; let subscriptionPosts = 0;

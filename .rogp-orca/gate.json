@@ -1,0 +1,3 @@
+{
+  "types": {"commands": ["pnpm run check"]}
+}

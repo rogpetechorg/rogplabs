@@ -38,13 +38,28 @@ Onde está cada coisa. Caminhos relativos à raiz do repositório. Este mapa apo
 
 | Comando | Onde está definido |
 |---|---|
-| `pnpm test` | `package.json` → `test/contracts.test.mjs` |
+| `python3 .rogp-orca/tools/verify.py` | Portão local obrigatório (testes, lint, tipos e segurança); hooks `pre-commit` e `pre-push`. Configuração em `.rogp-orca/gate.json`, manual em `.rogp-orca/procedures/LOCAL_GATE.md` |
+| `pnpm test` | `package.json` → `test/contracts.test.mjs` e `test/sitemap.test.mjs` |
 | `pnpm run check:all` | `package.json`: contratos, `astro check`, build e `scripts/verify-site.mjs` |
 | `node scripts/e2e.mjs` | Jornada no Chromium, usada na matriz de aceite |
 | `sh scripts/verify-release-newsletter.sh <sha> <env>` | Aceite da newsletter em stage no host de release |
 | `sh scripts/promote-release.sh <sha>` | Promoção da imagem testada (produção; exige autorização) |
 | `pnpm run deploy:production` | `scripts/deploy-dokploy.mjs`: inicia um build no Dokploy (produção; exige autorização) |
 | `python3 .rogp-orca/tools/rogp_context.py setup --check` | Kit de contexto |
+
+## Deploy sem GitHub Actions
+
+O projeto não usa GitHub Actions (regra do Rodolfo de 20/12/2026, [GATE-001](../decisions/GATE-001-portao-local.md)). Nenhum workflow publica o site: a publicação automática por push está desativada no Dokploy, e build e deploy ficam fora do portão. A verificação roda na máquina de quem trabalha, e o deploy é um passo manual que exige autorização do Rodolfo.
+
+| Etapa | Onde roda | Comando |
+|---|---|---|
+| Verificar a revisão | máquina local | `python3 .rogp-orca/tools/verify.py` (o `pre-push` repete o portão) |
+| Conferir o build do site | máquina local | `pnpm run build && pnpm run check:site` (ou `pnpm run check:all`) |
+| Publicar a revisão | GitHub | `git push origin main`, depois do merge revisado |
+| Construir no Dokploy | Dokploy, a partir da `main` | `pnpm run deploy:production` (pede o build pela API; exige autorização) |
+| Promover a imagem testada | host de implantação | `sh scripts/promote-release.sh <revisão>` (exige autorização) |
+
+O equivalente local do build de produção é `docker build -t rogplabs-release:<revisão> .` no host de implantação, seguido da validação isolada descrita em `docs/measurement-release.md`. O passo a passo completo está no README, seção "Deploy no Dokploy".
 
 ## Estado e evidência
 
