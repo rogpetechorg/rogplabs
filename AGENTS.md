@@ -1,9 +1,19 @@
-# Project instructions
+# Instruções do projeto
 
-Start with the [product plan](docs/rogplabs-product-plan.md) for project context.
+Comece pelo [estado do kit](.rogp-orca/STATE.md), que aponta o checkpoint ativo, e pelo [contexto do projeto](.rogp-orca/docs/CONTEXT.md). O [mapa](.rogp-orca/docs/MAP.md) diz onde está cada fonte canônica: o [plano de produto](docs/rogplabs-product-plan.md), o [README](README.md), a [matriz de aceite](docs/launch-acceptance.md) e o [relatório de mensuração e release](docs/measurement-release.md). Os termos do domínio estão no [glossário](.rogp-orca/GLOSSARY.md).
 
-## Optional context kit
+## Kit de contexto (versionado)
 
-From the checkout root, run `python3 .rogp-orca/install-context.py` to install or refresh the context tools. Use `--check` to preview changes. The installer requires Git access to the private template repository and verifies the immutable revision in `.rogp-orca/context-kit.json` and preserves customized local files. To update the producer revision, review the new commit and update the pin ref and full SHA before rerunning the command.
+O kit do rogp-templates fica versionado em `.rogp-orca/`, com os perfis `site`, `software` e `web-service`. O índice de busca é derivado e fica fora do Git, em `git rev-parse --git-path rogp-context`. Depois de clonar ou trocar de máquina, rode `python3 .rogp-orca/tools/rogp_context.py setup --embeddings on`. Esse comando confere o registro de MCP e hooks nos clientes, instala os hooks do Git e os embeddings locais e indexa o projeto. Use `setup --check` para ver o que falta sem alterar nada.
 
-For profile lookup, use the configured `ROGP_PROFILE_HUB` checkout and run `python3 "$ROGP_PROFILE_HUB/resolve_project.py" --project "$PWD"` from the project. Open only the relevant profile records and pin their revision for the deliverable. Use `python3 .rogp-orca/tools/session.py prepare prepare-session` with the task goal and the profile selection when a scoped session preview is needed.
+Busque antes de abrir arquivos: `python3 .rogp-orca/tools/rogp_context.py search "pergunta"` devolve citações `arquivo:linha` do projeto e do perfil no hub. `python3 .rogp-orca/tools/rogp_context.py pack <tarefa> --goal "..."` monta o contexto de uma tarefa dentro do orçamento. `python3 .rogp-orca/tools/rogp_context.py tasks` lista as tarefas. As mesmas operações existem como ferramentas do servidor MCP `rogp-context`. Siga [o manual do motor de contexto](.rogp-orca/procedures/CONTEXT_ENGINE.md) para checkpoint, handoff, memória e consolidação, e [o procedimento de sessão](.rogp-orca/procedures/SESSION_BRIEF.md) para abrir ou passar uma frente.
+
+Registre artefato, verificação e próxima ação num checkpoint em `.rogp-orca/state/` com `rogp_context.py checkpoint --id <frente>`. Decisões técnicas ficam no projeto (`.rogp-orca/decisions/`). Fatos reutilizáveis da marca ficam no rogp-profiles, com fonte.
+
+## Perfil da marca
+
+O projeto está vinculado à entidade `rogplabs` do hub. Para consultar, use o checkout configurado em `ROGP_PROFILE_HUB` e rode `python3 "$ROGP_PROFILE_HUB/resolve_project.py" --project "$PWD"` a partir do projeto. Abra só os registros pertinentes e fixe a revisão usada na entrega. A revisão aprovada para o site está em [docs/profile-pointer.json](docs/profile-pointer.json).
+
+## Verificação
+
+`pnpm test` roda os contratos do servidor. `pnpm run check:all` roda contratos, `astro check`, build e verificação do site. Deploy e promoção para produção dependem de autorização do Rodolfo e seguem o [README](README.md#deploy-no-dokploy).

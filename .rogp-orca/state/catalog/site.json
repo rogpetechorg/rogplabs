@@ -1,0 +1,90 @@
+{
+  "profile": "site",
+  "resources": {
+    "publicar-alteracao-site": {
+      "read": [
+        "procedures/TASKS_SITE.md#publicar-alteracao-site",
+        "briefs/SITE_TEMPLATE.md"
+      ],
+      "index": [
+        "decisions/",
+        "knowledge/"
+      ]
+    },
+    "revisar-seo-acessibilidade": {
+      "read": [
+        "procedures/TASKS_SITE.md#revisar-seo-acessibilidade",
+        "briefs/SITE_TEMPLATE.md"
+      ],
+      "index": [
+        "decisions/",
+        "knowledge/"
+      ]
+    },
+    "medir-conversao": {
+      "read": [
+        "procedures/TASKS_SITE.md#medir-conversao",
+        "briefs/SITE_TEMPLATE.md"
+      ],
+      "index": [
+        "decisions/",
+        "knowledge/"
+      ]
+    },
+    "criar-landing-page": {
+      "read": [
+        "procedures/LANDING_PAGE.md",
+        "briefs/SITE_TEMPLATE.md"
+      ],
+      "index": [
+        "decisions/",
+        "knowledge/"
+      ],
+      "tools": [
+        "tools/landing_page.py"
+      ]
+    }
+  },
+  "tasks": {
+    "publicar-alteracao-site": {
+      "description": "Publicar uma alteração de página com preview e rollback.",
+      "resources": [
+        "publicar-alteracao-site"
+      ],
+      "queries": [
+        "página rota conversão",
+        "deploy site"
+      ]
+    },
+    "revisar-seo-acessibilidade": {
+      "description": "Revisar SEO, acessibilidade e desempenho antes de publicar.",
+      "resources": [
+        "revisar-seo-acessibilidade"
+      ],
+      "queries": [
+        "SEO acessibilidade",
+        "desempenho LCP"
+      ]
+    },
+    "medir-conversao": {
+      "description": "Medir o efeito de uma mudança na ação de conversão.",
+      "resources": [
+        "medir-conversao"
+      ],
+      "queries": [
+        "conversão linha de base meta",
+        "indicador ciclo"
+      ]
+    },
+    "criar-landing-page": {
+      "description": "Preparar uma landing page a partir do perfil da marca e das evidências da oferta.",
+      "resources": [
+        "criar-landing-page"
+      ],
+      "queries": [
+        "landing page oferta",
+        "marca identidade"
+      ]
+    }
+  }
+}
