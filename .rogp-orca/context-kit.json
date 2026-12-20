@@ -1,9 +1,0 @@
-{
-  "schema": 1,
-  "ref": "refs/heads/pins/catalog-v1",
-  "revision": "4abc5f17c577f09b2eaec86370d8fe773b335edc",
-  "profiles": [
-    "site",
-    "software"
-  ]
-}

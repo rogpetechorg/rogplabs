@@ -1,0 +1,95 @@
+{
+  "profile": "web-service",
+  "resources": {
+    "alterar-contrato-api": {
+      "read": [
+        "procedures/TASKS_WEB_SERVICE.md#alterar-contrato-api",
+        "briefs/WEB_SERVICE_TEMPLATE.md",
+        "decisions/WEB_CONTRACT_PATTERN.md",
+        "knowledge/WEB_TERMS.md"
+      ],
+      "index": [
+        "decisions/",
+        "knowledge/"
+      ]
+    },
+    "migrar-dados": {
+      "read": [
+        "procedures/TASKS_WEB_SERVICE.md#migrar-dados",
+        "briefs/WEB_SERVICE_TEMPLATE.md",
+        "decisions/WEB_CONTRACT_PATTERN.md",
+        "knowledge/WEB_TERMS.md"
+      ],
+      "index": [
+        "decisions/",
+        "knowledge/"
+      ]
+    },
+    "integrar-servico-externo": {
+      "read": [
+        "procedures/TASKS_WEB_SERVICE.md#integrar-servico-externo",
+        "briefs/WEB_SERVICE_TEMPLATE.md",
+        "decisions/WEB_CONTRACT_PATTERN.md",
+        "knowledge/WEB_TERMS.md"
+      ],
+      "index": [
+        "decisions/",
+        "knowledge/"
+      ]
+    },
+    "diagnosticar-producao": {
+      "read": [
+        "procedures/TASKS_WEB_SERVICE.md#diagnosticar-producao",
+        "briefs/WEB_SERVICE_TEMPLATE.md",
+        "decisions/WEB_CONTRACT_PATTERN.md",
+        "knowledge/WEB_TERMS.md"
+      ],
+      "index": [
+        "decisions/",
+        "knowledge/"
+      ]
+    }
+  },
+  "tasks": {
+    "alterar-contrato-api": {
+      "description": "Mudar um contrato de API preservando clientes existentes.",
+      "resources": [
+        "alterar-contrato-api"
+      ],
+      "queries": [
+        "contrato API versão",
+        "compatibilidade clientes"
+      ]
+    },
+    "migrar-dados": {
+      "description": "Migrar esquema ou dados com plano de reversão testado.",
+      "resources": [
+        "migrar-dados"
+      ],
+      "queries": [
+        "migração esquema reversão",
+        "dados produção"
+      ]
+    },
+    "integrar-servico-externo": {
+      "description": "Integrar um serviço externo com timeout, repetição e idempotência.",
+      "resources": [
+        "integrar-servico-externo"
+      ],
+      "queries": [
+        "integração serviço externo",
+        "idempotência timeout"
+      ]
+    },
+    "diagnosticar-producao": {
+      "description": "Diagnosticar um incidente em produção a partir de sinais observados.",
+      "resources": [
+        "diagnosticar-producao"
+      ],
+      "queries": [
+        "incidente produção logs",
+        "métricas alerta"
+      ]
+    }
+  }
+}

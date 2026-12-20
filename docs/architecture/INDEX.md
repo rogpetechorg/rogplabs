@@ -8,3 +8,4 @@
 | Consent and delivery | [Measurement release and architecture](../measurement-release.md), [measurement map](../measurement-map.json), [contracts](../../test/contracts.test.mjs) |
 | Editorial source of truth | [Editorial workflow](../editorial/WORKFLOW.md) |
 | Staging, launch gates and handoff | [Acceptance matrix](../launch-acceptance.md), [handoff](../../state/HANDOFF.md) |
+| Kit de contexto: estado, checkpoints, glossário e mapa | [Estado](../../.rogp-orca/STATE.md), [contexto](../../.rogp-orca/docs/CONTEXT.md), [mapa](../../.rogp-orca/docs/MAP.md), [glossário](../../.rogp-orca/GLOSSARY.md) |

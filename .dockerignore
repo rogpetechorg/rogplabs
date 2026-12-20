@@ -11,3 +11,9 @@ data
 
 metabase
 *.env
+.rogp-orca
+.agents
+.claude
+.codex
+.gemini
+.mcp.json

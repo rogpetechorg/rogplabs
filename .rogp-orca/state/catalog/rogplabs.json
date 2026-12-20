@@ -1,0 +1,82 @@
+{
+  "profile": "rogplabs",
+  "resources": {
+    "publicar-conteudo-laboratorio": {
+      "read": [
+        "procedures/TASKS_ROGPLABS.md#publicar-conteudo-laboratorio",
+        "README.md#Publicar conteúdo",
+        "docs/rogplabs-product-plan.md#Modelo de conteúdo",
+        "docs/editorial/WORKFLOW.md"
+      ],
+      "index": [
+        "src/content/radar/",
+        "src/content/registro/"
+      ]
+    },
+    "verificar-newsletter": {
+      "read": [
+        "procedures/TASKS_ROGPLABS.md#verificar-newsletter",
+        "README.md#Newsletter",
+        "docs/measurement-release.md#Aceite do Caderno de protótipos no host"
+      ],
+      "tools": [
+        "scripts/verify-release-newsletter.sh"
+      ]
+    },
+    "promover-release": {
+      "read": [
+        "procedures/TASKS_ROGPLABS.md#promover-release",
+        "README.md#Deploy no Dokploy",
+        "docs/measurement-release.md#Runtime e reversão"
+      ],
+      "tools": [
+        "scripts/promote-release.sh",
+        "scripts/deploy-dokploy.mjs"
+      ]
+    },
+    "atualizar-mensuracao": {
+      "read": [
+        "procedures/TASKS_ROGPLABS.md#atualizar-mensuracao",
+        "README.md#CRM e mensuração"
+      ],
+      "tools": [
+        "scripts/verify-site.mjs",
+        "scripts/e2e.mjs"
+      ]
+    },
+    "revisar-piloto-editorial": {
+      "read": [
+        "procedures/TASKS_ROGPLABS.md#revisar-piloto-editorial",
+        "docs/editorial/WORKFLOW.md",
+        "docs/editorial/pilot-channel-link.md"
+      ]
+    }
+  },
+  "tasks": {
+    "publicar-conteudo-laboratorio": {
+      "description": "Criar ou atualizar item do radar, registro ou vídeo com evidência e histórico.",
+      "resources": ["publicar-conteudo-laboratorio"],
+      "queries": ["radar recomendação adotar testar acompanhar evitar", "registro do laboratório próxima decisão"]
+    },
+    "verificar-newsletter": {
+      "description": "Alterar ou comprovar a newsletter com duplo opt-in na lista certa de cada ambiente.",
+      "resources": ["verificar-newsletter"],
+      "queries": ["Caderno de protótipos lista 6 duplo opt-in", "recibo newsletter stage Mailpit"]
+    },
+    "promover-release": {
+      "description": "Promover para produção uma imagem testada por revisão, com rollback (exige autorização).",
+      "resources": ["promover-release"],
+      "queries": ["promover imagem testada rollback", "volume app data healthz"]
+    },
+    "atualizar-mensuracao": {
+      "description": "Mudar eventos, mapa de mensuração ou consultas do Metabase sem coletar dado pessoal.",
+      "resources": ["atualizar-mensuracao"],
+      "queries": ["evento consentido dimensões categóricas", "mapa de mensuração Metabase"]
+    },
+    "revisar-piloto-editorial": {
+      "description": "Preparar ou revisar roteiro do rogpLabs pelo método editorial antes do Studio.",
+      "resources": ["revisar-piloto-editorial"],
+      "queries": ["método editorial fonte tensão", "piloto canal link"]
+    }
+  }
+}
