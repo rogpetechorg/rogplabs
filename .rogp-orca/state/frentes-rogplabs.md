@@ -1,16 +1,16 @@
 # frentes-rogplabs
 
-**Etapa e resultado** Kit de contexto atualizado de 8f1291a para 37c8973 com .consumer-kit.json versionado; CONTEXT_ENGINE.md segue na versão 8f1291a por defeito conhecido do upgrade
+**Etapa e resultado** Upgrade do kit reaplicado a partir de 6d9c608; CONTEXT_ENGINE.md atualizado e listado no .consumer-kit.json
 
-**Artefato** branch rodolfopeixoto/context-kit-upgrade
+**Artefato** branch rodolfopeixoto/context-kit-6d9c608
 
-**Verificação** setup --check 0 pendências; index --require-vectors saída 0; pnpm run check:all verde
+**Verificação** setup_project --upgrade-from 8f1291a --check 0 pendências; setup --check 0 pendências; index --require-vectors saída 0; pnpm run check:all verde
 
-**Bloqueio** Correção do upgrade no rogp-templates pendente; frentes externas dependem de autorização do Rodolfo (ver STATE.md)
+**Bloqueio** Frentes externas dependem de autorização do Rodolfo: promoção da main, prova da lista 6 em produção, conta Asaas Sandbox e revisão do piloto editorial (ver STATE.md)
 
-**Próxima ação** Reaplicar o upgrade quando a correção do rogp-templates for mesclada; depois Rodolfo faz merge do PR
+**Próxima ação** Rodolfo faz merge do PR; depois retomar a frente da newsletter de produção com a tarefa verificar-newsletter
 
-**Contexto** 218012 tokens · rotacao_necessaria (claude)
+**Contexto** 225501 tokens · rotacao_necessaria (claude)
 
 **Perfil** rogplabs · r8 · contexto do projeto
 
@@ -19,15 +19,15 @@
 ```json
 {
  "schema": 1,
- "created_at": "2026-12-20T17:21:37Z",
+ "created_at": "2026-12-20T17:29:08Z",
  "reason": "publish",
  "git": true,
- "branch": "rodolfopeixoto/context-kit-upgrade",
- "head": "9cb897643eebc4766527a55b72fb4e0b684702fc",
- "head_subject": "Reverter CONTEXT_ENGINE.md à cópia do kit e registrar clientes com o lançador novo",
+ "branch": "rodolfopeixoto/context-kit-6d9c608",
+ "head": "0c3b479e1be6dc13d35270d115a319b761c972c4",
+ "head_subject": "Reaplicar o upgrade do kit a partir de 6d9c608",
  "upstream": {
   "ref": "origin/main",
-  "ahead": 4,
+  "ahead": 1,
   "behind": 0
  },
  "dirty": [],
@@ -35,33 +35,13 @@
  "diffstat": "",
  "fingerprint": "6e340b9cffb37a98",
  "recent_commits": [
+  "0c3b479 Reaplicar o upgrade do kit a partir de 6d9c608",
+  "afbcd89 Merge pull request #6 from rogpetechorg/rodolfopeixoto/context-kit-upgrade",
+  "73b1865 Regravar checkpoint das frentes pela ferramenta, sem caminhos do host",
   "9cb8976 Reverter CONTEXT_ENGINE.md à cópia do kit e registrar clientes com o lançador novo",
-  "599ac14 Regravar checkpoint das frentes pela ferramenta, sem caminhos do host",
-  "264d7eb Trocar caminho de lock do host por referência ao relatório de release",
-  "7b44a37 Atualizar o kit de contexto para 37c8973 e versionar o manifesto",
-  "d53fc9e Merge pull request #5 from rogpetechorg/rodolfopeixoto/context-kit"
+  "599ac14 Regravar checkpoint das frentes pela ferramenta, sem caminhos do host"
  ],
  "commands": [
-  {
-   "ts": "2026-12-20T16:32:27Z",
-   "kind": "build",
-   "command": "cd $HOME/projects/rogp-templates && python3 setup_project.py . --profile site software web-service --check-ref HEAD | head -5; cd .; git ls-files .rogp-orca/briefs; cat $HOME/projects/rogp-templates/.gitignore 2>/dev/null; git check-ignore -v .rogp-orca/briefs/SOFTWARE_TEMPLATE.md",
-   "exit": 0,
-   "head": "9ed916f13bee45817ab8032b96190818635af524",
-   "client": "claude",
-   "session": "b137f2e0-5f43-4132-940c-a36826adfcfb",
-   "tail": "HEAD 9ed916f13bee45817ab8032b96190818635af524 · 20 pendência(s) de estrutura\nAusente: .rogp-orca/GLOSSARY.md\nAusente: .rogp-orca/STATE.md\nAusente: .rogp-orca/briefs/DELIVERY_TEMPLATE.md\nAusente: .rogp-orca/decisions/ADR_TEMPLATE.md\n.rogp-orca/briefs/WEB_SERVICE_TEMPLATE.md\n$HOME/projects/rogpLabs/.git/info/exclude:17:/.rogp-orca/briefs/SOFTWARE_TEMPLATE.md\t.rogp-orca/briefs/SOFTWARE_TEMPLATE.md"
-  },
-  {
-   "ts": "2026-12-20T16:32:37Z",
-   "kind": "build",
-   "command": "git add -f $(git ls-files -o -i --exclude-standard -- .rogp-orca) && git -c user.name=Claude -c user.email=[removido] commit -q -m \"Versionar arquivos do kit ocultos pelo exclude local\n\nO .git/info/exclude compartilhado, da instalação local anterior, escondia\n20 arquivos do kit do git add. Sem eles um clone limpo fica incompleto.\n\nCo-Authored-By: Claude Opus 5.5 <[removido]>\"",
-   "exit": 0,
-   "head": "26652a200d84b172a319a2d37d2745d57b4ac58d",
-   "client": "claude",
-   "session": "b137f2e0-5f43-4132-940c-a36826adfcfb",
-   "tail": "HEAD 26652a200d84b172a319a2d37d2745d57b4ac58d · 0 pendência(s) de estrutura\nGLOSSARY.md\nSTATE.md\nUNIFICACAO.md\nbriefs\ncontext-kit.json\ndecisions\ndocs\ninstall-context.py\nknowledge\nprocedures\nstate\ntools"
-  },
   {
    "ts": "2026-12-20T16:34:19Z",
    "kind": "build",
@@ -123,6 +103,26 @@
    "client": "claude",
    "session": "b137f2e0-5f43-4132-940c-a36826adfcfb",
    "tail": "vy.lock sh scripts/promote-release.sh <sha>`.\n.rogp-orca/state/frentes-rogplabs.md:53:   \"command\": \"uptime && timeout 500 pnpm run check:all > <tmp> 2>&1; echo \\\"exit=$?\\\"; grep -E \\\"ℹ (pass|fail)|Result|errors|pages|✓|verified|OK|páginas\\\" <tmp> | tail -12\",\n---tools:\n.rogp-orca/tools/context_engine/meter.py\n.rogp-orca/tools/context_engine/privacy.py"
+  },
+  {
+   "ts": "2026-12-20T17:22:01Z",
+   "kind": "build",
+   "command": "G=\"git -c user.name=Claude -c user.email=[removido]\"; T=.rogp-orca/tools/rogp_context.py; python3 $T setup --embeddings on | tail -1; git status --short; python3 $T checkpoint --id frentes-rogplabs \\\n --step \"Kit de contexto atualizado de 8f1291a para 37c8973 com .consumer-kit.json versionado; CONTEXT_ENGINE.md segue na versão 8f1291a por defeito conhecido do upgrade\" \\\n --verification \"setup --ch",
+   "exit": 0,
+   "head": "73b186527773aaed23397cfa5ed0cf67146e0015",
+   "client": "claude",
+   "session": "b137f2e0-5f43-4132-940c-a36826adfcfb",
+   "tail": "Contexto 1.0.0 · 0 pendência(s)\n  \"status\": \"fresco\",\nhandoff=0\nContexto 1.0.0 · 0 pendência(s)\ncheck=0\n\rVetores 10/10\nindex=0\ngrep=1\n.rogp-orca/.consumer-kit.json"
+  },
+  {
+   "ts": "2026-12-20T17:23:15Z",
+   "kind": "build",
+   "command": "set -o pipefail; L=<tmp>; timeout 500 pnpm run check:all > $L 2>&1; echo \"check:all=$?\"; grep -E \"ℹ (pass|fail)|- [0-9]+ (errors|warnings)|Verificação concluída\" $L; pnpm audit --prod 2>&1 | tail -3; echo \"audit=$?\"; pnpm audit 2>&1 | tail -2; python3 -m pyflakes --version >/dev/null 2>&1 && python3 -m pyflakes .rogp-orca/tools | head -5; python3 -m py_compile .rogp-orca/tools/*.py .rogp-orca/tool",
+   "exit": 0,
+   "head": "73b186527773aaed23397cfa5ed0cf67146e0015",
+   "client": "claude",
+   "session": "b137f2e0-5f43-4132-940c-a36826adfcfb",
+   "tail": "check:all=0\nℹ pass 13\nℹ fail 0\n- 0 errors\n- 0 warnings\nVerificação concluída: 17 páginas HTML, rotas, links internos, SEO, sitemap e proxy.\nNo known vulnerabilities found\naudit=0\n50 vulnerabilities found\nSeverity: 8 low | 24 moderate | 16 high | 2 critical\npycompile-ok\nsecrets-scan=1"
   }
  ],
  "commands_since_previous": 0,
@@ -132,10 +132,10 @@
  },
  "meter": {
   "client": "claude",
-  "tokens": 218012,
+  "tokens": 225501,
   "window": 1000000,
   "action": "rotacao_necessaria",
-  "percent_of_limit": 109.0
+  "percent_of_limit": 112.8
  }
 }
 ```
