@@ -5,3 +5,7 @@ dist/
 .env.*
 !.env.example
 __pycache__/
+/data/
+
+# Capturas de sites de terceiros feitas pelo fluxo de design: evidência local, não vai para o repositório público.
+/docs/design-research/

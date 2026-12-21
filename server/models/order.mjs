@@ -1,0 +1,34 @@
+// Pedido: compra de um produto. Estados: criando → aguardando → pago | vencido | estornado; falhou se o Asaas recusar.
+import { validCpfCnpj } from '../services/asaas.mjs';
+
+export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PAID = new Set(['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH']);
+const REVERSED = new Set(['REFUNDED', 'REFUND_REQUESTED', 'CHARGEBACK_REQUESTED', 'CHARGEBACK_DISPUTE', 'DELETED']);
+
+export const stateFromAsaas = status => PAID.has(status) ? 'pago' : REVERSED.has(status) ? 'estornado' : status === 'OVERDUE' ? 'vencido' : 'aguardando';
+export const normalizeEmail = value => String(value || '').trim().toLowerCase().slice(0, 180);
+
+// Valida os dados do comprador. Produto gratuito pede só e-mail e aceite.
+export function validateBuyer(input, { free }) {
+  const email = normalizeEmail(input?.email);
+  const errors = {};
+  if (!EMAIL.test(email)) errors.email = 'Informe um e-mail válido, como nome@exemplo.com';
+  if (free) {
+    if (input?.aceite !== true) errors.aceite = 'Autorize o envio do link por e-mail';
+    return { buyer: { email }, errors };
+  }
+  const nome = String(input?.nome || '').trim().slice(0, 120);
+  const cpfCnpj = validCpfCnpj(input?.cpfCnpj);
+  const metodo = ['pix', 'cartao'].includes(input?.metodo) ? input.metodo : '';
+  if (nome.length < 3) errors.nome = 'Informe seu nome completo';
+  if (!cpfCnpj) errors.cpfCnpj = 'Confira o CPF ou CNPJ. O Asaas exige esse dado para emitir a cobrança';
+  if (!metodo) errors.metodo = 'Escolha Pix ou cartão';
+  if (input?.aceite !== true) errors.aceite = 'Confirme que leu os termos de compra';
+  return { buyer: { email, nome, cpfCnpj, metodo }, errors };
+}
+
+// O que o navegador do comprador pode ver do pedido.
+export const publicOrder = order => ({ pedido: order.id, produto: order.produto, estado: order.estado, metodo: order.metodo, valor: order.valor, invoiceUrl: order.invoiceUrl, pix: order.estado === 'aguardando' ? order.pix : undefined });
+
+// O que a administração vê (sem segredo nem documento).
+export const adminOrder = ({ secretHash, cpfCnpj, ...order }) => order;

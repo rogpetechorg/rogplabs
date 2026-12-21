@@ -1,0 +1,82 @@
+{
+  "projeto": "rogpLabs",
+  "perfil": "rogplabs",
+  "revisao": 8,
+  "hub": "a217758c101c398134fdaa674435034f5f6a1866",
+  "fonte": "profiles/rogplabs/profile.json",
+  "estado": "Hipóteses de trabalho a conferir com o perfil e o pedido. Revisar a direção antes de implementar.",
+  "nicho": "laboratório de tecnologia",
+  "publico": "pessoas que testam tecnologia",
+  "conteudo": "hipótese e evidência",
+  "funcao": "explorar investigação",
+  "conversao": "comprar um recurso derivado de um experimento ou participar de um teste",
+  "fluxo": "radar, registro, recurso, compra, área do membro",
+  "escopo": "redesign das telas públicas do rogpLabs: home, radar, recursos (loja), compra e área do membro",
+  "sites": {
+    "epic-web": "https://www.epicweb.dev/",
+    "stripe-press": "https://press.stripe.com/",
+    "ink-switch": "https://www.inkandswitch.com/"
+  },
+  "historico": [
+    {
+      "data": "2026-12-21",
+      "escopo_anterior": "Redesign unslop das telas públicas desktop e mobile do rogpLabs",
+      "sites_anteriores": {
+        "simon-til": "https://til.simonwillison.net/",
+        "mdn-details": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/details",
+        "govuk-error": "https://design-system.service.gov.uk/components/error-message/"
+      },
+      "motivo": "Rodolfo reprovou a direção C (caderno de evidências): 'Direção do design, cores, fontes ficou ruim, não seguiu e usou nenhum exemplo'. Nova rodada A/B/C com referências reais capturadas."
+    }
+  ],
+  "evidencia": {
+    "data": "2026-12-21",
+    "capturas": "docs/design-research/20261221T135616Z",
+    "referencias": [
+      {
+        "nome": "stripe-press",
+        "url": "https://press.stripe.com/",
+        "principio": "recurso como objeto com capa; loja como estante",
+        "limite": "páginas de livro 403 Vercel; pinturas e letreiro rolante são marca deles"
+      },
+      {
+        "nome": "ink-switch",
+        "url": "https://www.inkandswitch.com/essay/local-first/",
+        "principio": "ensaio de laboratório com autoria na margem e figura de linha",
+        "limite": "sem loja; home é arte interativa"
+      },
+      {
+        "nome": "epic-web",
+        "url": "https://www.epicweb.dev/",
+        "principio": "página de venda como carta do autor",
+        "limite": "hero espacial com brilho rejeitado; player 403"
+      },
+      {
+        "nome": "laracasts-player",
+        "url": "https://laracasts.com/series/laravel-8-from-scratch/episodes/1",
+        "principio": "trilho fixo de aulas com progresso e marcar como concluída",
+        "limite": "brilho azul e densidade"
+      },
+      {
+        "nome": "master-dev",
+        "url": "https://master.dev/courses/web-perf-v2/",
+        "principio": "página de curso com prévia, duração e lista de aulas; /join mostra preço por plano",
+        "limite": "vermelho, estrelas e avatares de prova social"
+      },
+      {
+        "nome": "linear-changelog",
+        "url": "https://linear.app/changelog",
+        "principio": "data como eixo do registro",
+        "limite": "SaaS escuro genérico fora do changelog"
+      }
+    ],
+    "bloqueados": [
+      "joyofreact.com 403",
+      "checkout.stripe.dev 403",
+      "egghead.io 403",
+      "demo.lemonsqueezy.com 403",
+      "21st.dev 390 403"
+    ],
+    "pranchas": ".launch-local/design-2026-12-21/index.html"
+  }
+}

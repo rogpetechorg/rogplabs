@@ -20,7 +20,7 @@ Quando usar: alterar `server/newsletter.mjs`, trocar de lista ou credencial, ou 
 
 1. Confira a lista do ambiente: produção usa a lista 6 (Caderno de protótipos) e stage usa a lista 4 com Mailpit. Stage recusa os UUIDs de produção (README, "Newsletter").
 2. Rode `pnpm test`. Os contratos de newsletter cobrem lista ausente, efeito ambíguo, replay de recibo, credencial com escopo excessivo e DNS interno.
-3. Para a prova real em stage, siga `docs/measurement-release.md`, "Aceite do Caderno de protótipos no host": imagem construída sob `flock`, `scripts/verify-release-newsletter.sh <sha> <env 0600>` e uma única mensagem no Mailpit.
+3. Para a prova real em stage, siga `docs/medicao.md`, "Aceite do Caderno de protótipos no host": imagem construída sob `flock`, `scripts/verify-release-newsletter.sh <sha> <env 0600>` e uma única mensagem no Mailpit.
 4. Registre SHA, ID da imagem, protocolo, ID da mensagem, horário e estado da associação na matriz de aceite.
 
 Prova de aceite: associação na lista passou de pendente a confirmada, com a evidência acima registrada.
@@ -32,8 +32,8 @@ Quando usar: levar uma revisão revisada da `main` para produção, sempre com a
 
 1. Rode `pnpm run check:all` no commit revisado.
 2. No host de deploy, construa `rogplabs-release:<sha>` e valide-a no ambiente isolado (README, "Deploy no Dokploy").
-3. Compare o ID da tag com o ID testado e rode `sh scripts/promote-release.sh <sha>` sob o lock compartilhado descrito em `docs/measurement-release.md`.
-4. Confira a convergência do serviço, o volume `rogplabs-production-data:/app/data`, `/healthz`, o contato e os eventos. Registre a imagem anterior para rollback (`docs/measurement-release.md`, "Runtime e reversão").
+3. Compare o ID da tag com o ID testado e rode `sh scripts/promote-release.sh <sha>` sob o lock compartilhado descrito em `docs/medicao.md`.
+4. Confira a convergência do serviço, o volume `rogplabs-production-data:/app/data`, `/healthz`, o contato e os eventos. Registre a imagem anterior para rollback (`docs/medicao.md`, "Runtime e reversão").
 
 Prova de aceite: serviço convergido na imagem testada, `/healthz` 200 e rollback documentado com a tag anterior.
 Armadilhas: promover porque o build terminou; publicar direto pelo Dokploy, o que remove somente leitura e limites; remover volume.
@@ -44,7 +44,7 @@ Quando usar: mudar telas, seções, formulários ou eventos que entram no gatewa
 
 1. Atualize `docs/measurement-map.json` com os alvos e seções novos (README, "CRM e mensuração").
 2. Mantenha só dimensões categóricas. Valores digitados, consulta da URL, IP e texto de elementos não entram. Cubra com contrato em `test/contracts.test.mjs`.
-3. Ajuste a consulta correspondente em `metabase/` e explique os limites: consentimento, bloqueadores, abandono inferido.
+3. Ajuste a consulta correspondente em `db/metabase/` e explique os limites: consentimento, bloqueadores, abandono inferido.
 4. Rode `pnpm run check:all` e, quando houver navegador, `node scripts/e2e.mjs`.
 
 Prova de aceite: contrato verde para a dimensão nova e mapa atualizado no mesmo commit.

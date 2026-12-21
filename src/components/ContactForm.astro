@@ -19,6 +19,11 @@
 </form>
 <script>
   document.querySelectorAll<HTMLFormElement>('[data-contact-form]').forEach(form => {
+    if (new URLSearchParams(location.search).get('assunto') === 'capacitacao') {
+      const training = form.querySelector<HTMLOptionElement>('[name=interest] option[value=training]');
+      if (training) training.defaultSelected = true;
+    }
+
     let key = crypto.randomUUID(); let pending = false;
     const signal = (phase: string, reason?: string) => document.dispatchEvent(new CustomEvent('rogplabs:form', { detail: { form: 'contact', phase, reason } }));
     const emailConsent = form.querySelector<HTMLInputElement>('[name=emailConsent]')!;

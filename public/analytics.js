@@ -36,11 +36,19 @@ function start() {
 }
 const dialog = document.createElement('aside'); dialog.className = 'measurement-notice'; dialog.setAttribute('aria-label', 'Preferências de medição');
 dialog.innerHTML = '<p><strong>Podemos medir sua visita?</strong> Com sua autorização, registramos navegação, cliques e etapas dos formulários, sem os valores digitados. <a href="/privacidade/">Saiba mais</a>.</p><div><button type="button" data-measure-accept>Aceitar medição</button><button type="button" data-measure-refuse>Recusar</button></div>';
-document.body.append(dialog);
+const main = document.querySelector('main');
+main.before(dialog);
 const preferences = document.createElement('button'); preferences.type = 'button'; preferences.className = 'measurement-preferences'; preferences.textContent = 'Preferências de medição'; document.querySelector('footer')?.append(preferences);
-preferences.onclick = () => { dialog.hidden = false; dialog.querySelector('button').focus(); };
+preferences.onclick = () => {
+  preferences.after(dialog);
+  dialog.hidden = false;
+  dialog.querySelector('button').focus();
+};
 function choose(allowed) {
+  const returnFocus = dialog.previousElementSibling === preferences ? preferences : main;
+  const moveFocus = dialog.contains(document.activeElement);
   consent = allowed; write('localStorage', key, `${VERSION}:${allowed ? 'yes' : 'no'}`); dialog.hidden = true;
+  if (moveFocus) returnFocus.focus();
   if (allowed) start(); else { session = ''; active = 0; forms.clear(); clear('sessionStorage', 'rogplabs_session'); clear('sessionStorage', 'rogplabs_attribution'); }
 }
 dialog.querySelector('[data-measure-accept]').onclick = () => choose(true);

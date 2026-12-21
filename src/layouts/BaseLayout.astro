@@ -3,6 +3,7 @@ import '@fontsource-variable/space-grotesk';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
 import '../styles/global.css';
+import '../styles/recursos.css';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 
@@ -76,7 +77,7 @@ const organization = {
   <body>
     <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
     <SiteHeader pathname={Astro.url.pathname} />
-    <main id="conteudo">
+    <main id="conteudo" tabindex="-1">
       <slot />
     </main>
     <SiteFooter />

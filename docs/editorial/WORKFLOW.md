@@ -6,4 +6,4 @@ For rogpLabs, open on a measured consequence, show the experiment and the eviden
 
 Studio owns the production queue and its manifest format. At Studio revision `6491ea12`, the core flow calls for source and authorship evidence, an approved brief and packaging, script and factual gates, a reviewed publication package, and asset and render QA. The final package and its review go through `ferramentas/pacote_publicacao.py --editorial <package> --revisao <review>`. After explicit owner approval, Studio handles channel setup and the existing queue handles post-publication verification. [Studio core flow](https://github.com/rodolfopeixoto/rogp-studio/blob/6491ea12ef90cf0a683ddeb7c29c960ac7ec1442/youtube_core/FLUXO.md)
 
-Use the [launch matrix](../launch-acceptance.md) for the status of the T01 package, Shorts ledger and T11 handoff. Rodolfo reviews the pilot before any Studio action.
+Use the [launch matrix](../historico/lancamento-2026-12.md) for the status of the T01 package, Shorts ledger and T11 handoff. Rodolfo reviews the pilot before any Studio action.

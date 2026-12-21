@@ -5,6 +5,7 @@ const links = [
   { href: '/radar/', label: 'Radar', active: pathname.startsWith('/radar') },
   { href: '/registro/', label: 'Registro', active: pathname.startsWith('/registro') },
   { href: '/projetos/', label: 'Projetos', active: pathname.startsWith('/projetos') },
+  { href: '/recursos/', label: 'Recursos', active: pathname.startsWith('/recursos') || pathname.startsWith('/acesso') },
   { href: '/#participar', label: 'Participar', active: false },
 ];
 ---
@@ -25,6 +26,7 @@ const links = [
       <nav aria-label="Menu móvel">
         {links.map((link) => <a href={link.href} aria-current={link.active ? 'page' : undefined}>{link.label}</a>)}
         <a href="/#newsletter">Receber o briefing</a>
+        <a href="/acesso/">Área do cliente</a>
       </nav>
     </details>
   </div>
