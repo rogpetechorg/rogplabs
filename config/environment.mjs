@@ -52,6 +52,8 @@ export function loadConfig(env = process.env) {
       // Número que recebe "Confirmar fila <código>" no WhatsApp, só dígitos com DDI. Vazio esconde o botão.
       whatsappNumber: /^[1-9][0-9]{9,14}$/.test(env.WHATSAPP_NUMERO || '') ? env.WHATSAPP_NUMERO : '',
     },
+    // Webhook do Chatwoot com as mensagens recebidas no WhatsApp. Só a caixa informada é processada.
+    chatwoot: { secret: env.CHATWOOT_WEBHOOK_SECRET || '', inboxId: Number(env.CHATWOOT_INBOX_ID) || 0 },
     gateway: { url: env.EVENT_GATEWAY_URL || '', key: env.EVENT_GATEWAY_KEY || '', source: env.EVENT_GATEWAY_SOURCE || '' },
   };
 }

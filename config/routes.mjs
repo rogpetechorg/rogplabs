@@ -20,6 +20,7 @@ export const routes = [
   ['POST', '/api/pedidos', 'orders#create', { ...form, limit: ['compra', 12] }],
   ['GET', '/api/pedidos/:id', 'orders#show', { limit: ['pedido', 60] }],
   ['POST', '/webhooks/asaas', 'webhooks#asaas'],
+  ['POST', '/webhooks/chatwoot', 'webhooks#chatwoot'],
 
   // Área do cliente
   ['GET', '/api/acesso/eu', 'access#me'],
