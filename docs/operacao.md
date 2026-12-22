@@ -11,7 +11,9 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
    `pnpm labs app configurar --app homologacao --admins "voce@exemplo.com:admin"`
 2. **E-mail do link de acesso.** Instala `app/mailers/access-mailer.html` como modelo transacional no Listmonk e grava o id:
    `LISTMONK_URL=… LISTMONK_CREDENTIALS=usuario:token pnpm labs email instalar --app homologacao`
-   Grave também `ACCESS_MAIL_CREDENTIALS` (conta de API com permissão de `tx` e `subscribers`).
+   Grave também `ACCESS_MAIL_CREDENTIALS`: conta de API só do rogpLabs, com `tx:send`, `subscribers:get` e `subscribers:manage`.
+   Ela não precisa de `templates`; a instalação do modelo usa outra credencial, uma vez. Em homologação a conta é
+   `rogplabs-stage-acesso` e o e-mail vai para o Mailpit, não para a caixa da pessoa.
 3. **Asaas.** Com a chave no ambiente (nunca na linha de comando): valida a chave, cria ou atualiza o webhook
    `<origem>/webhooks/asaas` com token novo e grava `ASAAS_API_KEY`, `ASAAS_BASE_URL`, `ASAAS_WEBHOOK_TOKEN`:
    `ASAAS_API_KEY=… pnpm labs asaas conectar --app homologacao --origem https://<homologacao> --deploy`
@@ -34,7 +36,7 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 | `RECURSOS_RASCUNHOS` | `true` mostra e vende rascunhos (homologação). Fora da produção com Asaas sandbox já é o padrão |
 | `CRM_BASE_URL`, `CRM_API_KEY` | Twenty CRM de produção (contatos e fila). Ignoradas fora da produção |
 | `CRM_STAGE_BASE_URL`, `CRM_STAGE_API_KEY` | Twenty de homologação. Fora da produção, só estas valem; vazias, o CRM fica desligado |
-| `WHATSAPP_NUMERO` | Número que recebe "Confirmar fila <código>", só dígitos com DDI (ex.: `5521999990000`). Vazio esconde o botão |
+| `WHATSAPP_NUMERO` | Número que recebe "Confirmar fila <código>", só dígitos com DDI (ex.: `5521999990000`). Vazio esconde o botão. Hoje é a caixa `rogpe.tech \| WhatsApp` do Chatwoot |
 | `FILA_BONUS_INDICACAO` | Posições que cada indicação confirmada adianta. Padrão em `config/lancamento.json` |
 | `EVENT_GATEWAY_URL`, `EVENT_GATEWAY_SOURCE`, `EVENT_GATEWAY_KEY` | Gateway de eventos (medição) |
 | `NEWSLETTER_*`, `LISTMONK_LABS_*` | Newsletter, ver abaixo |
@@ -43,6 +45,7 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 
 Data de abertura, interesses da lista e textos de consentimento ficam em `config/lancamento.json`. Os cursos da
 pré-venda são produtos com `prevenda.inicio` (`db/seeds/produtos.json`); só são publicados com a data de início.
+As três primeiras turmas começam em 11/01/2027.
 
 - **Fila:** `POST /api/fila` grava a inscrição, os consentimentos e os jobs da outbox antes de qualquer chamada externa.
   Repetir o e-mail ou o telefone devolve a posição atual. A indicação (`?ref=<código>`) só adianta quem indicou depois
