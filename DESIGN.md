@@ -1,26 +1,34 @@
-# rogpLabs · sistema visual (direção C, caderno de evidências)
+# rogpLabs · sistema visual
 
-Status: **reprovada por Rodolfo em 21/12/2026.** Descreve o estilo provisório ainda usado em `/recursos`,
-`/recursos/[id]` e `/acesso` até a escolha entre as novas pranchas A, B e C (`docs/design-decision.json`). Metodologia Unslop de Damir Sokolovsky (CC BY 4.0).
+Direção escolhida por Rodolfo em 22/12/2026 a partir de referências da Thoughtworks
+([evidência](docs/decisoes/2026-12-22-direcao-referencias.md), `docs/design-decision.json`). Usamos as ideias de
+estrutura, não a marca: cores, fontes e textos são do rogpLabs.
 
-- **Produto.** Publicação viva de experimentos e decisões sobre tecnologia, com recursos pagos que saem desses experimentos.
-- **Caráter.** Criterioso, legível, convidativo.
-- **Mundo.** Papel, tinta, margem editorial, fichas de arquivo.
-- **Momento.** A ficha de arquivo (`src/components/RecursoFicha.astro`): pautada, margem vermelha, aba com o tipo, carimbo "do radar".
-- **Assinatura.** Recomendação e data juntas; cada recurso mostra de qual decisão do radar veio.
+## Cores (tokens em `src/styles/global.css`)
 
-## Cores
+- Tinta `#141518`, fundo branco, painel `#edf0f3`, régua `#d8dbe0`.
+- Violeta da marca `#5b46b2` (hover `#47358f`): ação principal, aba selecionada, chevrons e foco.
+- Verde-petróleo `#1b6f69`: só números e medidas.
+- Faixa escura `#14151a` (barra do radar e rodapé). Erro `#9a2f2a`. Estados do radar mantêm suas cores semânticas.
 
-Papel `--color-canvas #f4f2ed`, superfície `#fbfaf7`, tinta `#17181b`, violeta `--color-accent #523ea3` (uma cor de marca).
-Semânticas: verde `#286448` (pago, adotar), âmbar `#87501d` (preço a confirmar), erro `#9a2f2a`.
+## Tipografia (OFL)
 
-## Tipografia
+Zilla Slab 600/700 nos títulos, IBM Plex Sans (variável) no texto, JetBrains Mono em datas e metadados.
+Títulos de seção `clamp(2rem…2.75rem)`, herói `clamp(2.5rem…4rem)`, entrelinha 1.04–1.1 nos títulos e 1.6–1.7 no texto.
 
-Space Grotesk (títulos, OFL), Inter (texto, OFL), JetBrains Mono (metadados e números, OFL). Pesos 400 e 500.
+## Forma e componentes
 
-## Componentes
+- Cantos retos (raios 0) e nenhuma sombra. Seções separadas por régua de 1px ou painel cinza.
+- Botão principal violeta, 600, altura mínima 44px (`.button-large` 56px no herói). Um botão principal por tela.
+- Link de leitura `.text-link`: texto 600 com chevron violeta que avança no hover.
+- Foco: contorno 2px violeta. Campos: borda 1px, erro com barra de 3px à esquerda e mensagem entre rótulo e campo;
+  espera com botão desabilitado e `role="status"`.
+- Home (`src/pages/index.astro`, `src/styles/home.css`): herói dividido com foto real, números, abas verticais de
+  cursos (`src/components/CourseTabs.astro`, WAI-ARIA, `hidden="until-found"`), faixa do radar, quem conduz, lista
+  (`src/components/WaitlistForm.astro`) e pedidos.
+- Páginas internas: `.page-hero` em painel cinza.
 
-- Botões e campos: raio 8px, altura mínima 44px, foco 2px violeta (`src/styles/global.css`).
-- Campo com erro: mensagem entre a dica e o campo, barra de 3px à esquerda, borda 2px (`src/styles/recursos.css`, `.field`).
-- Espera: botão desabilitado com texto do que está acontecendo; status do Pix com `role="status"`.
-- Arquivos: `src/styles/recursos.css`, `src/components/RecursoFicha.astro`, `src/scripts/checkout.ts`.
+## Imagens
+
+Fotos reais do banco Photo Booth de Rodolfo em `public/fotos/` (sem EXIF, WebP com JPEG de reserva).
+Capturas de aula entram quando as turmas forem gravadas. Nada de ilustração gerada no lugar de prova.

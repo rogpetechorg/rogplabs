@@ -1,0 +1,423 @@
+/* Home: herói dividido, números, abas de cursos, faixa do radar, quem conduz, lista e pedidos. Tokens em global.css. */
+
+/* Herói: texto num painel cinza à esquerda e foto real sangrando à direita */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: min(40rem, calc(100svh - 5rem));
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-subtle);
+}
+
+.hero-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 4rem max(2rem, calc((100vw - var(--container)) / 2)) 4rem;
+  padding-right: 4rem;
+}
+
+.hero h1 {
+  max-width: 13ch;
+  font-size: clamp(2.5rem, 2rem + 2.4vw, 4rem);
+  line-height: 1.04;
+}
+
+.hero-kicker {
+  margin-top: 1.5rem;
+  color: var(--color-accent);
+  font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.625rem);
+  font-weight: 600;
+}
+
+.hero-text {
+  max-width: 36rem;
+  margin-block: 1.5rem 2.5rem;
+  font-size: 1.0625rem;
+  line-height: 1.7;
+}
+
+.hero-photo,
+.host-photo {
+  display: block;
+  min-height: 100%;
+}
+
+.hero-photo img,
+.host-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 45% var(--photo-y, 30%);
+}
+
+/* Números: verde-petróleo, com régua acima */
+.figures {
+  padding-block: 3.5rem;
+}
+
+.figures-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.5rem;
+}
+
+.figure {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 1.25rem;
+  align-items: center;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--color-ink);
+  color: var(--color-ink);
+}
+
+.figure strong {
+  color: var(--color-figure);
+  font-family: var(--font-body);
+  font-size: 3rem;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.section-title {
+  font-size: clamp(2rem, 1.6rem + 1.6vw, 2.75rem);
+}
+
+.section-intro {
+  max-width: 44rem;
+  margin-top: 1rem;
+  font-size: 1.0625rem;
+}
+
+/* Abas verticais de cursos: lista com régua violeta no selecionado, detalhe ao lado */
+.course-tabs {
+  display: grid;
+  grid-template-columns: minmax(14rem, 24rem) minmax(0, 1fr);
+  gap: 6rem;
+  margin-top: 3rem;
+}
+
+.course-tablist {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+}
+
+.course-tablist [role="tab"] {
+  position: relative;
+  display: flex;
+  min-height: 4.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: none;
+  color: var(--color-ink);
+  font-size: 1.125rem;
+  text-align: left;
+}
+
+.course-tablist [role="tab"]:hover {
+  color: var(--color-accent);
+}
+
+.course-tablist [aria-selected="true"] {
+  font-weight: 600;
+
+  &::after {
+    position: absolute;
+    inset: auto 0 -1px;
+    border-bottom: 3px solid var(--color-accent);
+    content: "";
+  }
+
+  &::before {
+    order: 2;
+    width: 0.55rem;
+    height: 0.55rem;
+    border-top: 2px solid var(--color-accent);
+    border-right: 2px solid var(--color-accent);
+    content: "";
+    transform: rotate(45deg);
+  }
+}
+
+.course-panels {
+  display: grid;
+}
+
+.course-panels > [role="tabpanel"] {
+  grid-area: 1 / 1;
+}
+
+.course-panel {
+  display: grid;
+  gap: 1.75rem;
+  align-content: start;
+  padding: 2.5rem;
+  background: var(--color-subtle);
+}
+
+.course-summary {
+  color: var(--color-ink);
+  font-size: 1.1875rem;
+  line-height: 1.65;
+}
+
+.course-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  border-top: 1px solid var(--color-border-strong);
+  padding-top: 1.25rem;
+
+  & dt {
+    color: var(--color-ink-muted);
+    font-size: 0.875rem;
+  }
+
+  & dd {
+    margin: 0.25rem 0 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+}
+
+.course-deliverables {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 1.25rem;
+  margin: 0;
+  color: var(--color-ink-secondary);
+}
+
+/* Faixa do radar: barra preta com título, depois linhas de decisão */
+.radar-band {
+  padding-bottom: 5rem;
+}
+
+.radar-band-bar {
+  background: var(--color-dark);
+  color: var(--color-dark-ink);
+}
+
+.radar-band-inner {
+  display: flex;
+  min-height: 6rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+}
+
+.radar-band-inner h2 {
+  font-size: clamp(1.5rem, 1.3rem + 0.8vw, 2rem);
+}
+
+.text-link-on-dark {
+  color: var(--color-dark-ink);
+
+  &::after {
+    border-color: var(--color-accent-on-dark);
+  }
+
+  &:hover {
+    color: var(--color-accent-on-dark);
+  }
+}
+
+.radar-band .section-intro {
+  margin-block: 3rem 1rem;
+}
+
+.radar-rows {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+
+  & li {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr) auto;
+    gap: 2rem;
+    align-items: baseline;
+    padding-block: 1.75rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  & h3 {
+    font-size: 1.375rem;
+  }
+
+  & h3 a:hover {
+    color: var(--color-accent);
+  }
+
+  & p {
+    max-width: 48rem;
+    margin-top: 0.5rem;
+  }
+
+  & time {
+    color: var(--color-ink-muted);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+  }
+}
+
+/* Quem conduz */
+.host {
+  border-top: 1px solid var(--color-border);
+}
+
+.host-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 5rem;
+  align-items: center;
+}
+
+.host-lead {
+  margin-block: 1.5rem 1rem;
+  color: var(--color-ink);
+  font-size: 1.1875rem;
+  font-weight: 600;
+}
+
+.host-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2rem;
+  margin-top: 2rem;
+}
+
+.host-photo {
+  aspect-ratio: 3 / 2;
+}
+
+/* Lista da pré-venda */
+.signup {
+  background: var(--color-subtle);
+}
+
+.signup-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 5rem;
+  align-items: start;
+}
+
+.signup-copy p {
+  margin-top: 1.25rem;
+  font-size: 1.0625rem;
+}
+
+.signup-courses {
+  display: grid;
+  padding: 0;
+  margin: 2rem 0 0;
+  list-style: none;
+
+  & li {
+    padding-block: 0.875rem;
+    border-bottom: 1px solid var(--color-border-strong);
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+}
+
+.signup-panel {
+  padding: 2.5rem;
+  background: var(--color-surface);
+}
+
+.signup-panel .request-form {
+  padding: 0;
+  border: 0;
+}
+
+.request .section-copy {
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+}
+
+.request {
+  border-top: 1px solid var(--color-border);
+}
+
+@media (max-width: 64rem) {
+  .hero,
+  .host-grid,
+  .signup-grid,
+  .course-tabs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hero {
+    min-height: 0;
+  }
+
+  .hero-copy {
+    padding: 3rem 2rem;
+  }
+
+  .hero-photo {
+    order: -1;
+    --photo-y: 18%;
+    aspect-ratio: 3 / 2;
+    max-height: 26rem;
+  }
+
+  .course-tabs,
+  .host-grid,
+  .signup-grid {
+    gap: 2.5rem;
+  }
+
+  .figures-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+}
+
+@media (max-width: 45rem) {
+  .hero-copy {
+    padding: 2rem 1rem 2.5rem;
+  }
+
+  .hero .button {
+    width: 100%;
+    white-space: normal;
+  }
+
+  .figure strong {
+    font-size: 2.5rem;
+  }
+
+  .course-panel,
+  .signup-panel {
+    padding: 1.5rem 1.25rem;
+  }
+
+  .course-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .radar-band-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.5rem;
+    padding-block: 1.5rem;
+  }
+
+  .radar-rows li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+}
