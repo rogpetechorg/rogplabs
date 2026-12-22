@@ -33,11 +33,13 @@ export function isolatedNewsletter(base, uuid, credentials, request, internalOri
   }
 
   function membership(subscriber) { return subscriber?.lists?.find(item => item.id === list.id)?.subscription_status ?? 'ausente'; }
+  // `search` respeita o escopo da credencial. `query` (SQL) exigiria acesso a todos os assinantes do Listmonk.
   async function find(email) {
-    const query = encodeURIComponent(`subscribers.email = '${email.replace(/'/g, "''")}'`);
-    const response = await call(`/api/subscribers?per_page=1&query=${query}`);
+    const response = await call(`/api/subscribers?per_page=20&search=${encodeURIComponent(email)}`);
     if (!response.ok) throw new Error(`listmonk_busca_${response.status}`);
-    return (await response.json()).data?.results?.[0];
+    const found = (await response.json()).data?.results?.find(item => item.email?.toLowerCase() === email.toLowerCase());
+    if (!found) throw new Error('listmonk_fora_do_escopo'); // existe no Listmonk, mas só em listas de outras marcas
+    return found;
   }
 
   return {
