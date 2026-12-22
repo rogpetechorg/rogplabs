@@ -17,3 +17,5 @@ db/metabase
 .codex
 .gemini
 .mcp.json
+.launch-local
+test

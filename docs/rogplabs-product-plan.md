@@ -87,7 +87,7 @@ O YouTube fica como a conversa mais leve: enquete antes do vídeo, post após pu
 Manter o MVP sem banco de dados. O conteúdo fica em coleções do Astro e entra por pull request ou commit. Isso reduz custo, mantém revisão editorial e deixa cada atualização auditável.
 
 ```text
-src/content/
+app/content/
   radar/
     agentes-memoria-verificavel.md
     coding-com-gates.md

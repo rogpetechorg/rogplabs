@@ -4,33 +4,57 @@ Um processo Node serve tudo: API, webhooks, páginas estáticas geradas pelo Ast
 na hora. Os dados ficam em arquivos JSON no volume `DATA_DIR`. Uma réplica, um volume com backup.
 
 ```text
-navegador ──► server/app.mjs ──► routes.mjs ──► controllers/ ──► models/ ──► lib/store.mjs (DATA_DIR)
-                    │                                  └──────► services/ ──► jobs/outbox.mjs ──► Listmonk, Twenty, gateway
-                    └──► http/pages.mjs ──► dist/client (estático) | dist/server (Astro SSR, recebe o catálogo)
+navegador ──► bin/server.mjs ──► config/routes.mjs ──► app/controllers ──► app/models ──► lib/store.mjs (DATA_DIR)
+                    │                                       └──► app/services ──► lib/outbox.mjs ──► app/jobs ──► Listmonk, Twenty, gateway
+                    └──► lib/http/pages.mjs ──► dist/client (estático) | dist/server (Astro SSR, recebe o catálogo)
 ```
 
-## Convenções (onde cada coisa entra)
+## Pastas
 
-Como no Rails: o nome e a pasta dizem o papel. Para mudar algo, procure no lugar da convenção.
+Inspirada na convenção sobre configuração do Ruby on Rails, sem ser Rails: a pasta diz o papel e o nome do arquivo diz o
+recurso.
 
-| Preciso de… | Onde | Regra |
+```text
+app/
+  controllers/   um arquivo por recurso; admin/ para a administração
+  models/        formato, validação e regras de cada entidade
+  services/      casos de uso e sistemas externos (Asaas, Listmonk, Twenty, gateway)
+  jobs/          efeitos externos executados pela outbox
+  mailers/       envio e modelo HTML, lado a lado
+  views/         site Astro: pages/ (URLs), layouts/, components/
+  helpers/       funções usadas pelas páginas
+  javascript/    código do navegador
+  assets/stylesheets/
+  content/       radar, registro e vídeos em Markdown
+config/          application (montagem), environment (variáveis), routes (API), lancamento.json
+lib/             infraestrutura sem regra de negócio: http/, store, outbox, autoload, cli/
+lib/tasks/       comandos `pnpm labs`, um arquivo por grupo
+bin/             executáveis: server, labs, release/
+db/              seeds e consultas do Metabase
+test/            integration/, helpers/, lib/ e system/ (build e navegador)
+public/          arquivos servidos como estão
+```
+
+## Convenções
+
+| Preciso de… | Faça | O que a convenção resolve |
 | --- | --- | --- |
-| Uma rota de API | `server/routes.mjs` | Uma linha `[método, caminho, ação, filtros]`. Filtros: `origin`, `json`, `limit`, `can` |
-| A lógica da rota | `server/controllers/<recurso>.mjs` | Recebe `{ req, params, actor, json }`. Sem regra de negócio além de orquestrar |
-| Regras e formato de um dado | `server/models/<entidade>.mjs` | Validação, estados e repositório. Fonte única do formato |
-| Falar com um sistema externo | `server/services/<sistema>.mjs` | Recebe a configuração e `request` (fetch injetável nos testes) |
-| Uma variável de ambiente | `server/config.mjs` | Único lugar que lê `process.env`. Documente em `docs/operacao.md` |
-| Um novo tipo de registro salvo | `server/lib/store.mjs` (`KINDS`) | Nome do tipo e formato da chave |
-| Permissão de admin | `server/models/role.mjs` | Permissão nova entra em `PERMISSIONS` e nos papéis |
-| Efeito em sistema externo (e-mail, CRM, evento) | `outbox.enqueue(tópico, id)` + `outbox.register` no serviço | Nunca chame o sistema externo dentro da requisição. A outbox repete com espera crescente |
-| Tarefa periódica | `server/jobs/` | Iniciada em `app.mjs` |
-| Dado do lançamento (data, interesses, textos de consentimento) | `config/lancamento.json` | Lido pelo servidor e pelas páginas. Sem segredos |
-| Página | `src/pages/` | Estática por padrão. `export const prerender = false` quando ler produtos (`Astro.locals.catalogo`) |
-| Componente, layout, estilo | `src/components/`, `src/layouts/`, `src/styles/` | |
-| JS do navegador | `src/scripts/` | Importado pela página com `<script>` |
-| Texto editorial | `src/content/<coleção>/` | Schema em `src/content.config.ts` |
-| Comando de operação | `bin/labs.mjs` | Fala com a API de admin, nunca com o disco do servidor |
-| Teste | `test/<área>.test.mjs` | Ambiente da loja pronto em `test/support.mjs` |
+| Uma rota de API | Uma linha em `config/routes.mjs`: `['GET', '/api/x', 'recurso#ação', filtros]` | `admin/orders#index` chama `index()` de `app/controllers/admin/orders.mjs`. Nome errado impede o servidor de subir |
+| Um recurso novo | `app/controllers/<recurso>.mjs` com `export default (contexto) => ({ index, show, create, update, destroy })` | Carregado sozinho por `lib/autoload.mjs` |
+| Um efeito externo (e-mail, CRM, evento) | Função em `app/jobs/<sistema>.mjs` e `outbox.enqueue('<sistema>.<função>', id)` | O tópico é o nome do arquivo mais o da função. Nunca chame o sistema externo dentro da requisição |
+| Um comando de operação | `lib/tasks/<grupo>.mjs` com `ajuda` e as ações | Aparece em `pnpm labs ajuda`. Fala com a API de admin, nunca com o disco do servidor |
+| Regras e formato de um dado | `app/models/<entidade>.mjs` | Fonte única do formato |
+| Falar com um sistema externo | `app/services/<sistema>.mjs`, criado em `config/application.mjs` | Recebe a configuração e `request` (fetch trocável nos testes). Modelos e serviços ficam explícitos ali por causa da ordem de dependência |
+| Uma variável de ambiente | `config/environment.mjs` | Único lugar do servidor que lê as variáveis de configuração. Documente em `docs/operacao.md` |
+| Um novo tipo de registro salvo | `KINDS` em `lib/store.mjs` | Nome do tipo e formato da chave |
+| Permissão de admin | `PERMISSIONS` em `app/models/role.mjs` | Usada no filtro `can` da rota |
+| Dado do lançamento | `config/lancamento.json` | Lido pelo servidor e pelas páginas. Sem segredos |
+| Página | `app/views/pages/` | O caminho é a URL. `export const prerender = false` quando ler produtos (`Astro.locals.catalogo`) |
+| Texto editorial | `app/content/<coleção>/` | Schema em `app/views/content.config.ts` |
+| Teste | `test/integration/<área>.test.mjs` | Ambiente da loja pronto em `test/support.mjs` |
+
+Filtros de rota: `origin`, `json`, `limit`, `can`. `test/lib/conventions.test.mjs` garante que toda ação tem rota e que
+todo grupo do CLI tem ajuda, para não sobrar código sem uso.
 
 ## Segurança
 
@@ -41,7 +65,7 @@ Como no Rails: o nome e a pasta dizem o papel. Para mudar algo, procure no lugar
 - **Formulários públicos:** origem, tipo de conteúdo, tamanho do corpo, limite por minuto e chave de idempotência.
 - **Fila do lançamento:** sem duplicar por e-mail ou telefone E.164 (índices em `waitlistKeys`). A consulta da posição exige o segredo devolvido só no cadastro. Cada consentimento concedido ou retirado vira um registro em `consents/`.
 - **Integrações:** homologação nunca usa o CRM de produção (`CRM_STAGE_*`) nem a lista de produção do Listmonk. Falha externa fica na outbox (`attempts`, `lastError`) e não afeta o cadastro.
-- Cabeçalhos de segurança e CSP em `server/http/respond.mjs`.
+- Cabeçalhos de segurança e CSP em `lib/http/respond.mjs`.
 
 ## Dados em `DATA_DIR`
 

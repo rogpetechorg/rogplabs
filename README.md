@@ -19,13 +19,12 @@ pnpm run check:all       # testes, tipos, build e verificação do site
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `src/` | Site Astro: `pages/` (rotas), `components/`, `layouts/`, `styles/`, `content/` (radar, registro, vídeos em Markdown), `scripts/` (JS do navegador), `lib/` |
-| `server/` | Servidor Node: `routes.mjs` (todas as rotas), `controllers/`, `models/`, `services/` (Asaas, Listmonk, CRM), `http/`, `lib/`, `jobs/` |
-| `bin/labs.mjs` | CLI de operação: `pnpm labs ajuda` |
+| `app/` | A aplicação: `controllers/`, `models/`, `services/`, `jobs/`, `mailers/`, `views/` (site Astro), `helpers/`, `javascript/`, `assets/`, `content/` (Markdown) |
+| `config/` | Montagem, variáveis de ambiente, rotas da API e dados do lançamento |
+| `lib/` | Infraestrutura (`http/`, armazenamento, outbox) e `tasks/`, os comandos `pnpm labs` |
+| `bin/` | `server.mjs`, `labs.mjs` e `release/` |
 | `db/` | `seeds/produtos.json` (catálogo inicial) e `metabase/` (consultas dos painéis) |
-| `emails/` | Modelos transacionais instalados no Listmonk |
-| `test/` | Testes `node --test`, um arquivo por área |
-| `scripts/` | Verificação do build, e2e no navegador, deploy e promoção |
+| `test/` | `integration/`, `helpers/`, `lib/` e `system/` (build e navegador) |
 | `docs/` | Arquitetura, operação, produtos, decisões, editorial e histórico |
 
 Detalhes e convenções em [docs/arquitetura.md](docs/arquitetura.md).
@@ -44,7 +43,7 @@ Ou pela tela `/admin/`. Formato, papéis e regras em [docs/produtos.md](docs/pro
 
 ## Conteúdo editorial
 
-Radar, registro e vídeos são Content Collections do Astro em `src/content/`, validadas no build. Registros com `draft: true` não aparecem no site nem no sitemap. Fluxo editorial em [docs/editorial/WORKFLOW.md](docs/editorial/WORKFLOW.md).
+Radar, registro e vídeos são Content Collections do Astro em `app/content/`, validadas no build. Registros com `draft: true` não aparecem no site nem no sitemap. Fluxo editorial em [docs/editorial/WORKFLOW.md](docs/editorial/WORKFLOW.md).
 
 ## Comunidade
 

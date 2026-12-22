@@ -4,7 +4,7 @@ Direção escolhida por Rodolfo em 22/12/2026 a partir de referências da Though
 ([evidência](docs/decisoes/2026-12-22-direcao-referencias.md), `docs/design-decision.json`). Usamos as ideias de
 estrutura, não a marca: cores, fontes e textos são do rogpLabs.
 
-## Cores (tokens em `src/styles/global.css`)
+## Cores (tokens em `app/assets/stylesheets/global.css`)
 
 - Tinta `#141518`, fundo branco, painel `#edf0f3`, régua `#d8dbe0`.
 - Violeta da marca `#5b46b2` (hover `#47358f`): ação principal, aba selecionada, chevrons e foco.
@@ -23,9 +23,9 @@ Títulos de seção `clamp(2rem…2.75rem)`, herói `clamp(2.5rem…4rem)`, entr
 - Link de leitura `.text-link`: texto 600 com chevron violeta que avança no hover.
 - Foco: contorno 2px violeta. Campos: borda 1px, erro com barra de 3px à esquerda e mensagem entre rótulo e campo;
   espera com botão desabilitado e `role="status"`.
-- Home (`src/pages/index.astro`, `src/styles/home.css`): herói dividido com foto real, números, abas verticais de
-  cursos (`src/components/CourseTabs.astro`, WAI-ARIA, `hidden="until-found"`), faixa do radar, quem conduz, lista
-  (`src/components/WaitlistForm.astro`) e pedidos.
+- Home (`app/views/pages/index.astro`, `app/assets/stylesheets/home.css`): herói dividido com foto real, números, abas verticais de
+  cursos (`app/views/components/CourseTabs.astro`, WAI-ARIA, `hidden="until-found"`), faixa do radar, quem conduz, lista
+  (`app/views/components/WaitlistForm.astro`) e pedidos.
 - Páginas internas: `.page-hero` em painel cinza.
 
 ## Imagens

@@ -12,9 +12,9 @@ WORKDIR /app
 ENV NODE_ENV=production PORT=80 DATA_DIR=/app/data
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
-COPY --chown=node:node server ./server
+COPY --chown=node:node app ./app
+COPY --chown=node:node lib ./lib
 COPY --chown=node:node bin ./bin
-COPY --chown=node:node emails ./emails
 COPY --chown=node:node config ./config
 COPY --chown=node:node public/measurement-contract.js ./public/measurement-contract.js
 COPY package.json ./package.json
@@ -23,4 +23,4 @@ USER node
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/healthz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
-CMD ["node", "server/index.mjs"]
+CMD ["node", "bin/server.mjs"]
