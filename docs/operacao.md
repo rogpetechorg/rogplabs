@@ -16,7 +16,7 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
    `rogplabs-stage-acesso` e o e-mail vai para o Mailpit, não para a caixa da pessoa.
 3. **Asaas.** Com a chave no ambiente (nunca na linha de comando): valida a chave, cria ou atualiza o webhook
    `<origem>/webhooks/asaas` com token novo e grava `ASAAS_API_KEY`, `ASAAS_BASE_URL`, `ASAAS_WEBHOOK_TOKEN`:
-   `ASAAS_API_KEY=… pnpm labs asaas conectar --app homologacao --origem https://<homologacao> --deploy`
+   `ASAAS_API_KEY=… ASAAS_WEBHOOK_EMAIL=… pnpm labs asaas conectar --app homologacao --origem https://<homologacao> --deploy`
    A chave diz o ambiente (`_hmlg_` sandbox, `_prod_` produção); o comando recusa chave de produção em homologação e vice-versa.
 4. **Produtos.** `pnpm labs produtos importar db/seeds/produtos.json`, conteúdo, arquivos e publicar ([produtos.md](produtos.md)).
 5. **Teste com dinheiro real** em homologação (ver checklist abaixo) e repita 1–4 com `--app producao`.
@@ -37,6 +37,7 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 | `CRM_BASE_URL`, `CRM_API_KEY` | Twenty CRM de produção (contatos e fila). Ignoradas fora da produção |
 | `CRM_STAGE_BASE_URL`, `CRM_STAGE_API_KEY` | Twenty de homologação. Fora da produção, só estas valem; vazias, o CRM fica desligado |
 | `WHATSAPP_NUMERO` | Número que recebe "Confirmar fila <código>", só dígitos com DDI (ex.: `5521999990000`). Vazio esconde o botão. Hoje é a caixa `rogpe.tech \| WhatsApp` do Chatwoot |
+| `CHATWOOT_WEBHOOK_SECRET`, `CHATWOOT_INBOX_ID` | Mensagens do WhatsApp para a fila. Gravadas por `pnpm labs chatwoot conectar` |
 | `FILA_BONUS_INDICACAO` | Posições que cada indicação confirmada adianta. Padrão em `config/lancamento.json` |
 | `EVENT_GATEWAY_URL`, `EVENT_GATEWAY_SOURCE`, `EVENT_GATEWAY_KEY` | Gateway de eventos (medição) |
 | `NEWSLETTER_*`, `LISTMONK_LABS_*` | Newsletter, ver abaixo |
@@ -50,9 +51,10 @@ As três primeiras turmas começam em 11/01/2027.
 - **Fila:** `POST /api/fila` grava a inscrição, os consentimentos e os jobs da outbox antes de qualquer chamada externa.
   Repetir o e-mail ou o telefone devolve a posição atual. A indicação (`?ref=<código>`) só adianta quem indicou depois
   da confirmação dupla da pessoa indicada (e-mail no Listmonk ou "Confirmar fila <código>" no WhatsApp).
-- **WhatsApp:** não há envio ativo. Mensagens recebidas são repassadas com
-  `pnpm labs fila whatsapp <telefone> "<mensagem>"`: SAIR ou PARAR retira o consentimento no banco; "Confirmar fila
-  <código>" confirma a inscrição.
+- **WhatsApp:** não há envio ativo. O Chatwoot avisa `/webhooks/chatwoot` (assinado) a cada mensagem recebida na caixa
+  configurada: SAIR ou PARAR retira o consentimento; "Confirmar fila <código>" confirma a inscrição. Outras mensagens não
+  são gravadas. Para ligar: `CHATWOOT_URL=… CHATWOOT_TOKEN=… pnpm labs chatwoot conectar <caixa> --app homologacao --deploy`.
+  Reserva manual: `pnpm labs fila whatsapp <telefone> "<mensagem>"`.
 - **Acompanhar:** `pnpm labs fila listar`, `pnpm labs outbox listar --estado falhou`.
 - **Eventos do funil:** `landing_view`, `cta_click`, `form_start`, `form_submit_success`, `doi_confirmed`,
   `queue_link_copied`, `checkout_started`, `payment_confirmed`. Os três de sucesso, confirmação e pagamento saem só do

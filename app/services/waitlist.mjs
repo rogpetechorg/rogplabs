@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { keyFor, hashSecret, newSecret, safeEqual } from '../../lib/tokens.mjs';
 import { HttpError } from '../../lib/http/respond.mjs';
-import { validateSignup, newRefCode, isRefCode, rank, publicEntry, adminEntry, isOptOut, confirmationCode, toE164 } from '../models/waitlist.mjs';
+import { validateSignup, newRefCode, isRefCode, rank, publicEntry, adminEntry, isOptOut, confirmationCode, phoneVariants, toE164 } from '../models/waitlist.mjs';
 
 export function createWaitlist({ config, store, locked, outbox, funnel }) {
   const { bonus, interests, whatsappNumber } = config.waitlist;
@@ -135,12 +135,13 @@ export function createWaitlist({ config, store, locked, outbox, funnel }) {
       await locked('fila', async () => { await store.save('waitlist', { ...await store.get('waitlist', entryId), listmonkId }); });
     },
 
-    // Mensagem recebida no WhatsApp (repassada por operador ou agente): SAIR/PARAR retira o consentimento;
+    // Mensagem recebida no WhatsApp (webhook do Chatwoot, operador ou agente): SAIR/PARAR retira o consentimento;
     // "Confirmar fila <código>" vale como confirmação do número.
     async whatsappMessage(telefone, mensagem) {
       const phone = toE164(telefone);
       if (!phone) throw new HttpError(422, 'invalid_input', { campos: { telefone: 'Telefone inválido' } });
-      const index = await store.get('waitlistKeys', indexKey('telefone', phone));
+      let index = null;
+      for (const candidate of phoneVariants(phone)) index ??= await store.get('waitlistKeys', indexKey('telefone', candidate));
       const entry = index ? await store.get('waitlist', index.entry) : null;
       if (!entry) return { acao: 'nenhuma', motivo: 'telefone_desconhecido' };
       if (isOptOut(mensagem)) { await revoke(entry, 'whatsapp', 'whatsapp'); return { acao: 'saida_registrada', fila: entry.id }; }

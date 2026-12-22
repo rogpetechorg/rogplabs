@@ -2,6 +2,7 @@
 // consentimentos, saída do WhatsApp e outbox que não deixa falha externa quebrar o cadastro.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { setup, post, ORIGIN } from '../support.mjs';
 import { toE164, validateSignup, rank, isOptOut, confirmationCode } from '../../app/models/waitlist.mjs';
 import { isolatedNewsletter, stageNewsletter } from '../../app/services/newsletter.mjs';
@@ -190,6 +191,41 @@ test('WhatsApp: SAIR registra a saída no banco, confirmação pelo código, e s
   const key = await (await ctx.admin('POST', '/chaves', { nome: 'editor', papel: 'editor' })).json();
   const denied = await fetch(`${ctx.base}/api/admin/fila`, { headers: { authorization: `Bearer ${key.chave}` } });
   assert.equal(denied.status, 403);
+});
+
+test('webhook do Chatwoot: só mensagem assinada, recebida e da caixa certa confirma ou retira da fila', async t => {
+  const secret = 'segredo-do-webhook';
+  const ctx = await setup({ env: { ...stageEnv, CHATWOOT_WEBHOOK_SECRET: secret, CHATWOOT_INBOX_ID: '4' }, handle: listmonkMock().handle });
+  t.after(ctx.close);
+  const a = await (await join(ctx.base, person(1, { telefone: '21988880001', consentimentoWhatsapp: true }))).json();
+  const entry = async () => (await ctx.app.storage.all('waitlist'))[0];
+  const send = async (extra = {}, { key = secret, at = Date.now() } = {}) => {
+    const body = JSON.stringify({ event: 'message_created', message_type: 'incoming', private: false, inbox: { id: 4 }, sender: { phone_number: '+552188880001' }, content: `Confirmar fila rogpLabs ${a.codigo}`, ...extra });
+    const timestamp = String(Math.floor(at / 1000));
+    const signature = `sha256=${createHmac('sha256', key).update(`${timestamp}.${body}`).digest('hex')}`;
+    return (await fetch(`${ctx.base}/webhooks/chatwoot`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-chatwoot-timestamp': timestamp, 'x-chatwoot-signature': signature }, body })).status;
+  };
+  assert.equal(await send({}, { key: 'outro' }), 401);
+  assert.equal(await send({}, { at: Date.now() - 3600000 }), 401);
+  assert.equal(await send({ inbox: { id: 6 } }), 200);
+  assert.equal(await send({ message_type: 'outgoing' }), 200);
+  assert.equal(await send({ sender: { phone_number: '+5521977770000' } }), 200);
+  assert.equal(await send({ sender: {} }), 200);
+  assert.equal((await entry()).confirmadoEm, undefined);
+
+  // Número sem o nono dígito, como o WhatsApp entrega contas antigas.
+  assert.equal(await send(), 200);
+  assert.equal((await entry()).canalConfirmacao, 'whatsapp');
+  assert.equal(await send({ content: 'SAIR' }), 200);
+  assert.equal((await entry()).consentimentos.whatsapp, false);
+});
+
+test('webhook do Chatwoot sem segredo configurado recusa tudo', async t => {
+  const ctx = await setup({ env: stageEnv, handle: listmonkMock().handle });
+  t.after(ctx.close);
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const signature = `sha256=${createHmac('sha256', '').update(`${timestamp}.{}`).digest('hex')}`;
+  assert.equal((await fetch(`${ctx.base}/webhooks/chatwoot`, { method: 'POST', headers: { 'x-chatwoot-timestamp': timestamp, 'x-chatwoot-signature': signature }, body: '{}' })).status, 401);
 });
 
 test('o navegador não pode enviar eventos que só o servidor emite', async t => {

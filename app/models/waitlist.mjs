@@ -69,6 +69,12 @@ export const publicEntry = (entry, posicao) => ({
 export const adminEntry = ({ segredoHash, ...entry }, posicao) => ({ ...entry, posicao });
 
 // Mensagem recebida no WhatsApp e repassada pelo operador ou agente.
+// O WhatsApp entrega celulares brasileiros antigos sem o nono dígito: +55 21 8888-0001 é +55 21 98888-0001.
+export const phoneVariants = phone => {
+  const old = phone.match(/^\+55(\d{2})([6-9]\d{7})$/);
+  return old ? [phone, `+55${old[1]}9${old[2]}`] : [phone];
+};
+
 export const isOptOut = message => /^\s*(sair|parar|stop|cancelar)\b/i.test(String(message ?? ''));
 export const confirmationCode = message => String(message ?? '').match(/\bconfirmar\b.*?\b([a-hj-np-z2-9]{8})\b/i)?.[1]?.toLowerCase() ?? null;
 
