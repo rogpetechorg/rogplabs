@@ -3,6 +3,7 @@ import { UUID } from '../../public/measurement-contract.js';
 import { readJson, HttpError } from '../http/respond.mjs';
 import { hashSecret, newSecret, safeEqual } from '../lib/tokens.mjs';
 import { validateBuyer, publicOrder } from '../models/order.mjs';
+import { attribution } from '../models/waitlist.mjs';
 
 export default ({ store, products, orders, grants, access, asaas, locked }) => ({
   async create({ req, json }) {
@@ -26,7 +27,7 @@ export default ({ store, products, orders, grants, access, asaas, locked }) => (
     return locked(`order:${id}`, async () => {
       if (await store.get('orders', id)) return json(409, { error: 'pedido_existente' });
       const secret = newSecret();
-      const order = { id, produto: product.id, titulo: product.titulo, valor: product.preco, email: buyer.email, nome: buyer.nome, metodo: buyer.metodo, estado: 'criando', secretHash: hashSecret(secret), createdAt: new Date().toISOString() };
+      const order = { id, produto: product.id, titulo: product.titulo, valor: product.preco, email: buyer.email, nome: buyer.nome, metodo: buyer.metodo, atribuicao: attribution(input.atribuicao), estado: 'criando', secretHash: hashSecret(secret), createdAt: new Date().toISOString() };
       await store.create('orders', order);
       try {
         const customer = await asaas.customer({ name: buyer.nome, email: buyer.email, cpfCnpj: buyer.cpfCnpj });

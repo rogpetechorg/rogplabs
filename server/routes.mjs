@@ -11,6 +11,8 @@ export function routes(c) {
     ['POST', '/api/leads', c.forms.lead, { ...form, limit: ['forms', 10] }],
     ['POST', '/api/events', c.forms.event, { ...form, limit: ['events', 120] }],
     ['POST', '/api/newsletter/subscribe', c.forms.subscribe, { ...form, limit: ['forms', 10] }],
+    ['POST', '/api/fila', c.forms.join, { ...form, limit: ['forms', 10] }],
+    ['GET', '/api/fila/eu', c.forms.queueStatus, { limit: ['fila', 60] }],
 
     // Loja
     ['GET', '/api/produtos', c.catalog.index, { limit: ['catalogo', 120] }],
@@ -46,6 +48,13 @@ export function routes(c) {
     ['POST', '/api/admin/acessos/conceder', c.admin.customers.grant, { json: true, can: 'acessos:escrever' }],
     ['POST', '/api/admin/acessos/revogar', c.admin.customers.revoke, { json: true, can: 'acessos:escrever' }],
     ['POST', '/api/admin/acessos/link', c.admin.customers.resendLink, { json: true, can: 'acessos:escrever' }],
+
+    ['GET', '/api/admin/fila', c.admin.waitlist.index, { can: 'fila:ler' }],
+    ['GET', '/api/admin/fila/:id/consentimentos', c.admin.waitlist.consents, { can: 'fila:ler' }],
+    ['POST', '/api/admin/fila/:id/confirmar', c.admin.waitlist.confirm, { can: 'fila:escrever' }],
+    ['POST', '/api/admin/fila/whatsapp', c.admin.waitlist.whatsapp, { json: true, can: 'fila:escrever' }],
+    ['GET', '/api/admin/outbox', c.admin.waitlist.jobs, { can: 'fila:ler' }],
+    ['POST', '/api/admin/outbox/:id/repetir', c.admin.waitlist.retryJob, { can: 'fila:escrever' }],
 
     ['GET', '/api/admin/chaves', c.admin.keys.index, { can: 'chaves:gerir' }],
     ['POST', '/api/admin/chaves', c.admin.keys.create, { json: true, can: 'chaves:gerir' }],

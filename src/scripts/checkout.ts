@@ -1,3 +1,5 @@
+import { firstVisit, track } from './attribution';
+
 export const PENDING_KEY = 'rogplabs:pedido';
 type Pending = { pedido: string; segredo: string; produto: string };
 type Order = { estado: string; pix?: { imagem: string; copiaECola: string; expira?: string }; invoiceUrl?: string } | null;
@@ -112,8 +114,9 @@ export function mountCheckout(form: HTMLFormElement) {
     if (Object.keys(errors).length) { showErrors(errors); message.textContent = ''; return; }
     showErrors({});
     const data = new FormData(form);
-    const payload: Record<string, unknown> = { produto, email: String(data.get('email')).trim(), aceite: true };
+    const payload: Record<string, unknown> = { produto, email: String(data.get('email')).trim(), aceite: true, atribuicao: firstVisit() };
     if (!free) Object.assign(payload, { nome: String(data.get('nome')).trim(), cpfCnpj: String(data.get('cpfCnpj')), metodo: data.get('metodo') });
+    if (!free) track('checkout_started', { form: 'checkout', offer: produto });
     button.disabled = true; button.textContent = free ? 'Enviando…' : 'Gerando cobrança…';
     message.textContent = '';
     try {

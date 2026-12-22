@@ -5,7 +5,7 @@ na hora. Os dados ficam em arquivos JSON no volume `DATA_DIR`. Uma réplica, um 
 
 ```text
 navegador ──► server/app.mjs ──► routes.mjs ──► controllers/ ──► models/ ──► lib/store.mjs (DATA_DIR)
-                    │                                  └──────► services/ (Asaas, Listmonk, CRM, gateway)
+                    │                                  └──────► services/ ──► jobs/outbox.mjs ──► Listmonk, Twenty, gateway
                     └──► http/pages.mjs ──► dist/client (estático) | dist/server (Astro SSR, recebe o catálogo)
 ```
 
@@ -22,7 +22,9 @@ Como no Rails: o nome e a pasta dizem o papel. Para mudar algo, procure no lugar
 | Uma variável de ambiente | `server/config.mjs` | Único lugar que lê `process.env`. Documente em `docs/operacao.md` |
 | Um novo tipo de registro salvo | `server/lib/store.mjs` (`KINDS`) | Nome do tipo e formato da chave |
 | Permissão de admin | `server/models/role.mjs` | Permissão nova entra em `PERMISSIONS` e nos papéis |
+| Efeito em sistema externo (e-mail, CRM, evento) | `outbox.enqueue(tópico, id)` + `outbox.register` no serviço | Nunca chame o sistema externo dentro da requisição. A outbox repete com espera crescente |
 | Tarefa periódica | `server/jobs/` | Iniciada em `app.mjs` |
+| Dado do lançamento (data, interesses, textos de consentimento) | `config/lancamento.json` | Lido pelo servidor e pelas páginas. Sem segredos |
 | Página | `src/pages/` | Estática por padrão. `export const prerender = false` quando ler produtos (`Astro.locals.catalogo`) |
 | Componente, layout, estilo | `src/components/`, `src/layouts/`, `src/styles/` | |
 | JS do navegador | `src/scripts/` | Importado pela página com `<script>` |
@@ -37,9 +39,26 @@ Como no Rails: o nome e a pasta dizem o papel. Para mudar algo, procure no lugar
 - **Pagamento:** o site nunca vê dados de cartão (página do Asaas). Webhook autenticado por token e idempotente por evento. Estorno revoga o acesso dado por aquele pedido.
 - **Conteúdo pago:** fica em `DATA_DIR/arquivos/<produto>/`, fora do repositório (que é público) e fora de `dist/`. Download só com acesso e só de arquivos listados no produto.
 - **Formulários públicos:** origem, tipo de conteúdo, tamanho do corpo, limite por minuto e chave de idempotência.
+- **Fila do lançamento:** sem duplicar por e-mail ou telefone E.164 (índices em `waitlistKeys`). A consulta da posição exige o segredo devolvido só no cadastro. Cada consentimento concedido ou retirado vira um registro em `consents/`.
+- **Integrações:** homologação nunca usa o CRM de produção (`CRM_STAGE_*`) nem a lista de produção do Listmonk. Falha externa fica na outbox (`attempts`, `lastError`) e não afeta o cadastro.
 - Cabeçalhos de segurança e CSP em `server/http/respond.mjs`.
 
 ## Dados em `DATA_DIR`
 
 `products/`, `orders/`, `grants/` (acessos por e-mail), `apiKeys/`, `audit/`, `links/` (links já usados), `asaasEvents/`,
-`leads/`, `events/`, `newsletter/` e `arquivos/`. Contatos e eventos entregues expiram (30 e 90 dias).
+`leads/`, `events/`, `newsletter/`, `arquivos/`, `waitlist/` (fila), `waitlistKeys/` (e-mail e telefone → inscrição),
+`referralCodes/`, `counters/`, `consents/` e `outbox/`. Contatos e jobs concluídos expiram em 30 dias; eventos entregues em 90.
+
+## Outbox
+
+Todo efeito externo é um registro em `outbox/` com chave idempotente (`tópico:id`), `attempts`, `checks`, `lastError` e
+`nextAt`. O processador roda a cada 30 s. Estados: `pendente`, `feito`, `ignorado` (integração não configurada no
+ambiente), `falhou` (12 tentativas) e `expirado` (60 consultas sem confirmação). `pnpm labs outbox listar --estado falhou`
+mostra o que parou; `pnpm labs outbox repetir <id>` recoloca na fila.
+
+| Tópico | Faz |
+| --- | --- |
+| `listmonk.inscrever` | Inscreve na lista própria do ambiente e pede uma confirmação dupla |
+| `listmonk.confirmacao` | Consulta se a pessoa confirmou; ao confirmar, credita a indicação e emite `doi_confirmed` |
+| `crm.fila`, `crm.contato` | Entrega a inscrição ou o contato ao Twenty, com o mesmo id em toda tentativa |
+| `gateway.evento` | Entrega o evento de funil ao gateway (sem dados pessoais) |

@@ -32,9 +32,28 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 | `ACCESS_MAIL_BASE_URL`, `ACCESS_MAIL_CREDENTIALS`, `ACCESS_MAIL_TEMPLATE_ID` | Listmonk transacional (link de acesso) |
 | `ASAAS_API_KEY`, `ASAAS_BASE_URL`, `ASAAS_WEBHOOK_TOKEN` | Pagamentos. Gravadas por `pnpm labs asaas conectar` |
 | `RECURSOS_RASCUNHOS` | `true` mostra e vende rascunhos (homologação). Fora da produção com Asaas sandbox já é o padrão |
-| `CRM_BASE_URL`, `CRM_API_KEY` | Twenty CRM (contatos) |
+| `CRM_BASE_URL`, `CRM_API_KEY` | Twenty CRM de produção (contatos e fila). Ignoradas fora da produção |
+| `CRM_STAGE_BASE_URL`, `CRM_STAGE_API_KEY` | Twenty de homologação. Fora da produção, só estas valem; vazias, o CRM fica desligado |
+| `WHATSAPP_NUMERO` | Número que recebe "Confirmar fila <código>", só dígitos com DDI (ex.: `5521999990000`). Vazio esconde o botão |
+| `FILA_BONUS_INDICACAO` | Posições que cada indicação confirmada adianta. Padrão em `config/lancamento.json` |
 | `EVENT_GATEWAY_URL`, `EVENT_GATEWAY_SOURCE`, `EVENT_GATEWAY_KEY` | Gateway de eventos (medição) |
 | `NEWSLETTER_*`, `LISTMONK_LABS_*` | Newsletter, ver abaixo |
+
+## Lançamento
+
+Data de abertura, interesses da lista e textos de consentimento ficam em `config/lancamento.json`. Os cursos da
+pré-venda são produtos com `prevenda.inicio` (`db/seeds/produtos.json`); só são publicados com a data de início.
+
+- **Fila:** `POST /api/fila` grava a inscrição, os consentimentos e os jobs da outbox antes de qualquer chamada externa.
+  Repetir o e-mail ou o telefone devolve a posição atual. A indicação (`?ref=<código>`) só adianta quem indicou depois
+  da confirmação dupla da pessoa indicada (e-mail no Listmonk ou "Confirmar fila <código>" no WhatsApp).
+- **WhatsApp:** não há envio ativo. Mensagens recebidas são repassadas com
+  `pnpm labs fila whatsapp <telefone> "<mensagem>"`: SAIR ou PARAR retira o consentimento no banco; "Confirmar fila
+  <código>" confirma a inscrição.
+- **Acompanhar:** `pnpm labs fila listar`, `pnpm labs outbox listar --estado falhou`.
+- **Eventos do funil:** `landing_view`, `cta_click`, `form_start`, `form_submit_success`, `doi_confirmed`,
+  `queue_link_copied`, `checkout_started`, `payment_confirmed`. Os três de sucesso, confirmação e pagamento saem só do
+  servidor. UTM e `ref` da primeira visita ficam no navegador por 90 dias e seguem com a inscrição e com o pedido.
 
 ## Antes de vender em produção
 
@@ -76,6 +95,6 @@ Tenant `rogpe`, marca `rogpLabs`, sistema `rogplabs.rogpe.tech` e pipeline `sale
 
 As amostras de performance são observações consentidas, não uma certificação de Core Web Vitals. Saída e abandono são inferidos; inscrição recebida não prova confirmação e lead entregue não prova venda. Consentimento e bloqueadores limitam a cobertura.
 
-A retenção local elimina apenas cópias já entregues: contatos após 30 dias e eventos após 90 dias. Registros ainda na fila permanecem para recuperação. A retenção central do CRM/gateway segue sua própria administração. Consulte [medicao.md](medicao.md) para evidências e limites da publicação.
+A retenção local elimina apenas cópias já entregues: contatos e jobs da outbox concluídos após 30 dias e eventos após 90 dias. Registros ainda na fila permanecem para recuperação. A retenção central do CRM/gateway segue sua própria administração. Consulte [medicao.md](medicao.md) para evidências e limites da publicação.
 
 No Swarm de produção, os backends usam os nomes internos dos serviços na rede `dokploy-network`. O teste de staging deve usar essa mesma rede: o retorno pelo IP público do host não responde a partir desse contêiner. Não substitua por IPs de contêiner nem reutilize aliases genéricos de staging.

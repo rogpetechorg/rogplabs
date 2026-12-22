@@ -10,7 +10,8 @@ export const TYPES = { aula: 'Aula', curso: 'Curso', kit: 'Kit de prompts', pack
 export const STATES = ['rascunho', 'publicado', 'arquivado'];
 export const FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
-const FIELDS = ['id', 'tipo', 'titulo', 'resumo', 'descricao', 'preco', 'estado', 'ordem', 'radar', 'entregaveis', 'conteudo'];
+const FIELDS = ['id', 'tipo', 'titulo', 'resumo', 'descricao', 'preco', 'estado', 'ordem', 'radar', 'entregaveis', 'conteudo', 'prevenda'];
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const str = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 const list = (value, max, each) => Array.isArray(value) ? value.slice(0, max).map(each) : [];
@@ -31,6 +32,8 @@ export function validate(input) {
     ordem: input.ordem ?? 100,
     radar: list(input.radar, 10, slug => str(slug, 80)),
     entregaveis: list(input.entregaveis, 20, line => str(line, 160)).filter(Boolean),
+    // Pré-venda: vende antes do conteúdo existir. `inicio` é a data em que a primeira aula sai.
+    prevenda: input.prevenda ? { inicio: str(input.prevenda.inicio, 10) } : null,
     conteudo: {
       aulas: list(input.conteudo?.aulas, 100, a => ({ titulo: str(a?.titulo, 160), video: str(a?.video, 20), duracao: str(a?.duracao, 20), resumo: str(a?.resumo, 600) })),
       prompts: list(input.conteudo?.prompts, 200, p => ({ titulo: str(p?.titulo, 160), uso: str(p?.uso, 600), texto: typeof p?.texto === 'string' ? p.texto.slice(0, 20000) : '' })),
@@ -44,6 +47,7 @@ export function validate(input) {
   if (!Number.isSafeInteger(product.preco) || product.preco < 0 || (product.preco > 0 && product.preco < 500) || product.preco > 10000000) errors.preco = 'Preço em centavos: 0 (gratuito) ou de 500 a 10000000';
   if (!STATES.includes(product.estado)) errors.estado = `Use um de: ${STATES.join(', ')}`;
   if (!Number.isSafeInteger(product.ordem)) errors.ordem = 'Número inteiro (menor aparece antes)';
+  if (product.prevenda?.inicio && (!DATE.test(product.prevenda.inicio) || Number.isNaN(Date.parse(product.prevenda.inicio)))) errors['prevenda.inicio'] = 'Data no formato AAAA-MM-DD';
   if (product.radar.some(slug => !SLUG.test(slug))) errors.radar = 'Lista de slugs do radar, como "coding-com-gates"';
   product.conteudo.aulas.forEach((a, i) => { if (!a.titulo || !YOUTUBE_ID.test(a.video)) errors[`conteudo.aulas[${i}]`] = 'Cada aula precisa de titulo e video (ID de 11 caracteres do YouTube, não listado)'; });
   product.conteudo.prompts.forEach((p, i) => { if (!p.titulo || !p.texto) errors[`conteudo.prompts[${i}]`] = 'Cada prompt precisa de titulo e texto'; });
@@ -100,7 +104,8 @@ export function createProducts({ store, locked, dataDir, showDrafts }) {
 
     async assertPublishable(product) {
       const problems = {};
-      if (isEmpty(product.conteudo)) problems.conteudo = 'Adicione ao menos uma aula, prompt ou arquivo antes de publicar';
+      if (product.prevenda && !product.prevenda.inicio) problems['prevenda.inicio'] = 'Pré-venda só é publicada com a data de início';
+      if (isEmpty(product.conteudo) && !product.prevenda) problems.conteudo = 'Adicione ao menos uma aula, prompt ou arquivo antes de publicar';
       const present = new Set(await storedFiles(product.id));
       product.conteudo.arquivos.forEach((f, i) => { if (!present.has(f.arquivo)) problems[`conteudo.arquivos[${i}]`] = `Arquivo "${f.arquivo}" ainda não foi enviado`; });
       if (Object.keys(problems).length) throw new HttpError(422, 'nao_publicavel', { campos: problems });
@@ -153,5 +158,5 @@ export function createProducts({ store, locked, dataDir, showDrafts }) {
 // Forma pública (loja): nunca inclui o conteúdo protegido.
 export function publicView(product) {
   const { conteudo, ...rest } = product;
-  return { id: rest.id, tipo: rest.tipo, tipoLabel: TYPES[rest.tipo], titulo: rest.titulo, resumo: rest.resumo, descricao: rest.descricao, preco: rest.preco, estado: rest.estado, radar: rest.radar, entregaveis: rest.entregaveis, aulas: conteudo.aulas.length, prompts: conteudo.prompts.length, arquivos: conteudo.arquivos.length };
+  return { id: rest.id, tipo: rest.tipo, tipoLabel: TYPES[rest.tipo], titulo: rest.titulo, resumo: rest.resumo, descricao: rest.descricao, preco: rest.preco, estado: rest.estado, radar: rest.radar, entregaveis: rest.entregaveis, prevenda: rest.prevenda ?? null, aulas: conteudo.aulas.length, prompts: conteudo.prompts.length, arquivos: conteudo.arquivos.length };
 }

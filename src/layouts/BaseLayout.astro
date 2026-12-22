@@ -81,5 +81,9 @@ const organization = {
       <slot />
     </main>
     <SiteFooter />
+    <script>
+      import { captureFirstVisit } from '../scripts/attribution';
+      captureFirstVisit();
+    </script>
   </body>
 </html>

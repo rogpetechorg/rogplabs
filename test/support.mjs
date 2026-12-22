@@ -13,11 +13,13 @@ export const products = [
   { id: 'rascunho', tipo: 'kit', titulo: 'Rascunho', resumo: 'Ainda em preparação', preco: 1000, entregaveis: [] },
 ];
 
-export async function setup({ env = {}, publish = ['kit-teste', 'aula-livre'] } = {}) {
+export async function setup({ env = {}, publish = ['kit-teste', 'aula-livre'], handle } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'labs-'));
   await writeFile(join(dir, '404.html'), '404');
   const asaas = { status: 'PENDING', charges: 0, mails: [], webhooks: [] };
   const request = async (url, init = {}) => {
+    const handled = await handle?.(url, init);
+    if (handled) return handled;
     if (url.includes('/customers?')) return Response.json({ data: [] });
     if (url.endsWith('/customers')) return Response.json({ id: 'cus_1' });
     if (url.endsWith('/payments')) { asaas.charges++; asaas.reference = JSON.parse(init.body).externalReference; return Response.json({ id: 'pay_1', invoiceUrl: 'https://sandbox.asaas.com/i/pay_1', status: 'PENDING' }); }
@@ -35,7 +37,7 @@ export async function setup({ env = {}, publish = ['kit-teste', 'aula-livre'] } 
   if (!imported.ok) throw new Error(`seed: ${imported.status} ${await imported.text()}`);
   await admin('PUT', '/produtos/kit-teste/arquivos/skill.zip', new TextEncoder().encode('ZIPDATA'), { 'content-type': 'application/octet-stream' });
   for (const id of publish) { const r = await admin('POST', `/produtos/${id}/publicar`); if (!r.ok) throw new Error(`publish ${id}: ${await r.text()}`); }
-  const close = async () => { app.server.close(); await rm(dir, { recursive: true, force: true }); };
+  const close = async () => { app.server.close(); await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); };
   return { dir, app, base, asaas, config, admin, close };
 }
 

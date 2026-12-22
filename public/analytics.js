@@ -32,6 +32,7 @@ function start() {
   write('sessionStorage', attributionKey, `${source}/${medium}`);
   last = performance.now(); active = 0; started = true; viewed.clear(); depths.clear();
   track('page_view');
+  if (location.pathname === '/') track('landing_view', { campaign: params.get('utm_campaign')?.toLowerCase() });
   requestAnimationFrame(() => document.querySelectorAll('[data-metric-section]').forEach(element => { const box = element.getBoundingClientRect(); if (box.top < innerHeight * .8 && box.bottom > 0) { const section = element.dataset.metricSection; viewed.add(section); lastSection = section; track('section_view', { section }); } }));
 }
 const dialog = document.createElement('aside'); dialog.className = 'measurement-notice'; dialog.setAttribute('aria-label', 'Preferências de medição');
@@ -72,10 +73,11 @@ document.querySelectorAll('header a, main a, main button, main summary, footer a
     }
     track('click', { target: element.dataset.metricTarget, destination, section: element.closest('[data-metric-section]')?.dataset.metricSection });
     if (element.dataset.filter) track('radar_filter', { filter: element.dataset.filter });
+    if (element.dataset.cta) track('cta_click', { cta: element.dataset.cta, section: element.closest('[data-metric-section]')?.dataset.metricSection });
   });
 });
-function formName(form) { return form.hasAttribute('data-contact-form') ? 'contact' : form.hasAttribute('data-newsletter-form') ? 'newsletter' : 'request'; }
-document.querySelectorAll('[data-contact-form], [data-newsletter-form], [data-request-form]').forEach(form => {
+function formName(form) { return form.hasAttribute('data-contact-form') ? 'contact' : form.hasAttribute('data-newsletter-form') ? 'newsletter' : form.hasAttribute('data-waitlist-form') ? 'waitlist' : form.hasAttribute('data-checkout-form') ? 'checkout' : 'request'; }
+document.querySelectorAll('[data-contact-form], [data-newsletter-form], [data-request-form], [data-waitlist-form], [data-checkout-form]').forEach(form => {
   form.addEventListener('focusin', event => {
     if (!consent || !(event.target instanceof HTMLElement)) return;
     const kind = formName(form), field = event.target.getAttribute('name'); let state = forms.get(form);
@@ -90,6 +92,9 @@ document.addEventListener('rogplabs:form', event => {
   for (const state of forms.values()) if (state.kind === form && phase === 'success') state.completed = true;
   track(`form_${phase}`, { form, reason });
 });
+// Eventos de funil disparados pelas páginas (src/scripts/attribution.ts). Só nomes permitidos aqui.
+const PAGE_EVENTS = new Set(['queue_link_copied', 'checkout_started']);
+document.addEventListener('rogplabs:track', event => { const { name, properties } = event.detail || {}; if (PAGE_EVENTS.has(name)) track(name, properties); });
 let scrollPending = false;
 addEventListener('scroll', () => {
   if (scrollPending || !consent) return; scrollPending = true;

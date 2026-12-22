@@ -19,7 +19,7 @@ Onde está cada coisa. Caminhos relativos à raiz do repositório. Este mapa apo
 
 | Área | Onde |
 |---|---|
-| Páginas e rotas (`/`, `/radar`, `/radar/[slug]`, `/registro`, `/projetos`, `/clinica`, `/contato`, `/llms.txt`, `/sitemap.xml`) | `src/pages/` |
+| Páginas e rotas (`/`, `/radar`, `/radar/[slug]`, `/registro`, `/projetos`, `/contato`, `/llms.txt`, `/sitemap.xml`) | `src/pages/` |
 | Componentes, layout e estilos | `src/components/`, `src/layouts/BaseLayout.astro`, `src/styles/global.css` |
 | Schemas das coleções | `src/content.config.ts` |
 | Conteúdo publicado | `src/content/radar/`, `src/content/registro/`, `src/content/videos/` |

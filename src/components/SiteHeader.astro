@@ -20,12 +20,12 @@ const links = [
         {links.map((link) => <li><a href={link.href} aria-current={link.active ? 'page' : undefined}>{link.label}</a></li>)}
       </ul>
     </nav>
-    <a class="header-cta" href="/#newsletter">Receber o briefing</a>
+    <a class="header-cta" href="/#fila" data-cta="header-fila">Entrar na lista</a>
     <details class="mobile-menu">
       <summary aria-label="Abrir menu"><span></span><span></span><span></span></summary>
       <nav aria-label="Menu móvel">
         {links.map((link) => <a href={link.href} aria-current={link.active ? 'page' : undefined}>{link.label}</a>)}
-        <a href="/#newsletter">Receber o briefing</a>
+        <a href="/#fila" data-cta="menu-fila">Entrar na lista</a>
         <a href="/acesso/">Área do cliente</a>
       </nav>
     </details>

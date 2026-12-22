@@ -1,0 +1,39 @@
+{
+  "$comentario": "Dados do lançamento lidos pelo servidor e pelas páginas. Valores ainda não confirmados por Rodolfo ficam vazios; preencha aqui, não no código. Referência: docs/operacao.md#lançamento.",
+  "abertura": "2026-12-27",
+  "consentimento": {
+    "versao": "2026-12-22",
+    "email": "Aceito receber por e-mail o aviso de abertura, a confirmação da fila e o briefing do rogpLabs.",
+    "whatsapp": "Aceito receber no WhatsApp o aviso de abertura e a confirmação da fila. Para sair, respondo SAIR."
+  },
+  "fila": {
+    "bonusIndicacao": 5,
+    "interesses": [
+      {
+        "id": "curso-ia-para-devs",
+        "rotulo": "Curso IA para devs"
+      },
+      {
+        "id": "curso-ia-para-negocios",
+        "rotulo": "Curso IA para negócios"
+      },
+      {
+        "id": "curso-programacao-com-ia",
+        "rotulo": "Curso Programação com IA"
+      },
+      {
+        "id": "kits",
+        "rotulo": "Kits de prompts e skills"
+      },
+      {
+        "id": "workshops",
+        "rotulo": "Workshops ao vivo"
+      }
+    ]
+  },
+  "prevenda": [
+    "curso-ia-para-devs",
+    "curso-ia-para-negocios",
+    "curso-programacao-com-ia"
+  ]
+}

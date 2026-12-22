@@ -21,8 +21,17 @@ Fonte: README, "Publicar conteúdo".
 
 ## Clínica de Agentes de IA
 
-Oferta piloto aceita: sessão de 45 minutos, R$ 149, cinco vagas. Os próximos formatos previstos são kit especializado e workshop coletivo. Tem página própria, `/clinica`.
-Fonte: hub `ROGPLABS-20261207-Q10` (aceito); `src/pages/clinica.astro`.
+Oferta piloto retirada em 21/12/2026 por decisão de Rodolfo (item 41 da Central). A página `/clinica` foi removida; a oferta paga da abertura passou a ser a pré-venda dos cursos.
+Fonte: hub `ROGPLABS-20261207-Q10`; mensagens da Central de 21/12 e 22/12/2026.
+
+## Pré-venda dos cursos
+
+Três cursos (IA para devs, IA para negócios, Programação com IA) a R$ 99,90 cada, vendidos antes do conteúdo existir. Cada um é um produto com `prevenda.inicio`; sem a data de início o produto não é publicado. Dados em `db/seeds/produtos.json`, abertura em `config/lancamento.json`.
+Fonte: decisão de Rodolfo no item 41, 22/12/2026.
+
+## Fila do lançamento
+
+Inscrição com nome, e-mail, WhatsApp opcional e consentimento separado por canal. A posição vem do banco; a indicação (`?ref=<código>`) só move quem indicou depois que a pessoa indicada confirma (e-mail no Listmonk ou mensagem no WhatsApp). Código em `server/services/waitlist.mjs`.
 Contraexemplo: preços de kits e workshops são hipóteses (`ROGPLABS-20261207-Q10-SCENARIOS`, rascunho), não oferta.
 
 ## Comunidade gratuita

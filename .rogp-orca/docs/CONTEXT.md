@@ -22,7 +22,7 @@ Iniciantes, desenvolvedores júnior e pleno e empreendedores digitais técnicos.
 | Telemetria só após consentimento, assinada para o gateway com origem `urn:rogpe:rogplabs:production` | README, "CRM e mensuração" |
 | Newsletter com duplo opt-in no Listmonk, lista 6 **rogpLabs — Caderno de protótipos** | README, "Newsletter" |
 | Consultas SQL do dashboard privado do Metabase | `db/metabase/` |
-| Página da Clínica de Agentes de IA | `src/pages/clinica.astro`; hub `ROGPLABS-20261207-Q10` |
+| Lançamento: abertura, fila e pré-venda | `config/lancamento.json`; `server/services/waitlist.mjs`; `db/seeds/produtos.json` |
 
 | Fora | Fonte |
 |---|---|

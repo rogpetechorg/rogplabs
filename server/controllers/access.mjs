@@ -22,7 +22,7 @@ export default ({ products, grants, access }) => {
         const { aulas, prompts, arquivos } = product.conteudo;
         const vazio = !aulas.length && !prompts.length && !arquivos.length;
         produtos.push({
-          id, titulo: product.titulo, tipo: product.tipo, tipoLabel: TYPES[product.tipo], entregaveis: product.entregaveis, desde,
+          id, titulo: product.titulo, tipo: product.tipo, tipoLabel: TYPES[product.tipo], entregaveis: product.entregaveis, desde, inicio: product.prevenda?.inicio || null,
           conteudo: vazio ? null : { aulas, prompts, arquivos: arquivos.map(f => ({ titulo: f.titulo, url: `/api/acesso/arquivos/${id}/${encodeURIComponent(f.arquivo)}` })) },
         });
       }
