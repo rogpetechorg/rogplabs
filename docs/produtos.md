@@ -1,6 +1,6 @@
 # Produtos: formato, cadastro e papéis
 
-Um produto é o que aparece em `/recursos` e é vendido. O formato é validado em `server/models/product.mjs`;
+Um produto é o que aparece em `/recursos` e é vendido. O formato é validado em `app/models/product.mjs`;
 o exemplo completo está em `db/seeds/produtos.json`.
 
 ## Formato
@@ -31,7 +31,7 @@ o exemplo completo está em `db/seeds/produtos.json`.
 | `tipo` | `aula`, `curso`, `kit`, `pack` ou `arquitetura` |
 | `preco` | Centavos. `0` = gratuito (só e-mail); pago entre 500 e 10000000 |
 | `ordem` | Menor aparece antes |
-| `radar` | Slugs de `src/content/radar/` de onde o produto saiu |
+| `radar` | Slugs de `app/content/radar/` de onde o produto saiu |
 | `conteudo.aulas[].video` | ID do vídeo **não listado** no YouTube |
 | `conteudo.arquivos[].arquivo` | Nome de um arquivo enviado para o produto |
 | `prevenda.inicio` | Opcional. Produto vendido antes do conteúdo existir; a data `AAAA-MM-DD` aparece na página e na área do cliente |

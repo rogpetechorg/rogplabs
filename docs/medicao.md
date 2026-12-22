@@ -58,7 +58,7 @@ Imagem anterior Nginx: 49.123.540 bytes. Imagem final Node: 168.371.007 bytes. O
 
 O acesso público ao próprio host não respondia a partir do Swarm. CRM, gateway e Listmonk usam nomes internos específicos de produção em `dokploy-network`, persistidos no Dokploy. A origem `urn:rogpe:rogplabs:stage` continua separada da origem de produção nas consultas, embora ambas entrem no gateway central. Os contatos sintéticos usam nomes ou contextos de teste. Os eventos iniciais de validação estão registrados neste relatório.
 
-A publicação automática por push foi desativada. `scripts/promote-release.sh` mantém os limites e a imagem por revisão. Imagens anteriores foram preservadas; a publicação original tem a tag `rogplabs-rollback:256147f-6063c`. Nenhum volume foi removido. Uma reversão deve preservar `/app/data` e verificar novamente os endpoints e o CRM.
+A publicação automática por push foi desativada. `bin/release/promote.sh` mantém os limites e a imagem por revisão. Imagens anteriores foram preservadas; a publicação original tem a tag `rogplabs-rollback:256147f-6063c`. Nenhum volume foi removido. Uma reversão deve preservar `/app/data` e verificar novamente os endpoints e o CRM.
 
 ### Pendência e próximo passo
 
@@ -76,9 +76,9 @@ Após o deploy Games e sob o lock compartilhado, construa e valide a imagem no m
 
 ```sh
 flock /tmp/rogp-heavy.lock docker buildx build --load -t "rogplabs-release:$SHA" .
-flock /tmp/rogp-heavy.lock sh scripts/verify-release-newsletter.sh "$SHA" "$STAGE_ENV_FILE"
+flock /tmp/rogp-heavy.lock sh bin/release/verify-newsletter.sh "$SHA" "$STAGE_ENV_FILE"
 ```
 
 O aceite cria somente um contêiner sem publicação de portas e um volume novo. Confirme no Mailpit uma única mensagem para o endereço exclusivo após o POST e o replay. Abra o link no domínio de stage e confirme que a associação da lista 4 passou de pendente a confirmada. Registre SHA, ID da imagem, protocolo, ID da mensagem no Mailpit, horário e estado da associação. O recebimento de HTTP 202 registra o pedido e o replay. A entrega e o clique são provas separadas.
 
-Para a promoção, compare o ID da tag com o ID testado e use `flock /tmp/rogp-heavy.lock sh scripts/promote-release.sh "$SHA"` após todos os gates. A reversão para a imagem anterior verificada usa `flock /tmp/rogp-heavy.lock sh scripts/promote-release.sh 2d65950`. O script de promoção verifica o volume `rogplabs-production-data:/app/data` antes de atualizar a imagem e precisa ser seguido de conferência da convergência, do volume e de `/healthz`.
+Para a promoção, compare o ID da tag com o ID testado e use `flock /tmp/rogp-heavy.lock sh bin/release/promote.sh "$SHA"` após todos os gates. A reversão para a imagem anterior verificada usa `flock /tmp/rogp-heavy.lock sh bin/release/promote.sh 2d65950`. O script de promoção verifica o volume `rogplabs-production-data:/app/data` antes de atualizar a imagem e precisa ser seguido de conferência da convergência, do volume e de `/healthz`.

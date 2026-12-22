@@ -2,7 +2,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp } from '../server/app.mjs';
+import { createApp } from '../config/application.mjs';
 
 export const ORIGIN = 'https://labs-stage.test';
 export const ADMIN_TOKEN = 'a'.repeat(40);

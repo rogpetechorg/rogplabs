@@ -5,13 +5,13 @@ Termos que mudam decisões neste projeto. Cada termo tem a definição, a fonte 
 ## Radar
 
 Índice das decisões do laboratório sobre tecnologias. Cada item tem uma **recomendação** entre `Adotar`, `Testar`, `Acompanhar` e `Evitar por enquanto`, além de critério, evidências, histórico, data de revisão e pergunta à comunidade. A lista filtrável vem primeiro. O gráfico é complementar.
-Fonte: `docs/rogplabs-product-plan.md`, "Radar" e "Modelo de conteúdo"; `src/content/radar/`.
+Fonte: `docs/rogplabs-product-plan.md`, "Radar" e "Modelo de conteúdo"; `app/content/radar/`.
 Contraexemplo: uma bolinha no gráfico sem página de detalhe não é item do radar. "Sem ela, uma bolinha é apenas um rótulo."
 
 ## Registro
 
 Atualização curta e datada sobre um experimento, um vídeo ou uma mudança de decisão: contexto, o que foi feito, o que aprendemos e próxima decisão. Liga-se a um item do radar.
-Fonte: plano de produto, "Registro do laboratório"; `src/content/registro/`.
+Fonte: plano de produto, "Registro do laboratório"; `app/content/registro/`.
 Contraexemplo: um contador "atualizado hoje" sem entrada editorial datada não é registro e deve sair da página.
 
 ## Rascunho (`draft: true`)
@@ -31,7 +31,7 @@ Fonte: decisão de Rodolfo no item 41, 22/12/2026.
 
 ## Fila do lançamento
 
-Inscrição com nome, e-mail, WhatsApp opcional e consentimento separado por canal. A posição vem do banco; a indicação (`?ref=<código>`) só move quem indicou depois que a pessoa indicada confirma (e-mail no Listmonk ou mensagem no WhatsApp). Código em `server/services/waitlist.mjs`.
+Inscrição com nome, e-mail, WhatsApp opcional e consentimento separado por canal. A posição vem do banco; a indicação (`?ref=<código>`) só move quem indicou depois que a pessoa indicada confirma (e-mail no Listmonk ou mensagem no WhatsApp). Código em `app/services/waitlist.mjs`.
 Contraexemplo: preços de kits e workshops são hipóteses (`ROGPLABS-20261207-Q10-SCENARIOS`, rascunho), não oferta.
 
 ## Comunidade gratuita
@@ -48,7 +48,7 @@ Fonte: README, "Comunidade"; `.github/ISSUE_TEMPLATE/video-request.yml`.
 ## Contato privado
 
 Solicitação feita em `/contato`, com consentimento e permissões de resposta separadas. É gravada no volume antes da confirmação e entregue ao Twenty com tenant `rogpe`, marca `rogpLabs`, sistema `rogplabs.rogpe.tech` e pipeline `sales`, todos fixados pelo servidor.
-Fonte: README, "CRM e mensuração"; `server/domain.mjs`; contrato "public input cannot change company, brand or pipeline".
+Fonte: README, "CRM e mensuração"; `app/models/lead.mjs`; contrato "public input cannot change company, brand or pipeline".
 Contraexemplo: lead entregue ao CRM não prova venda.
 
 ## Recibo (`LABS-N-…`)
@@ -76,7 +76,7 @@ Fonte: `docs/operacao.md`, "Newsletter" e "CRM e mensuração".
 
 ## Release e promoção
 
-Release é a imagem `rogplabs-release:<revisão>` construída a partir de um commit revisado e testada no ambiente isolado. Promoção é trocar o serviço Swarm para essa imagem com `scripts/promote-release.sh`, mantendo somente leitura, limites e o volume `rogplabs-production-data:/app/data`.
+Release é a imagem `rogplabs-release:<revisão>` construída a partir de um commit revisado e testada no ambiente isolado. Promoção é trocar o serviço Swarm para essa imagem com `bin/release/promote.sh`, mantendo somente leitura, limites e o volume `rogplabs-production-data:/app/data`.
 Fonte: `docs/operacao.md`, "Publicação"; `docs/medicao.md`, "Runtime e reversão".
 Contraexemplo: um build que terminou no Dokploy não é release promovível. "Nunca promova uma revisão apenas porque o build terminou."
 

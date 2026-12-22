@@ -1,6 +1,6 @@
 # Operação
 
-Configuração, integrações e publicação. Todas as variáveis são lidas em `server/config.mjs` e ficam só no servidor
+Configuração, integrações e publicação. Todas as variáveis são lidas em `config/environment.mjs` e ficam só no servidor
 (ambiente do app no Dokploy). `GET /healthz` mostra o que está ligado: `recursos: { pagamento, sandbox, acesso, email, admin }`.
 
 ## Colocar a loja no ar (passo a passo)
@@ -9,7 +9,7 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 
 1. **Segredos e administradores.** Gera `ACCESS_SECRET` e `ADMIN_TOKEN` se faltarem e define quem entra em `/admin/`:
    `pnpm labs app configurar --app homologacao --admins "voce@exemplo.com:admin"`
-2. **E-mail do link de acesso.** Instala `emails/acesso.html` como modelo transacional no Listmonk e grava o id:
+2. **E-mail do link de acesso.** Instala `app/mailers/access-mailer.html` como modelo transacional no Listmonk e grava o id:
    `LISTMONK_URL=… LISTMONK_CREDENTIALS=usuario:token pnpm labs email instalar --app homologacao`
    Grave também `ACCESS_MAIL_CREDENTIALS` (conta de API com permissão de `tx` e `subscribers`).
 3. **Asaas.** Com a chave no ambiente (nunca na linha de comando): valida a chave, cria ou atualiza o webhook
@@ -67,13 +67,12 @@ pré-venda são produtos com `prevenda.inicio` (`db/seeds/produtos.json`); só s
 ## Publicação
 
 ```bash
-pnpm run check:all
-git push origin main
-pnpm run deploy:production   # ou: pnpm labs app publicar --app producao
+pnpm labs app publicar --app homologacao   # constrói a branch develop em https://labs.stage.rogpe.tech
+pnpm run deploy:production                 # constrói a branch main; só depois da aprovação do Rodolfo
 ```
 
-A imagem roda `node server/index.mjs` na porta 80, usuário não-root, health check em `/healthz`. No host de implantação,
-a promoção de uma imagem testada por revisão usa `sh scripts/promote-release.sh <revisão>` (sistema de arquivos somente
+A imagem roda `node bin/server.mjs` na porta 80, usuário não-root, health check em `/healthz`. No host de implantação,
+a promoção de uma imagem testada por revisão usa `sh bin/release/promote.sh <revisão>` (sistema de arquivos somente
 leitura, limites e rollback). Detalhes de rollback e evidências da publicação de medição em [medicao.md](medicao.md).
 Uma réplica com volume persistente; escalar exige trocar o armazenamento local por um banco ou fila compartilhada.
 
@@ -91,7 +90,7 @@ O recibo local `LABS-N-…` registra o resultado da solicitação. Uma resposta 
 
 Tenant `rogpe`, marca `rogpLabs`, sistema `rogplabs.rogpe.tech` e pipeline `sales` são fixados pelo servidor. Contatos usam UUID idempotente no Twenty. Navegação só é coletada após opt-in; valores digitados, consulta da URL, IP e texto dos elementos não entram nos eventos. Contadores de recebimento e entrega ao CRM são operacionais, sem dados pessoais.
 
-[Dashboard privado](https://data.rogpe.tech/dashboard/9-rogplabs-jornada-e-operacao). SQL versionado em `db/metabase/`. A origem de produção é `urn:rogpe:rogplabs:production`; os testes usam `urn:rogpe:rogplabs:stage`. O mapa de alvos e seções é gerado por `scripts/e2e.mjs` (`click-map.json` nos artefatos).
+[Dashboard privado](https://data.rogpe.tech/dashboard/9-rogplabs-jornada-e-operacao). SQL versionado em `db/metabase/`. A origem de produção é `urn:rogpe:rogplabs:production`; os testes usam `urn:rogpe:rogplabs:stage`. O mapa de alvos e seções é gerado por `test/system/journey.mjs` (`click-map.json` nos artefatos).
 
 As amostras de performance são observações consentidas, não uma certificação de Core Web Vitals. Saída e abandono são inferidos; inscrição recebida não prova confirmação e lead entregue não prova venda. Consentimento e bloqueadores limitam a cobertura.
 

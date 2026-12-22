@@ -92,7 +92,7 @@ document.addEventListener('rogplabs:form', event => {
   for (const state of forms.values()) if (state.kind === form && phase === 'success') state.completed = true;
   track(`form_${phase}`, { form, reason });
 });
-// Eventos de funil disparados pelas páginas (src/scripts/attribution.ts). Só nomes permitidos aqui.
+// Eventos de funil disparados pelas páginas (app/javascript/attribution.ts). Só nomes permitidos aqui.
 const PAGE_EVENTS = new Set(['queue_link_copied', 'checkout_started']);
 document.addEventListener('rogplabs:track', event => { const { name, properties } = event.detail || {}; if (PAGE_EVENTS.has(name)) track(name, properties); });
 let scrollPending = false;

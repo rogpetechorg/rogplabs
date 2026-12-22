@@ -1,0 +1,104 @@
+---
+// Administração da loja. Entrada por link de e-mail (ADMIN_EMAILS). Toda ação passa pela API /api/admin,
+// com as mesmas permissões das chaves de API usadas pelos agentes (app/models/role.mjs).
+---
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Administração | rogpLabs</title>
+  <meta name="description" content="Administração de produtos, pedidos e acessos do rogpLabs." />
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="canonical" href="https://rogplabs.rogpe.tech/admin/" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+</head>
+<body>
+  <header class="bar">
+    <strong>rogpLabs · administração</strong>
+    <span data-who></span>
+    <button type="button" data-sair hidden>Sair</button>
+  </header>
+  <main>
+    <p role="status" data-status>Verificando sessão…</p>
+
+    <section data-view="entrar" hidden aria-labelledby="entrar-t">
+      <h1 id="entrar-t">Entrar</h1>
+      <p>Só e-mails autorizados em ADMIN_EMAILS recebem o link. Ele vale 30 minutos e funciona uma vez.</p>
+      <form data-link-form>
+        <label for="adm-email">E-mail</label>
+        <input id="adm-email" name="email" type="email" autocomplete="email" required />
+        <button type="submit">Enviar link</button>
+      </form>
+    </section>
+
+    <div data-view="painel" hidden>
+      <nav class="tabs" aria-label="Seções">
+        <button type="button" data-tab="produtos" aria-current="true">Produtos</button>
+        <button type="button" data-tab="pedidos">Pedidos</button>
+        <button type="button" data-tab="chaves">Chaves de API</button>
+        <button type="button" data-tab="auditoria">Auditoria</button>
+      </nav>
+
+      <section data-panel="produtos" aria-labelledby="prod-t">
+        <h1 id="prod-t">Produtos</h1>
+        <table><thead><tr><th>id</th><th>título</th><th>tipo</th><th>preço</th><th>estado</th><th>v</th><th>ações</th></tr></thead><tbody data-produtos></tbody></table>
+        <h2>Editar ou criar (JSON)</h2>
+        <p>Cole um produto completo. O formato está em <code>docs/produtos.md</code>. Estado muda só pelos botões da tabela.</p>
+        <textarea data-editor rows="22" spellcheck="false" aria-label="JSON do produto"></textarea>
+        <div class="row">
+          <button type="button" data-salvar>Salvar produto</button>
+          <label class="file">Enviar arquivo para o produto do editor <input type="file" data-upload /></label>
+        </div>
+        <h2>Importar vários</h2>
+        <p>Arquivo no formato <code>{"{"} "produtos": [ … ] {"}"}</code>. Tudo é validado antes de gravar; itens entram como rascunho.</p>
+        <div class="row"><input type="file" accept="application/json" data-import-file aria-label="Arquivo JSON" /><button type="button" data-simular>Simular</button><button type="button" data-importar>Importar</button></div>
+      </section>
+
+      <section data-panel="pedidos" hidden aria-labelledby="ped-t">
+        <h1 id="ped-t">Pedidos</h1>
+        <table><thead><tr><th>data</th><th>produto</th><th>e-mail</th><th>método</th><th>valor</th><th>estado</th></tr></thead><tbody data-pedidos></tbody></table>
+        <h2>Acesso de um cliente</h2>
+        <form class="row" data-acesso-form>
+          <input name="email" type="email" placeholder="e-mail" aria-label="E-mail do cliente" required />
+          <input name="produto" placeholder="id do produto" aria-label="Produto" />
+          <button value="conceder">Conceder</button><button value="revogar">Revogar</button><button value="link">Reenviar link</button>
+        </form>
+      </section>
+
+      <section data-panel="chaves" hidden aria-labelledby="key-t">
+        <h1 id="key-t">Chaves de API</h1>
+        <p>Para agentes e scripts (<code>pnpm labs</code>). A chave completa aparece uma única vez.</p>
+        <form class="row" data-chave-form>
+          <input name="nome" placeholder="nome (ex.: agente de catálogo)" aria-label="Nome" required />
+          <select name="papel" aria-label="Papel"><option>editor</option><option>suporte</option><option>leitura</option><option>admin</option></select>
+          <button>Criar chave</button>
+        </form>
+        <pre data-chave-nova hidden></pre>
+        <table><thead><tr><th>nome</th><th>papel</th><th>último uso</th><th>estado</th><th></th></tr></thead><tbody data-chaves></tbody></table>
+      </section>
+
+      <section data-panel="auditoria" hidden aria-labelledby="aud-t">
+        <h1 id="aud-t">Auditoria</h1>
+        <table><thead><tr><th>quando</th><th>quem</th><th>ação</th><th>alvo</th></tr></thead><tbody data-auditoria></tbody></table>
+      </section>
+    </div>
+  </main>
+  <script>import '../../../javascript/admin';</script>
+  <style is:global>
+    body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: #17181b; background: #fff; }
+    .bar { display: flex; gap: 1rem; align-items: center; padding: .75rem 1.5rem; border-bottom: 1px solid #ddd; }
+    .bar [data-sair] { margin-left: auto; }
+    main { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
+    h1 { font-size: 1.4rem; } h2 { font-size: 1.05rem; margin-top: 2rem; }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; } th, td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid #eee; vertical-align: top; }
+    textarea { width: 100%; font: 13px/1.45 ui-monospace, monospace; box-sizing: border-box; }
+    .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .75rem 0; }
+    .tabs { display: flex; gap: .25rem; border-bottom: 1px solid #ddd; margin-bottom: 1rem; }
+    .tabs [aria-current="true"] { font-weight: 700; border-bottom: 2px solid #17181b; }
+    button, input, select { font: inherit; min-height: 36px; } button { cursor: pointer; }
+    :focus-visible { outline: 2px solid #17181b; outline-offset: 2px; }
+    [data-status].erro { color: #9a2f2a; } pre { background: #f4f4f5; padding: .75rem; overflow-x: auto; }
+  </style>
+</body>
+</html>

@@ -19,18 +19,18 @@ Onde está cada coisa. Caminhos relativos à raiz do repositório. Este mapa apo
 
 | Área | Onde |
 |---|---|
-| Páginas e rotas (`/`, `/radar`, `/radar/[slug]`, `/registro`, `/projetos`, `/contato`, `/llms.txt`, `/sitemap.xml`) | `src/pages/` |
-| Componentes, layout e estilos | `src/components/`, `src/layouts/BaseLayout.astro`, `src/styles/global.css` |
-| Schemas das coleções | `src/content.config.ts` |
-| Conteúdo publicado | `src/content/radar/`, `src/content/registro/`, `src/content/videos/` |
-| Servidor HTTP: rotas, controllers, modelos e serviços | `server/routes.mjs`, `server/app.mjs` (ver `docs/arquitetura.md`) |
-| Regras de domínio (contato, eventos, produtos, pedidos, acessos, papéis) | `server/models/` |
-| Entrega ao CRM e ao gateway com retentativa | `server/jobs/delivery.mjs`, `server/services/crm.mjs`, `server/services/gateway.mjs` |
-| Adaptadores da newsletter (público, live e stage) | `server/services/newsletter.mjs` |
-| Persistência em arquivo no volume `/app/data` | `server/lib/store.mjs` |
-| Loja: Asaas, acesso por link, admin e CLI | `server/services/`, `server/controllers/`, `bin/labs.mjs`; regras em `docs/produtos.md` e `docs/operacao.md` |
+| Páginas e rotas (`/`, `/radar`, `/radar/[slug]`, `/registro`, `/projetos`, `/contato`, `/llms.txt`, `/sitemap.xml`) | `app/views/pages/` |
+| Componentes, layout e estilos | `app/views/components/`, `app/views/layouts/BaseLayout.astro`, `app/assets/stylesheets/global.css` |
+| Schemas das coleções | `app/views/content.config.ts` |
+| Conteúdo publicado | `app/content/radar/`, `app/content/registro/`, `app/content/videos/` |
+| Servidor HTTP: rotas, controllers, modelos e serviços | `config/routes.mjs`, `config/application.mjs` (ver `docs/arquitetura.md`) |
+| Regras de domínio (contato, eventos, produtos, pedidos, acessos, papéis) | `app/models/` |
+| Entrega ao CRM e ao gateway com retentativa | `lib/outbox.mjs`, `app/jobs/`, `app/services/crm.mjs`, `app/services/gateway.mjs` |
+| Adaptadores da newsletter (público, live e stage) | `app/services/newsletter.mjs` |
+| Persistência em arquivo no volume `/app/data` | `lib/store.mjs` |
+| Loja: Asaas, acesso por link, admin e CLI | `app/services/`, `app/controllers/`, `bin/labs.mjs`; regras em `docs/produtos.md` e `docs/operacao.md` |
 | Script de mensuração no navegador | `public/analytics.js`, `public/measurement-contract.js` |
-| Mapa de alvos e seções da mensuração | Gerado por `scripts/e2e.mjs` (`click-map.json` nos artefatos) |
+| Mapa de alvos e seções da mensuração | Gerado por `test/system/journey.mjs` (`click-map.json` nos artefatos) |
 | Consultas do dashboard Metabase | `db/metabase/*.sql` |
 | Imagem de produção | `Dockerfile` |
 | Modelo de issue de pedido de vídeo | `.github/ISSUE_TEMPLATE/video-request.yml` |
@@ -40,12 +40,12 @@ Onde está cada coisa. Caminhos relativos à raiz do repositório. Este mapa apo
 | Comando | Onde está definido |
 |---|---|
 | `python3 .rogp-orca/tools/verify.py` | Portão local obrigatório (testes, lint, tipos e segurança); hooks `pre-commit` e `pre-push`. Configuração em `.rogp-orca/gate.json`, manual em `.rogp-orca/procedures/LOCAL_GATE.md` |
-| `pnpm test` | `package.json` → `test/contracts.test.mjs` e `test/sitemap.test.mjs` |
-| `pnpm run check:all` | `package.json`: contratos, `astro check`, build e `scripts/verify-site.mjs` |
-| `node scripts/e2e.mjs` | Jornada no Chromium, usada na matriz de aceite |
-| `sh scripts/verify-release-newsletter.sh <sha> <env>` | Aceite da newsletter em stage no host de release |
-| `sh scripts/promote-release.sh <sha>` | Promoção da imagem testada (produção; exige autorização) |
-| `pnpm run deploy:production` | `scripts/deploy-dokploy.mjs`: inicia um build no Dokploy (produção; exige autorização) |
+| `pnpm test` | `package.json` → `test/**/*.test.mjs` |
+| `pnpm run check:all` | `package.json`: contratos, `astro check`, build e `test/system/site.mjs` |
+| `node test/system/journey.mjs` | Jornada no Chromium, usada na matriz de aceite |
+| `sh bin/release/verify-newsletter.sh <sha> <env>` | Aceite da newsletter em stage no host de release |
+| `sh bin/release/promote.sh <sha>` | Promoção da imagem testada (produção; exige autorização) |
+| `pnpm run deploy:production` | `lib/tasks/app.mjs`: inicia um build no Dokploy (produção; exige autorização) |
 | `python3 .rogp-orca/tools/rogp_context.py setup --check` | Kit de contexto |
 
 ## Deploy sem GitHub Actions
@@ -58,7 +58,7 @@ O projeto não usa GitHub Actions (regra do Rodolfo de 20/12/2026, [GATE-001](..
 | Conferir o build do site | máquina local | `pnpm run build && pnpm run check:site` (ou `pnpm run check:all`) |
 | Publicar a revisão | GitHub | `git push origin main`, depois do merge revisado |
 | Construir no Dokploy | Dokploy, a partir da `main` | `pnpm run deploy:production` (pede o build pela API; exige autorização) |
-| Promover a imagem testada | host de implantação | `sh scripts/promote-release.sh <revisão>` (exige autorização) |
+| Promover a imagem testada | host de implantação | `sh bin/release/promote.sh <revisão>` (exige autorização) |
 
 O equivalente local do build de produção é `docker build -t rogplabs-release:<revisão> .` no host de implantação, seguido da validação isolada descrita em `docs/medicao.md`. O passo a passo completo está no README, seção "Deploy no Dokploy".
 

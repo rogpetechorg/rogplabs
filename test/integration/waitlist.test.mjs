@@ -1,0 +1,201 @@
+// Fila do lançamento: cadastro sem duplicar, posição real, indicação após confirmação dupla,
+// consentimentos, saída do WhatsApp e outbox que não deixa falha externa quebrar o cadastro.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { setup, post, ORIGIN } from '../support.mjs';
+import { toE164, validateSignup, rank, isOptOut, confirmationCode } from '../../app/models/waitlist.mjs';
+import { stageNewsletter } from '../../app/services/newsletter.mjs';
+import { loadConfig } from '../../config/environment.mjs';
+
+const interests = [{ id: 'kits', rotulo: 'Kits' }];
+
+function listmonkMock() {
+  const state = { down: false, subscribers: new Map(), optins: 0, next: 1 };
+  const handle = async (url, init = {}) => {
+    if (!url.startsWith('https://stage.listmonk.rogpe.tech')) return null;
+    const path = url.slice('https://stage.listmonk.rogpe.tech'.length);
+    if (path === '/api/public/lists') return Response.json([{ uuid: stageNewsletter.uuid }]);
+    if (state.down) return new Response('{}', { status: 503 });
+    if (path === '/api/subscribers' && init.method === 'POST') {
+      const body = JSON.parse(init.body);
+      if ([...state.subscribers.values()].some(s => s.email === body.email)) return new Response('{}', { status: 409 });
+      const sub = { id: state.next++, email: body.email, lists: [{ id: stageNewsletter.id, subscription_status: 'unconfirmed' }] };
+      state.subscribers.set(sub.id, sub);
+      return Response.json({ data: sub });
+    }
+    const optin = path.match(/^\/api\/subscribers\/(\d+)\/optin$/);
+    if (optin) { state.optins++; return Response.json({ data: true }); }
+    const one = path.match(/^\/api\/subscribers\/(\d+)$/);
+    if (one) return Response.json({ data: state.subscribers.get(Number(one[1])) });
+    return new Response('{}', { status: 404 });
+  };
+  const confirm = id => { state.subscribers.get(id).lists[0].subscription_status = 'confirmed'; };
+  return { state, handle, confirm };
+}
+
+const stageEnv = { NEWSLETTER_BASE_URL: 'https://stage.listmonk.rogpe.tech', NEWSLETTER_LIST_UUID: stageNewsletter.uuid, LISTMONK_LABS_STAGE_OPTIN_CREDENTIALS: 'u:p', WHATSAPP_NUMERO: '5521999990000' };
+const person = (n, extra = {}) => ({ nome: `Pessoa ${n}`, email: `p${n}@example.com`, telefone: '', consentimentoEmail: true, consentimentoWhatsapp: false, interesses: ['kits'], ...extra });
+const headers = { origin: ORIGIN };
+const join = (base, body) => post(base, '/api/fila', body, headers);
+
+async function settle(app, topic) {
+  for (const job of await app.storage.all('outbox')) if (!topic || job.topic === topic) { await app.outbox.retry(job.id); await app.outbox.process(job.id); }
+}
+
+test('modelo: telefone E.164, validação com mensagens, posição com bônus e mensagens do WhatsApp', () => {
+  assert.equal(toE164('(21) 99999-0001'), '+5521999990001');
+  assert.equal(toE164('+351 912 345 678'), '+351912345678');
+  assert.equal(toE164('123'), null);
+  const { errors } = validateSignup({ nome: '', email: 'x', telefone: '12', consentimentoEmail: false }, { interests });
+  assert.deepEqual(Object.keys(errors).sort(), ['consentimentos', 'email', 'nome', 'telefone']);
+  assert.match(validateSignup({ nome: 'Ana', email: 'a@b.co', consentimentoWhatsapp: true }, { interests }).errors.telefone, /WhatsApp/);
+  assert.equal(validateSignup({ ...person(1), website: 'bot' }, { interests }).errors.formulario, 'Envio recusado');
+  const positions = rank([{ id: 'a', sequencia: 1 }, { id: 'b', sequencia: 2 }, { id: 'c', sequencia: 7, indicacoesConfirmadas: 2 }], 5);
+  assert.deepEqual([...positions.entries()], [['c', 1], ['a', 2], ['b', 3]]);
+  assert.ok(isOptOut('SAIR') && isOptOut(' parar por favor') && !isOptOut('quero sair depois'));
+  assert.equal(confirmationCode('Confirmar fila rogpLabs abcd2345'), 'abcd2345');
+});
+
+test('homologação nunca usa o CRM de produção', () => {
+  const stage = loadConfig({ PUBLIC_ORIGIN: 'https://labs-stage.test', CRM_BASE_URL: 'https://crm.prod', CRM_API_KEY: 'prod' });
+  assert.deepEqual(stage.crm, { baseUrl: '', apiKey: '' });
+  const prod = loadConfig({ CRM_BASE_URL: 'https://crm.prod', CRM_API_KEY: 'prod', CRM_STAGE_BASE_URL: 'https://crm.stage' });
+  assert.equal(prod.crm.baseUrl, 'https://crm.prod');
+});
+
+test('fila: posição real, sem duplicar por e-mail ou telefone, consentimentos registrados e consulta com segredo', async t => {
+  const listmonk = listmonkMock();
+  const ctx = await setup({ env: stageEnv, handle: listmonk.handle });
+  t.after(ctx.close);
+  const { base, app } = ctx;
+
+  const first = await join(base, person(1, { telefone: '(21) 99999-0001', consentimentoWhatsapp: true, atribuicao: { utm_source: 'instagram', utm_campaign: 'abertura', ref: 'zzzzzzzz' } }));
+  assert.equal(first.status, 201);
+  const a = await first.json();
+  assert.equal(a.posicao, 1);
+  assert.match(a.link, new RegExp(`^${ORIGIN}/\\?ref=[a-z2-9]{8}$`));
+  assert.match(a.whatsappLink, /^https:\/\/wa\.me\/5521999990000\?text=Confirmar%20fila%20rogpLabs%20/);
+  assert.ok(a.segredo);
+  assert.equal(JSON.stringify(a).includes('p1@example.com'), false);
+
+  const second = await (await join(base, person(2))).json();
+  assert.equal(second.posicao, 2);
+  assert.equal(second.whatsappLink, '');
+
+  // Mesmo e-mail com caixa diferente, e mesmo telefone em outro formato: devolve a posição atual, sem segredo.
+  const again = await join(base, person(1, { email: 'P1@Example.com' }));
+  assert.equal(again.status, 200);
+  const repeated = await again.json();
+  assert.equal(repeated.posicao, 1); assert.equal(repeated.segredo, undefined); assert.equal(repeated.codigo, a.codigo);
+  const byPhone = await (await join(base, person(9, { telefone: '+55 21 99999-0001', consentimentoWhatsapp: true }))).json();
+  assert.equal(byPhone.codigo, a.codigo);
+  assert.equal((await app.storage.all('waitlist')).length, 2);
+
+  const entry = (await app.storage.all('waitlist')).find(e => e.codigo === a.codigo);
+  assert.equal(entry.telefone, '+5521999990001');
+  assert.deepEqual(entry.atribuicao, { utm_source: 'instagram', utm_campaign: 'abertura', ref: 'zzzzzzzz' });
+  assert.equal(entry.indicadoPor, null);
+  const consents = (await app.storage.all('consents')).filter(c => c.fila === entry.id);
+  assert.deepEqual(consents.map(c => `${c.canal}:${c.acao}`).sort(), ['email:concedido', 'whatsapp:concedido']);
+
+  const invalid = await join(base, { nome: 'A', email: 'nope' });
+  assert.equal(invalid.status, 422);
+  assert.ok((await invalid.json()).campos.email);
+  assert.equal((await post(base, '/api/fila', person(3), { origin: 'https://evil.test' })).status, 403);
+
+  const me = await fetch(`${base}/api/fila/eu?codigo=${a.codigo}`, { headers: { 'x-fila-segredo': a.segredo } });
+  assert.equal((await me.json()).posicao, 1);
+  assert.equal((await fetch(`${base}/api/fila/eu?codigo=${a.codigo}`, { headers: { 'x-fila-segredo': 'errado' } })).status, 404);
+});
+
+test('indicação só conta depois da confirmação dupla e move quem indicou', async t => {
+  const listmonk = listmonkMock();
+  const ctx = await setup({ env: { ...stageEnv, FILA_BONUS_INDICACAO: '5' }, handle: listmonk.handle });
+  t.after(ctx.close);
+  const { base, app } = ctx;
+  const people = [];
+  for (let n = 1; n <= 7; n++) people.push(await (await join(base, person(n))).json());
+  const referrer = people[6];
+  assert.equal(referrer.posicao, 7);
+
+  const friend = await (await join(base, person(8, { atribuicao: { ref: referrer.codigo } }))).json();
+  await settle(app, 'listmonk.inscrever');
+  assert.equal(listmonk.state.optins, 8);
+  const status = () => fetch(`${base}/api/fila/eu?codigo=${referrer.codigo}`, { headers: { 'x-fila-segredo': referrer.segredo } }).then(r => r.json());
+  assert.equal((await status()).indicacoesConfirmadas, 0);
+
+  // Ainda sem confirmar: a consulta ao Listmonk fica aguardando, sem erro.
+  await settle(app, 'listmonk.confirmacao');
+  const friendEntry = (await app.storage.all('waitlist')).find(e => e.codigo === friend.codigo);
+  const waiting = (await app.storage.all('outbox')).find(j => j.topic === 'listmonk.confirmacao' && j.ref === friendEntry.id);
+  assert.equal(waiting.state, 'pendente'); assert.equal(waiting.lastError, '');
+
+  listmonk.confirm(friendEntry.listmonkId);
+  await settle(app, 'listmonk.confirmacao');
+  const after = await status();
+  assert.equal(after.indicacoesConfirmadas, 1);
+  // Sequência 7 menos bônus 5 = 2; empata com a segunda inscrição, que chegou antes.
+  assert.equal(after.posicao, 3);
+  assert.equal((await app.storage.get('waitlist', friendEntry.id)).canalConfirmacao, 'email');
+  const events = await app.storage.all('events');
+  assert.equal(events.filter(e => e.name === 'doi_confirmed').length, 1);
+  assert.equal(events.filter(e => e.name === 'form_submit_success').length, 8);
+  assert.equal(JSON.stringify(events).includes('@example.com'), false);
+
+  // Confirmar de novo não credita outra vez.
+  await app.outbox.enqueue('listmonk.confirmacao', friendEntry.id, { key: 'repetida' });
+  await settle(app, 'listmonk.confirmacao');
+  assert.equal((await status()).indicacoesConfirmadas, 1);
+});
+
+test('Listmonk fora do ar não quebra o cadastro: a outbox registra tentativas e erro', async t => {
+  const listmonk = listmonkMock();
+  listmonk.state.down = true;
+  const ctx = await setup({ env: stageEnv, handle: listmonk.handle });
+  t.after(ctx.close);
+  const response = await join(ctx.base, person(1));
+  assert.equal(response.status, 201);
+  await settle(ctx.app, 'listmonk.inscrever');
+  const job = (await ctx.app.storage.all('outbox')).find(j => j.topic === 'listmonk.inscrever');
+  assert.equal(job.state, 'pendente'); assert.ok(job.attempts >= 1); assert.match(job.lastError, /listmonk_503/);
+  assert.ok(Date.parse(job.nextAt) > Date.now());
+
+  listmonk.state.down = false;
+  const retried = await ctx.admin('POST', `/outbox/${job.id}/repetir`);
+  assert.equal(retried.status, 200);
+  await ctx.app.outbox.process(job.id);
+  assert.equal((await ctx.app.storage.get('outbox', job.id)).state, 'feito');
+  // CRM não configurado em homologação: o job fica "ignorado", sem tentar a produção.
+  assert.equal((await ctx.app.storage.all('outbox')).find(j => j.topic === 'crm.fila').state, 'ignorado');
+});
+
+test('WhatsApp: SAIR registra a saída no banco, confirmação pelo código, e só quem tem permissão opera', async t => {
+  const ctx = await setup({ env: stageEnv, handle: listmonkMock().handle });
+  t.after(ctx.close);
+  const a = await (await join(ctx.base, person(1, { telefone: '21999990001', consentimentoWhatsapp: true }))).json();
+  const confirm = await (await ctx.admin('POST', '/fila/whatsapp', { telefone: '+5521999990001', mensagem: `Confirmar fila rogpLabs ${a.codigo}` })).json();
+  assert.equal(confirm.acao, 'confirmado');
+  const out = await (await ctx.admin('POST', '/fila/whatsapp', { telefone: '(21) 99999-0001', mensagem: 'PARAR' })).json();
+  assert.equal(out.acao, 'saida_registrada');
+  const entry = await ctx.app.storage.get('waitlist', out.fila);
+  assert.equal(entry.consentimentos.whatsapp, false); assert.ok(entry.whatsappSaidaEm);
+  assert.equal(entry.consentimentos.email, true);
+  const log = await (await ctx.admin('GET', `/fila/${entry.id}/consentimentos`)).json();
+  assert.deepEqual(log.consentimentos.map(c => `${c.canal}:${c.acao}:${c.origem}`), ['email:concedido:formulario', 'whatsapp:concedido:formulario', 'whatsapp:revogado:whatsapp']);
+  const me = await (await fetch(`${ctx.base}/api/fila/eu?codigo=${a.codigo}`, { headers: { 'x-fila-segredo': a.segredo } })).json();
+  assert.equal(me.whatsappLink, '');
+
+  const list = await (await ctx.admin('GET', '/fila')).json();
+  assert.equal(list.total, 1); assert.equal(list.inscricoes[0].segredoHash, undefined);
+  const key = await (await ctx.admin('POST', '/chaves', { nome: 'editor', papel: 'editor' })).json();
+  const denied = await fetch(`${ctx.base}/api/admin/fila`, { headers: { authorization: `Bearer ${key.chave}` } });
+  assert.equal(denied.status, 403);
+});
+
+test('o navegador não pode enviar eventos que só o servidor emite', async t => {
+  const ctx = await setup({ env: stageEnv, handle: listmonkMock().handle });
+  t.after(ctx.close);
+  const body = name => ({ id: crypto.randomUUID(), sessionId: crypto.randomUUID(), name, path: '/', consentVersion: '2026-09-26', properties: { cta: 'entrar-fila' } });
+  assert.equal((await post(ctx.base, '/api/events', body('payment_confirmed'), headers)).status, 422);
+  assert.equal((await post(ctx.base, '/api/events', body('cta_click'), headers)).status, 202);
+});
