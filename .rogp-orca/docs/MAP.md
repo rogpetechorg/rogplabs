@@ -9,7 +9,7 @@ Onde está cada coisa. Caminhos relativos à raiz do repositório. Este mapa apo
 | Plano de produto, fases e modelo de conteúdo | `docs/rogplabs-product-plan.md` | Fonte das quatro perguntas, do radar e das fases 0 a 4 |
 | Perfil da marca (público, oferta, voz, canais) | rogp-profiles, entidade `rogplabs`; revisão aprovada em `docs/profile-pointer.json` | Consulte com `resolve_project.py` e `profile.py inspect --id rogplabs --key <chave>` |
 | Mockup aprovado antes das telas | `docs/mockup-rogplabs.html` | Home, projetos, contato e visão privada de métricas |
-| Índice de arquitetura anterior ao kit | `docs/architecture/INDEX.md` | Continua válido e aponta para as mesmas fontes |
+| Arquitetura e convenções de pastas | `docs/arquitetura.md` | Onde cada coisa entra no código |
 | Método editorial e fluxo com o Studio | `docs/editorial/WORKFLOW.md` | O Studio é dono da fila de vídeos |
 | Rascunho do piloto editorial | `docs/editorial/pilot-channel-link.md` | Aguarda revisão do Rodolfo |
 | Decisões técnicas do projeto | `.rogp-orca/decisions/` | ADRs do motor de contexto (`CONTEXT-*`) e padrão de contrato web do perfil `web-service` |
@@ -23,15 +23,16 @@ Onde está cada coisa. Caminhos relativos à raiz do repositório. Este mapa apo
 | Componentes, layout e estilos | `src/components/`, `src/layouts/BaseLayout.astro`, `src/styles/global.css` |
 | Schemas das coleções | `src/content.config.ts` |
 | Conteúdo publicado | `src/content/radar/`, `src/content/registro/`, `src/content/videos/` |
-| Servidor HTTP, roteamento e arquivos estáticos | `server/server.mjs` |
-| Regras de domínio (intake, eventos, payload do CRM) | `server/domain.mjs` |
-| Entrega ao CRM e ao gateway com retentativa | `server/delivery.mjs` |
-| Adaptadores da newsletter (público, live e stage) | `server/newsletter.mjs` |
-| Persistência em arquivo no volume `/app/data` | `server/store.mjs` |
+| Servidor HTTP: rotas, controllers, modelos e serviços | `server/routes.mjs`, `server/app.mjs` (ver `docs/arquitetura.md`) |
+| Regras de domínio (contato, eventos, produtos, pedidos, acessos, papéis) | `server/models/` |
+| Entrega ao CRM e ao gateway com retentativa | `server/jobs/delivery.mjs`, `server/services/crm.mjs`, `server/services/gateway.mjs` |
+| Adaptadores da newsletter (público, live e stage) | `server/services/newsletter.mjs` |
+| Persistência em arquivo no volume `/app/data` | `server/lib/store.mjs` |
+| Loja: Asaas, acesso por link, admin e CLI | `server/services/`, `server/controllers/`, `bin/labs.mjs`; regras em `docs/produtos.md` e `docs/operacao.md` |
 | Script de mensuração no navegador | `public/analytics.js`, `public/measurement-contract.js` |
-| Mapa de alvos e seções da mensuração | `docs/measurement-map.json`, que deve ser atualizado quando as telas mudarem |
-| Consultas do dashboard Metabase | `metabase/*.sql` |
-| Imagem de produção | `Dockerfile`; `docker/nginx.conf` só como referência de rollback |
+| Mapa de alvos e seções da mensuração | Gerado por `scripts/e2e.mjs` (`click-map.json` nos artefatos) |
+| Consultas do dashboard Metabase | `db/metabase/*.sql` |
+| Imagem de produção | `Dockerfile` |
 | Modelo de issue de pedido de vídeo | `.github/ISSUE_TEMPLATE/video-request.yml` |
 
 ## Verificação
@@ -59,7 +60,7 @@ O projeto não usa GitHub Actions (regra do Rodolfo de 20/12/2026, [GATE-001](..
 | Construir no Dokploy | Dokploy, a partir da `main` | `pnpm run deploy:production` (pede o build pela API; exige autorização) |
 | Promover a imagem testada | host de implantação | `sh scripts/promote-release.sh <revisão>` (exige autorização) |
 
-O equivalente local do build de produção é `docker build -t rogplabs-release:<revisão> .` no host de implantação, seguido da validação isolada descrita em `docs/measurement-release.md`. O passo a passo completo está no README, seção "Deploy no Dokploy".
+O equivalente local do build de produção é `docker build -t rogplabs-release:<revisão> .` no host de implantação, seguido da validação isolada descrita em `docs/medicao.md`. O passo a passo completo está no README, seção "Deploy no Dokploy".
 
 ## Estado e evidência
 
@@ -67,9 +68,9 @@ O equivalente local do build de produção é `docker build -t rogplabs-release:
 |---|---|
 | Entrada do estado atual | `.rogp-orca/STATE.md` |
 | Checkpoints das frentes, com bloco de evidência | `.rogp-orca/state/*.md` |
-| Histórico do lançamento (10 a 16/12/2026) | `state/HANDOFF.md` |
-| Gates de lançamento e evidência | `docs/launch-acceptance.md` |
-| Release, runtime, rollback e aceite da newsletter no host | `docs/measurement-release.md` |
+| Histórico do lançamento (10 a 16/12/2026) | `docs/historico/handoff-lancamento.md` |
+| Gates de lançamento e evidência | `docs/historico/lancamento-2026-12.md` |
+| Release, runtime, rollback e aceite da newsletter no host | `docs/medicao.md` |
 | Briefs de entrega | `.rogp-orca/briefs/` (modelos `SITE_TEMPLATE.md`, `SOFTWARE_TEMPLATE.md`, `WEB_SERVICE_TEMPLATE.md`, `DELIVERY_TEMPLATE.md`) |
 
 ## Kit de contexto

@@ -1,8 +1,13 @@
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
 import { renderSitemap } from '../lib/sitemap';
+import { catalogo } from '../lib/catalog';
 
-export const GET: APIRoute = async ({ site }) => {
+// Renderizado no servidor para incluir os produtos publicados na hora.
+export const prerender = false;
+
+export const GET: APIRoute = async ({ site, locals }) => {
+  const publicados = locals.catalogo ? catalogo(locals).produtos.filter((item) => item.estado === 'publicado') : [];
   const base = site ?? new URL('https://rogplabs.rogpe.tech');
   const radar = await getCollection('radar');
   const records = await getCollection('registro', ({ data }) => !data.draft);
@@ -10,6 +15,7 @@ export const GET: APIRoute = async ({ site }) => {
   const entries = [
     ...staticPaths.map((path) => ({ path })),
     ...radar.map((item) => ({ path: `/radar/${item.id}/`, modified: item.data.updatedAt })),
+    ...(publicados.length ? [{ path: '/recursos/' }, ...publicados.map((item) => ({ path: `/recursos/${item.id}/` }))] : []),
     ...records.map((item) => ({ path: `/registro/${item.id}/`, modified: item.data.publishedAt })),
   ];
   return new Response(renderSitemap(entries, base), {

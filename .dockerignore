@@ -9,7 +9,7 @@ artifacts
 data
 .DS_Store
 
-metabase
+db/metabase
 *.env
 .rogp-orca
 .agents

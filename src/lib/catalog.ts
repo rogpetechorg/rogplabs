@@ -1,0 +1,23 @@
+// Catálogo da loja nas páginas renderizadas no servidor. Os produtos vêm da administração
+// (server/models/product.mjs) via Astro.locals. Em `astro dev`, sem o servidor, usa db/seeds/produtos.json.
+import seeds from '../../db/seeds/produtos.json';
+
+export type Produto = {
+  id: string; tipo: 'aula' | 'curso' | 'kit' | 'pack' | 'arquitetura'; tipoLabel: string; titulo: string; resumo: string; descricao: string;
+  preco: number; estado: 'rascunho' | 'publicado' | 'arquivado'; radar: string[]; entregaveis: string[]; aulas: number; prompts: number; arquivos: number;
+};
+
+const labels: Record<Produto['tipo'], string> = { aula: 'Aula', curso: 'Curso', kit: 'Kit de prompts', pack: 'Pack de skills', arquitetura: 'Arquitetura' };
+const fromSeed = (): Produto[] => seeds.produtos.map((p) => ({
+  ...p, tipo: p.tipo as Produto['tipo'], tipoLabel: labels[p.tipo as Produto['tipo']], estado: 'rascunho' as const,
+  aulas: p.conteudo.aulas.length, prompts: p.conteudo.prompts.length, arquivos: p.conteudo.arquivos.length,
+}));
+
+export function catalogo(locals: App.Locals) {
+  if (!locals.catalogo) return { produtos: fromSeed(), rascunhos: true };
+  return { produtos: locals.catalogo, rascunhos: Boolean(locals.rascunhos) };
+}
+
+export function formatPreco(centavos: number) {
+  return centavos === 0 ? 'Gratuito' : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(centavos / 100);
+}

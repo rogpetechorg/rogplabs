@@ -1,0 +1,61 @@
+// Páginas: arquivos gerados pelo Astro em dist/client e, para rotas renderizadas no servidor
+// (loja e sitemap), o handler do Astro em dist/server/entry.mjs, que recebe o catálogo em Astro.locals.
+import { stat, readdir } from 'node:fs/promises';
+import { createReadStream, existsSync } from 'node:fs';
+import { resolve, extname, sep, join, relative } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { pipeline } from 'node:stream/promises';
+import { createGzip } from 'node:zlib';
+import { SECURITY_HEADERS, json } from './respond.mjs';
+
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.xml': 'application/xml', '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
+
+// Rotas conhecidas (para validar o caminho dos eventos de medição): páginas estáticas geradas.
+async function staticPaths(root) {
+  const paths = new Set();
+  async function walk(dir) {
+    for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) await walk(full);
+      else if (entry.name === 'index.html') paths.add(`/${relative(root, dir).split(sep).filter(Boolean).map(p => `${p}/`).join('')}`);
+    }
+  }
+  await walk(root);
+  return paths;
+}
+
+export async function createPages({ root, ssrEntry, locals }) {
+  const client = existsSync(join(root, 'client')) ? join(root, 'client') : root;
+  const entry = ssrEntry ?? join(root, 'server', 'entry.mjs');
+  const ssr = existsSync(entry) ? (await import(pathToFileURL(entry).href)).handler : null;
+  const known = await staticPaths(client);
+
+  async function sendFile(req, res, target, status) {
+    const contentType = MIME[extname(target)] || 'application/octet-stream';
+    const compress = /text|json|xml|svg/.test(contentType) && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+    res.writeHead(status, { ...SECURITY_HEADERS, 'content-type': contentType, 'cache-control': target.includes(`${sep}_astro${sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache', vary: 'Accept-Encoding', ...(compress ? { 'content-encoding': 'gzip' } : {}) });
+    if (req.method === 'HEAD') return res.end();
+    await (compress ? pipeline(createReadStream(target), createGzip(), res) : pipeline(createReadStream(target), res));
+  }
+  const notFound = (req, res) => sendFile(req, res, resolve(client, '404.html'), 404).catch(() => json(res, 404, { error: 'not_found' }));
+
+  return {
+    known,
+    async handle(req, res, url) {
+      if (!['GET', 'HEAD'].includes(req.method)) return json(res, 405, { error: 'method_not_allowed' });
+      let target = resolve(client, `.${decodeURIComponent(url.pathname)}`);
+      if (!target.startsWith(client + sep) && target !== client) return json(res, 403, { error: 'forbidden' });
+      try {
+        const info = await stat(target);
+        if (info.isDirectory()) {
+          if (!url.pathname.endsWith('/')) { res.writeHead(308, { ...SECURITY_HEADERS, location: `${url.pathname}/${url.search}` }); return res.end(); }
+          target = resolve(target, 'index.html'); await stat(target);
+        }
+        return sendFile(req, res, target, 200);
+      } catch { /* Não é arquivo estático: tenta a rota renderizada no servidor. */ }
+      if (!ssr) return notFound(req, res);
+      for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
+      return ssr(req, res, () => notFound(req, res), await locals());
+    },
+  };
+}

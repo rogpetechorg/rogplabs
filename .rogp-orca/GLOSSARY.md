@@ -45,36 +45,36 @@ Contraexemplo: lead entregue ao CRM não prova venda.
 ## Recibo (`LABS-N-…`)
 
 Registro local do resultado de uma inscrição na newsletter. Uma resposta incerta do provedor mantém o recibo para conferência, e o servidor não faz outro POST com a mesma chave. Recibos sem e-mail expiram em 30 dias.
-Fonte: README, "Newsletter"; contratos "newsletter holds ambiguous upstream effects…" e "newsletter never replays an accepted receipt…".
-Contraexemplo: HTTP 202 registra o pedido. Entrega e clique de confirmação são provas separadas (`docs/measurement-release.md`).
+Fonte: `docs/operacao.md`, "Newsletter"; contratos "newsletter holds ambiguous upstream effects…" e "newsletter never replays an accepted receipt…".
+Contraexemplo: HTTP 202 registra o pedido. Entrega e clique de confirmação são provas separadas (`docs/medicao.md`).
 
 ## Caderno de protótipos
 
 Lista pública de produção da newsletter no Listmonk: ID 6, UUID `347d53d1-7a7e-4f46-9f11-ae8db196a5d2`, duplo opt-in. A credencial `LISTMONK_LABS_OPTIN_CREDENTIALS` deve enxergar só essa lista.
-Fonte: README, "Newsletter"; `docs/launch-acceptance.md`, "Lista editorial live".
-Contraexemplo: a lista 4 (`cad0f6ec-…`) é a de stage, e a lista `00329d73-…` é a lista original, que desapareceu (`docs/measurement-release.md`). Nenhuma das duas é a lista de produção atual.
+Fonte: `docs/operacao.md`, "Newsletter"; `docs/historico/lancamento-2026-12.md`, "Lista editorial live".
+Contraexemplo: a lista 4 (`cad0f6ec-…`) é a de stage, e a lista `00329d73-…` é a lista original, que desapareceu (`docs/medicao.md`). Nenhuma das duas é a lista de produção atual.
 
 ## Duplo opt-in
 
 A inscrição só vale depois que a pessoa clica na confirmação enviada por e-mail. O backend dispara uma única confirmação após a criação inédita de um assinante pendente na lista 6. O envio automático global do Listmonk compartilhado fica desligado.
-Fonte: README, "Newsletter".
+Fonte: `docs/operacao.md`, "Newsletter".
 Contraexemplo: inscrição recebida não prova confirmação.
 
 ## Stage (homologação)
 
 Ambiente com `PUBLIC_ORIGIN` próprio, lista 4 e Mailpit. Recusa os UUIDs de produção. A origem de eventos é `urn:rogpe:rogplabs:stage`.
-Fonte: README, "Newsletter" e "CRM e mensuração".
+Fonte: `docs/operacao.md`, "Newsletter" e "CRM e mensuração".
 
 ## Release e promoção
 
 Release é a imagem `rogplabs-release:<revisão>` construída a partir de um commit revisado e testada no ambiente isolado. Promoção é trocar o serviço Swarm para essa imagem com `scripts/promote-release.sh`, mantendo somente leitura, limites e o volume `rogplabs-production-data:/app/data`.
-Fonte: README, "Deploy no Dokploy"; `docs/measurement-release.md`, "Runtime e reversão".
+Fonte: `docs/operacao.md`, "Publicação"; `docs/medicao.md`, "Runtime e reversão".
 Contraexemplo: um build que terminou no Dokploy não é release promovível. "Nunca promova uma revisão apenas porque o build terminou."
 
 ## Gate
 
 Condição de aceite que bloqueia o lançamento até ter evidência registrada. Exemplos: staging, rollback e revisão do Rodolfo.
-Fonte: `docs/launch-acceptance.md`.
+Fonte: `docs/historico/lancamento-2026-12.md`.
 
 ## Evento consentido
 
@@ -85,4 +85,4 @@ Contraexemplo: saída e abandono são inferidos, não observados.
 ## Perfil fixado
 
 Revisão do perfil `rogplabs` no rogp-profiles usada numa entrega. O ponteiro versionado está em `docs/profile-pointer.json` (r8, canal YouTube r4).
-Fonte: `docs/profile-pointer.json`; `docs/architecture/INDEX.md`.
+Fonte: `docs/profile-pointer.json`; `docs/arquitetura.md`.

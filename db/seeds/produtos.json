@@ -1,0 +1,115 @@
+{
+  "produtos": [
+    {
+      "id": "aula-agentes-que-sabem-parar",
+      "tipo": "aula",
+      "titulo": "Agentes que sabem parar",
+      "resumo": "Uma aula sobre como definir o ponto em que um agente devolve a decisão para a pessoa, com o critério usado no registro 017.",
+      "descricao": "",
+      "preco": 0,
+      "ordem": 10,
+      "radar": [
+        "agentes-memoria-verificavel"
+      ],
+      "entregaveis": [
+        "1 aula em vídeo",
+        "Roteiro do experimento",
+        "Checklist de parada"
+      ],
+      "conteudo": {
+        "aulas": [],
+        "prompts": [],
+        "arquivos": []
+      }
+    },
+    {
+      "id": "mini-curso-coding-com-gates",
+      "tipo": "curso",
+      "titulo": "Coding com IA e gates reais",
+      "resumo": "Três aulas curtas para usar IA em código com escopo, testes e revisão antes de integrar uma mudança.",
+      "descricao": "",
+      "preco": 6000,
+      "ordem": 20,
+      "radar": [
+        "coding-com-gates"
+      ],
+      "entregaveis": [
+        "3 aulas em vídeo",
+        "Modelo de escopo",
+        "Gates de revisão prontos para copiar"
+      ],
+      "conteudo": {
+        "aulas": [],
+        "prompts": [],
+        "arquivos": []
+      }
+    },
+    {
+      "id": "kit-prompts-operacionais",
+      "tipo": "kit",
+      "titulo": "Kit de prompts operacionais",
+      "resumo": "Prompts usados no laboratório para planejar, revisar e registrar experimentos, cada um com o contexto de uso e o limite conhecido.",
+      "descricao": "",
+      "preco": 3900,
+      "ordem": 30,
+      "radar": [
+        "coding-com-gates",
+        "interfaces-que-explicam-ia"
+      ],
+      "entregaveis": [
+        "Prompts com cópia em um clique",
+        "Quando usar e quando evitar cada um"
+      ],
+      "conteudo": {
+        "aulas": [],
+        "prompts": [],
+        "arquivos": []
+      }
+    },
+    {
+      "id": "pack-skills-agentes",
+      "tipo": "pack",
+      "titulo": "Pack de skills para agentes",
+      "resumo": "Skills prontas para baixar e instalar, com o escopo de acesso de cada uma documentado.",
+      "descricao": "",
+      "preco": 6900,
+      "ordem": 40,
+      "radar": [
+        "mcp-menor-acesso"
+      ],
+      "entregaveis": [
+        "Arquivos das skills",
+        "Guia de instalação",
+        "Permissões de cada skill"
+      ],
+      "conteudo": {
+        "aulas": [],
+        "prompts": [],
+        "arquivos": []
+      }
+    },
+    {
+      "id": "arquitetura-de-agentes",
+      "tipo": "arquitetura",
+      "titulo": "Arquitetura de agentes com controle humano",
+      "resumo": "O desenho usado no laboratório para agentes com memória, ferramentas e pontos de aprovação, com diagramas e decisões comentadas.",
+      "descricao": "",
+      "preco": 9700,
+      "ordem": 50,
+      "radar": [
+        "agentes-memoria-verificavel",
+        "browser-automation-supervisionada"
+      ],
+      "entregaveis": [
+        "Diagramas da arquitetura",
+        "Decisões comentadas",
+        "Arquivos de configuração"
+      ],
+      "conteudo": {
+        "aulas": [],
+        "prompts": [],
+        "arquivos": []
+      }
+    }
+  ]
+}

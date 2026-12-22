@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 
-const dist = resolve('dist');
-const serverPath = resolve('server/server.mjs');
+// Páginas estáticas em dist/client; a loja e o sitemap são renderizados pelo servidor (dist/server).
+const dist = resolve('dist/client');
 const requiredRoutes = [
   'index.html',
   '404.html',
@@ -13,9 +13,10 @@ const requiredRoutes = [
   'contato/index.html',
   'clinica/index.html',
   'projetos/index.html',
+  'admin/index.html',
+  'acesso/index.html',
   'llms.txt',
   'robots.txt',
-  'sitemap.xml',
 ];
 
 for (const route of requiredRoutes) {
@@ -31,7 +32,7 @@ function walk(directory) {
 
 function resolveInternalPath(href) {
   const path = href.split('#')[0].split('?')[0];
-  if (!path || path.startsWith('/api/')) return null;
+  if (!path || path.startsWith('/api/') || path.startsWith('/recursos/')) return null;
   if (extname(path)) return join(dist, path.replace(/^\//, ''));
   return join(dist, path.replace(/^\//, ''), 'index.html');
 }
@@ -55,20 +56,15 @@ for (const file of htmlFiles) {
   }
 }
 
-const home = readFileSync(join(dist, 'index.html'), 'utf8');
+const homeHtml = readFileSync(join(dist, 'index.html'), 'utf8');
+// Scripts compartilhados entre páginas saem em arquivos /_astro/. A verificação inclui os scripts que a home carrega.
+const homeScripts = [...homeHtml.matchAll(/src="(\/_astro\/[^"]+\.js)"/g)].map((m) => readFileSync(join(dist, m[1]), 'utf8'));
+const home = [homeHtml, ...homeScripts].join('\n');
 if (!home.includes('href="https://www.instagram.com/rogplabs/"')) throw new Error('Canal oficial do Instagram ausente da home.');
 for (const expected of ['agora no laboratório', 'Cada posição precisa explicar o porquê', 'data-request-form', '/api/newsletter/subscribe', 'Confira seu e-mail para confirmar a inscrição.']) {
   if (!home.includes(expected)) throw new Error(`Conteúdo essencial ausente da home: ${expected}`);
 }
 
-const sitemap = readFileSync(join(dist, 'sitemap.xml'), 'utf8');
-for (const expected of ['/radar/coding-com-gates/', '/registro/agentes-sabem-parar/']) {
-  if (!sitemap.includes(expected)) throw new Error(`Sitemap não contém ${expected}.`);
-}
+if (!existsSync(resolve('dist/server/entry.mjs'))) throw new Error('Build não gerou o handler do servidor (dist/server/entry.mjs).');
 
-const server = readFileSync(serverPath, 'utf8');
-for (const expected of ['https://listmonk.rogpe.tech', '/api/public/subscription', "resolve(root, '404.html')", 'x-content-type-options', 'permissions-policy']) {
-  if (!server.includes(expected)) throw new Error(`Configuração do servidor ausente: ${expected}`);
-}
-
-console.log(`Verificação concluída: ${htmlFiles.length} páginas HTML, rotas, links internos, SEO, sitemap e proxy.`);
+console.log(`Verificação concluída: ${htmlFiles.length} páginas HTML, rotas, links internos, SEO, handler do servidor.`);

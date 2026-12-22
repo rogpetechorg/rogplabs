@@ -1,0 +1,17 @@
+{
+  "projeto": "rogpLabs",
+  "escopo": "redesign das telas públicas do rogpLabs: home, radar, recursos (loja), compra e área do membro",
+  "direcao": null,
+  "autor": null,
+  "evidencia": null,
+  "data": null,
+  "confirmado": false,
+  "nota": "Pendente. A direção C anterior (caderno de evidências) foi reprovada por Rodolfo em 21 dez 2026. Um conjunto novo A/B/C em .launch-local/design-2026-12-21/index.html aguarda a escolha dele.",
+  "historico": [
+    {
+      "direcao": "C (caderno de evidências)",
+      "evidencia": "decisoes/2026-12-21-recursos-e-layout.md",
+      "estado": "reprovada por Rodolfo em 2026-12-21"
+    }
+  ]
+}

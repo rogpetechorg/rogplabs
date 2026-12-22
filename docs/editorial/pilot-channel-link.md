@@ -18,4 +18,4 @@ Abra com o 404 e corte para a comparação do mesmo ID nas duas respostas do You
 
 Legenda proposta: “Você já encontrou um link que abria normalmente, mas levava para o lugar errado? Conte como descobriu nas Discussões do rogpLabs.”
 
-A prova está na [matriz de aceite](../launch-acceptance.md). [Canal verificado](https://www.youtube.com/@rogpLabs) · [Discussões](https://github.com/rogpetechorg/rogplabs/discussions)
+A prova está na [matriz de aceite](../historico/lancamento-2026-12.md). [Canal verificado](https://www.youtube.com/@rogpLabs) · [Discussões](https://github.com/rogpetechorg/rogplabs/discussions)
