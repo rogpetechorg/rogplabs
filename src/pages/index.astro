@@ -1,154 +1,125 @@
 ---
 import { getCollection, type CollectionEntry } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import RadarCard from '../components/RadarCard.astro';
 import StateBadge from '../components/StateBadge.astro';
-import NewsletterForm from '../components/NewsletterForm.astro';
+import WaitlistForm from '../components/WaitlistForm.astro';
 import RequestForm from '../components/RequestForm.astro';
-import EpisodeFlow from '../components/EpisodeFlow.astro';
-import LabTrayFigure from '../components/LabTrayFigure.astro';
-import { formatDate, labsYouTubeUrl, recommendationLabels, toIsoDate, type Recommendation } from '../lib/content';
+import CourseTabs from '../components/CourseTabs.astro';
+import launch from '../../config/lancamento.json';
+import seeds from '../../db/seeds/produtos.json';
+import { formatDate, labsYouTubeUrl, toIsoDate } from '../lib/content';
+import '../styles/home.css';
 
 const radar: CollectionEntry<'radar'>[] = await getCollection('radar');
-radar.sort((a: CollectionEntry<'radar'>, b: CollectionEntry<'radar'>) => a.data.order - b.data.order);
-const featured = radar.find((item) => item.data.featured) ?? radar[0];
-const recentRadar = [...radar].sort((a, b) => b.data.updatedAt.valueOf() - a.data.updatedAt.valueOf()).slice(0, 3);
+const recentRadar = [...radar].sort((a, b) => b.data.updatedAt.valueOf() - a.data.updatedAt.valueOf()).slice(0, 4);
 const records: CollectionEntry<'registro'>[] = await getCollection('registro', ({ data }) => !data.draft);
-records.sort((a: CollectionEntry<'registro'>, b: CollectionEntry<'registro'>) => b.data.publishedAt.valueOf() - a.data.publishedAt.valueOf());
-const videos: CollectionEntry<'videos'>[] = await getCollection('videos');
-videos.sort((a: CollectionEntry<'videos'>, b: CollectionEntry<'videos'>) => b.data.updatedAt.valueOf() - a.data.updatedAt.valueOf());
-const currentVideo = videos[0];
-const counts = (Object.keys(recommendationLabels) as Recommendation[]).map((recommendation) => ({
-  recommendation,
-  label: recommendationLabels[recommendation],
-  count: radar.filter((item) => item.data.recommendation === recommendation).length,
-}));
+records.sort((a, b) => b.data.publishedAt.valueOf() - a.data.publishedAt.valueOf());
+// Data e cursos da pré-venda: config/lancamento.json e o catálogo (db/seeds/produtos.json).
+const abertura = new Date(`${launch.abertura}T12:00:00-03:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
+const cursos = seeds.produtos.filter((produto) => launch.prevenda.includes(produto.id)).sort((a, b) => a.ordem - b.ordem);
+const preco = (cursos[0]?.preco ?? 0) / 100;
+const figures = [
+  { value: String(radar.length).padStart(2, '0'), label: 'decisões abertas no radar, cada uma com critério e fonte' },
+  { value: String(records.length).padStart(2, '0'), label: 'notas no registro do que mudou e por quê' },
+  { value: String(cursos.length), label: `cursos em pré-venda a partir de ${abertura}` },
+];
 ---
 
 <BaseLayout title="rogpLabs" description="Laboratório público da ROGPE para testar tecnologia, registrar decisões e transformar perguntas da comunidade em novos experimentos.">
-  <section class="home-hero section-pad">
-    <div class="container hero-grid">
-      <div class="hero-copy-block">
-        <h1>Tecnologia que a gente testa junto</h1>
-        <p class="lead">Publicamos hipótese, teste, evidência e mudança de decisão em aberto.</p>
-        <div class="hero-actions">
-          <a class="button button-primary" href="/radar/">Explorar o radar</a>
-          <a class="text-link" href="#pedidos">Propor uma investigação</a>
-        </div>
-      </div>
-      <article class="now-card">
-        <h2>{featured.data.title}</h2>
-        <div class="now-meta">
-          <StateBadge recommendation={featured.data.recommendation} />
-          <span class="now-status">Testando agora no laboratório</span>
-          <time datetime={toIsoDate(featured.data.updatedAt)}>{formatDate(featured.data.updatedAt, 'short')}</time>
-        </div>
-        <p>{featured.data.summary}</p>
-        <dl>
-          <div><dt>Critério</dt><dd>{featured.data.decisionCriteria}</dd></div>
-          <div><dt>Próximo passo</dt><dd>{featured.data.nextStep}</dd></div>
-        </dl>
-        <a class="card-action" href={`/radar/${featured.id}/`}>Ler a decisão e as evidências</a>
-      </article>
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <h1 id="hero-title">Tecnologia que a gente testa junto</h1>
+      <p class="hero-kicker">Hipótese, teste e decisão em aberto</p>
+      <p class="hero-text">O rogpLabs testa ferramentas de IA e de desenvolvimento antes de recomendar. Cada decisão mostra o critério, as fontes e o que faria a gente mudar de ideia. Agora os testes viram cursos: {cursos.length} turmas em pré-venda a partir de {abertura}.</p>
+      <a class="button button-primary button-large" href="#fila" data-cta="hero-fila">Entrar na lista da pré-venda</a>
+    </div>
+    <picture class="hero-photo">
+      <source srcset="/fotos/rodolfo-bracos-cruzados.webp" type="image/webp" />
+      <img src="/fotos/rodolfo-bracos-cruzados.jpg" width="720" height="480" alt="Rodolfo Peixoto, apresentador do rogpLabs, de braços cruzados no estúdio." fetchpriority="high" decoding="async" />
+    </picture>
+  </section>
+
+  <section class="figures" aria-label="O laboratório em números">
+    <div class="container figures-grid">
+      {figures.map((item) => (
+        <p class="figure"><strong>{item.value}</strong><span>{item.label}</span></p>
+      ))}
     </div>
   </section>
 
-  <section class="radar-summary section-pad" aria-labelledby="radar-summary-title">
+  <section class="section-pad" id="cursos" aria-labelledby="cursos-title">
     <div class="container">
-      <div class="section-heading">
-        <h2 id="radar-summary-title">Cada posição precisa explicar o porquê</h2>
-        <p>Os estados mudam quando a evidência muda. Cada página registra critério, fontes e o próximo teste.</p>
-      </div>
-      <div class="count-strip" aria-label="Quantidade de itens por recomendação">
-        {counts.map((item) => <a href={`/radar/?estado=${item.recommendation}`}><strong>{String(item.count).padStart(2, '0')}</strong><span>{item.label}</span></a>)}
-      </div>
-      <div class="radar-preview">
-        {recentRadar.map((item) => <RadarCard item={item} compact />)}
-      </div>
-      <a class="button button-secondary section-action" href="/radar/">Ver todo o radar</a>
+      <h2 class="section-title" id="cursos-title">Cursos em pré-venda</h2>
+      <p class="section-intro">R$ {preco.toFixed(2).replace('.', ',')} cada. A pré-venda abre em {abertura} e as aulas são liberadas a partir da data de início de cada turma.</p>
+      <CourseTabs cursos={cursos} />
     </div>
   </section>
 
-  <section class="record-preview section-pad" aria-labelledby="record-title">
-    <div class="container record-grid">
-      <div class="section-heading stacked">
-        <h2 id="record-title">O que mudou e o que vem depois</h2>
-        <p>Notas curtas, datadas e ligadas às decisões do radar.</p>
-        <a class="text-link" href="/registro/">Abrir o registro completo</a>
+  <section class="radar-band" aria-labelledby="radar-title">
+    <div class="radar-band-bar">
+      <div class="container radar-band-inner">
+        <h2 id="radar-title">Radar do laboratório</h2>
+        <a class="text-link text-link-on-dark" href="/radar/">Ver o radar completo</a>
       </div>
-      <ol class="record-list">
-        {records.slice(0, 3).map((record) => (
+    </div>
+    <div class="container">
+      <p class="section-intro">Cada posição explica o porquê. O estado muda quando a evidência muda.</p>
+      <ol class="radar-rows">
+        {recentRadar.map((item) => (
           <li>
-            <time datetime={toIsoDate(record.data.publishedAt)}>{formatDate(record.data.publishedAt, 'short')}</time>
+            <StateBadge recommendation={item.data.recommendation} />
             <div>
-              <h3><a href={`/registro/${record.id}/`}>{record.data.title}</a></h3>
-              <span class="record-kind">{record.data.kind}</span>
-              <p>{record.data.summary}</p>
+              <h3><a href={`/radar/${item.id}/`}>{item.data.title}</a></h3>
+              <p>{item.data.summary}</p>
             </div>
-            <a class="record-list-link" href={`/registro/${record.id}/`} aria-label={`Ler registro: ${record.data.title}`}>Ler registro</a>
+            <time datetime={toIsoDate(item.data.updatedAt)}>{formatDate(item.data.updatedAt, 'short')}</time>
           </li>
         ))}
       </ol>
     </div>
   </section>
 
-  <section class="participation section-pad" id="participar" aria-labelledby="participation-title">
-    <div class="container participation-grid">
+  <section class="section-pad host" aria-labelledby="host-title">
+    <div class="container host-grid">
       <div>
-        <h2 id="participation-title">Cada vídeo continua depois do play</h2>
-        <p>O canal mostra o experimento. O site guarda as referências, a decisão e as perguntas abertas.</p>
-        <a class="button button-inverse" href={labsYouTubeUrl} target="_blank" rel="noreferrer">Abrir o canal</a>
-      </div>
-      {currentVideo && <EpisodeFlow video={currentVideo} />}
-    </div>
-  </section>
-
-  <section class="request-section section-pad" id="pedidos" aria-labelledby="request-title">
-    <div class="container request-grid">
-      <div class="section-copy">
-        <h2 id="request-title">O que vale investigar agora?</h2>
-        <p>Escreva a pergunta e escolha um formato. O pedido abre no GitHub para você revisar antes de publicar.</p>
-        <a class="text-link" href="https://github.com/rogpetechorg/rogplabs/discussions" target="_blank" rel="noreferrer">Conversar nas Discussões</a>
-      </div>
-      <RequestForm />
-    </div>
-  </section>
-
-  <section class="learning-section section-pad" aria-labelledby="learning-title">
-    <div class="container learning-grid">
-      <div>
-        <h2 id="learning-title">Cursos nascem dos testes</h2>
-      </div>
-      <div class="learning-list">
-        <span>Inteligência Artificial para devs</span>
-        <span>Inteligência Artificial para negócios</span>
-        <span>Programação com IA</span>
-        <p>As primeiras turmas ainda não estão abertas. O briefing avisa quando houver programa, formato e data confirmados.</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="newsletter-section section-pad" id="newsletter" aria-labelledby="newsletter-title">
-    <div class="container newsletter-grid">
-      <div class="section-copy">
-        <h2 id="newsletter-title">Briefing semanal do laboratório</h2>
-        <p>Experimentos, decisões, próximos roteiros e uma pergunta ainda em aberto.</p>
-      </div>
-      <NewsletterForm />
-    </div>
-  </section>
-
-  <section class="partnership-section section-pad" aria-labelledby="partnership-title">
-    <div class="container partnership-grid">
-      <div class="section-copy">
-        <h2 id="partnership-title">Uma pergunta pode virar experimento</h2>
-        <p>Examine os registros públicos e converse com o laboratório sobre uma parceria ou demanda. Definimos pergunta, escopo e evidência antes de começar.</p>
-        <div class="hero-actions">
-          <a class="button button-primary" href="/projetos/">Ver projetos</a>
-          <a class="text-link" href="/contato/">Conversar com o rogpLabs</a>
+        <h2 class="section-title" id="host-title">Quem conduz</h2>
+        <p class="host-lead">Rodolfo Peixoto apresenta o rogpLabs.</p>
+        <p>Os vídeos do canal mostram o experimento. O site guarda as referências, a decisão e as perguntas abertas. Os cursos partem desses mesmos testes.</p>
+        <div class="host-links">
+          <a class="text-link" href={labsYouTubeUrl} target="_blank" rel="noreferrer">Assistir no YouTube</a>
+          <a class="text-link" href="/registro/">Ler o registro</a>
         </div>
       </div>
-      <LabTrayFigure caption="Fichário de decisões do laboratório" />
+      <picture class="host-photo">
+        <source srcset="/fotos/rodolfo-pensativo.webp" type="image/webp" />
+        <img src="/fotos/rodolfo-pensativo.jpg" width="720" height="480" alt="Rodolfo Peixoto pensativo, com a mão no queixo." loading="lazy" decoding="async" />
+      </picture>
+    </div>
+  </section>
+
+  <section class="signup section-pad" id="fila" aria-labelledby="fila-title">
+    <div class="container signup-grid">
+      <div class="signup-copy">
+        <h2 class="section-title" id="fila-title">Entre na lista da pré-venda</h2>
+        <p>A lista avisa quando a pré-venda abrir, em {abertura}. Você recebe um link para indicar amigos. Cada indicação confirmada adianta sua posição.</p>
+        <ul class="signup-courses">
+          {cursos.map((curso) => <li>{curso.titulo}</li>)}
+        </ul>
+      </div>
+      <div class="signup-panel">
+        <WaitlistForm />
+      </div>
+    </div>
+  </section>
+
+  <section class="section-pad request" id="pedidos" aria-labelledby="request-title">
+    <div class="container request-grid">
+      <div class="section-copy">
+        <h2 class="section-title" id="request-title">O que vale investigar agora?</h2>
+        <p>Escreva a pergunta e escolha um formato. O pedido abre no GitHub para você revisar antes de publicar.</p>
+        <a class="text-link" href="/projetos/">Ver projetos e parcerias</a>
+      </div>
+      <RequestForm />
     </div>
   </section>
 </BaseLayout>

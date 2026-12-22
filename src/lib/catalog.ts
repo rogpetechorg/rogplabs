@@ -4,12 +4,13 @@ import seeds from '../../db/seeds/produtos.json';
 
 export type Produto = {
   id: string; tipo: 'aula' | 'curso' | 'kit' | 'pack' | 'arquitetura'; tipoLabel: string; titulo: string; resumo: string; descricao: string;
-  preco: number; estado: 'rascunho' | 'publicado' | 'arquivado'; radar: string[]; entregaveis: string[]; aulas: number; prompts: number; arquivos: number;
+  preco: number; estado: 'rascunho' | 'publicado' | 'arquivado'; radar: string[]; entregaveis: string[]; prevenda: { inicio: string } | null; aulas: number; prompts: number; arquivos: number;
 };
 
 const labels: Record<Produto['tipo'], string> = { aula: 'Aula', curso: 'Curso', kit: 'Kit de prompts', pack: 'Pack de skills', arquitetura: 'Arquitetura' };
 const fromSeed = (): Produto[] => seeds.produtos.map((p) => ({
   ...p, tipo: p.tipo as Produto['tipo'], tipoLabel: labels[p.tipo as Produto['tipo']], estado: 'rascunho' as const,
+  prevenda: 'prevenda' in p ? (p.prevenda as Produto['prevenda']) : null,
   aulas: p.conteudo.aulas.length, prompts: p.conteudo.prompts.length, arquivos: p.conteudo.arquivos.length,
 }));
 

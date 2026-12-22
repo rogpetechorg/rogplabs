@@ -5,6 +5,8 @@ export const PERMISSIONS = {
   'produtos:publicar': 'Publicar, despublicar e arquivar produtos',
   'pedidos:ler': 'Ver pedidos e acessos de clientes',
   'acessos:escrever': 'Conceder, revogar e reenviar o link de acesso',
+  'fila:ler': 'Ver a fila do lançamento, consentimentos e entregas às integrações',
+  'fila:escrever': 'Registrar mensagens do WhatsApp (SAIR, confirmação), confirmar inscrição e repetir entregas',
   'chaves:gerir': 'Criar e revogar chaves de API',
   'auditoria:ler': 'Ver o registro de ações administrativas',
 };
@@ -12,8 +14,8 @@ export const PERMISSIONS = {
 export const ROLES = {
   admin: Object.keys(PERMISSIONS),
   editor: ['produtos:ler', 'produtos:escrever', 'produtos:publicar'],
-  suporte: ['produtos:ler', 'pedidos:ler', 'acessos:escrever'],
-  leitura: ['produtos:ler', 'pedidos:ler'],
+  suporte: ['produtos:ler', 'pedidos:ler', 'acessos:escrever', 'fila:ler', 'fila:escrever'],
+  leitura: ['produtos:ler', 'pedidos:ler', 'fila:ler'],
 };
 
 export const isRole = role => Object.hasOwn(ROLES, role);

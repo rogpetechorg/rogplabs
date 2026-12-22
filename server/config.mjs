@@ -1,5 +1,6 @@
 // Único ponto que lê variáveis de ambiente. O resto do servidor recebe este objeto.
 // Lista completa e significado de cada variável: docs/operacao.md.
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const PRODUCTION_ORIGIN = 'https://rogplabs.rogpe.tech';
@@ -11,6 +12,9 @@ function parseAdmins(value = '') {
     return [email.toLowerCase(), role];
   }));
 }
+
+// Dados do lançamento (abertura, fila, pré-venda): config/lancamento.json, versionado e sem segredos.
+export const launch = JSON.parse(readFileSync(new URL('../config/lancamento.json', import.meta.url), 'utf8'));
 
 export function loadConfig(env = process.env) {
   const publicOrigin = (env.PUBLIC_ORIGIN || PRODUCTION_ORIGIN).replace(/\/$/, '');
@@ -37,7 +41,17 @@ export function loadConfig(env = process.env) {
       credentials: env.ACCESS_MAIL_CREDENTIALS || '',
       templateId: Number(env.ACCESS_MAIL_TEMPLATE_ID),
     },
-    crm: { baseUrl: env.CRM_BASE_URL || '', apiKey: env.CRM_API_KEY || '' },
+    // Homologação nunca herda o CRM de produção: fora da produção só valem as variáveis CRM_STAGE_*.
+    crm: production
+      ? { baseUrl: env.CRM_BASE_URL || '', apiKey: env.CRM_API_KEY || '' }
+      : { baseUrl: env.CRM_STAGE_BASE_URL || '', apiKey: env.CRM_STAGE_API_KEY || '' },
+    launch,
+    waitlist: {
+      bonus: /^[0-9]{1,3}$/.test(env.FILA_BONUS_INDICACAO || '') ? Number(env.FILA_BONUS_INDICACAO) : launch.fila.bonusIndicacao,
+      interests: launch.fila.interesses,
+      // Número que recebe "Confirmar fila <código>" no WhatsApp, só dígitos com DDI. Vazio esconde o botão.
+      whatsappNumber: /^[1-9][0-9]{9,14}$/.test(env.WHATSAPP_NUMERO || '') ? env.WHATSAPP_NUMERO : '',
+    },
     gateway: { url: env.EVENT_GATEWAY_URL || '', key: env.EVENT_GATEWAY_KEY || '', source: env.EVENT_GATEWAY_SOURCE || '' },
   };
 }

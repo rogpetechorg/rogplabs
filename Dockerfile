@@ -15,6 +15,7 @@ COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --chown=node:node server ./server
 COPY --chown=node:node bin ./bin
 COPY --chown=node:node emails ./emails
+COPY --chown=node:node config ./config
 COPY --chown=node:node public/measurement-contract.js ./public/measurement-contract.js
 COPY package.json ./package.json
 RUN mkdir /app/data && chown node:node /app/data

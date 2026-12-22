@@ -1,6 +1,74 @@
 {
   "produtos": [
     {
+      "id": "curso-ia-para-devs",
+      "tipo": "curso",
+      "titulo": "IA para devs",
+      "resumo": "Pré-venda da primeira turma para quem programa. O programa parte dos experimentos já publicados no radar e no registro do laboratório.",
+      "descricao": "",
+      "preco": 9990,
+      "ordem": 1,
+      "radar": [
+        "coding-com-gates"
+      ],
+      "entregaveis": [
+        "Acesso à turma na área do cliente",
+        "Aulas liberadas a partir da data de início"
+      ],
+      "prevenda": {
+        "inicio": ""
+      },
+      "conteudo": {
+        "aulas": [],
+        "prompts": [],
+        "arquivos": []
+      }
+    },
+    {
+      "id": "curso-ia-para-negocios",
+      "tipo": "curso",
+      "titulo": "IA para negócios",
+      "resumo": "Pré-venda da primeira turma para quem decide o uso de IA em processos e equipes. O programa parte dos testes já publicados no radar e no registro do laboratório.",
+      "descricao": "",
+      "preco": 9990,
+      "ordem": 2,
+      "radar": [],
+      "entregaveis": [
+        "Acesso à turma na área do cliente",
+        "Aulas liberadas a partir da data de início"
+      ],
+      "prevenda": {
+        "inicio": ""
+      },
+      "conteudo": {
+        "aulas": [],
+        "prompts": [],
+        "arquivos": []
+      }
+    },
+    {
+      "id": "curso-programacao-com-ia",
+      "tipo": "curso",
+      "titulo": "Programação com IA",
+      "resumo": "Pré-venda da primeira turma para quem quer começar a programar com apoio de IA. O programa parte dos experimentos já publicados no radar e no registro do laboratório.",
+      "descricao": "",
+      "preco": 9990,
+      "ordem": 3,
+      "radar": [],
+      "entregaveis": [
+        "Acesso à turma na área do cliente",
+        "Aulas liberadas a partir da data de início"
+      ],
+      "prevenda": {
+        "inicio": ""
+      },
+      "conteudo": {
+        "aulas": [],
+        "prompts": [],
+        "arquivos": []
+      }
+    },
+    {
       "id": "aula-agentes-que-sabem-parar",
       "tipo": "aula",
       "titulo": "Agentes que sabem parar",

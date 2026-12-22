@@ -16,6 +16,7 @@ o exemplo completo está em `db/seeds/produtos.json`.
   "ordem": 30,
   "radar": ["coding-com-gates"],
   "entregaveis": ["Prompts com cópia em um clique", "Quando usar e quando evitar"],
+  "prevenda": { "inicio": "2027-01-15" },
   "conteudo": {
     "aulas":    [{ "titulo": "Aula 1", "video": "ID11CARACTE", "duracao": "12 min", "resumo": "" }],
     "prompts":  [{ "titulo": "Revisar escopo", "uso": "Quando usar", "texto": "..." }],
@@ -33,6 +34,7 @@ o exemplo completo está em `db/seeds/produtos.json`.
 | `radar` | Slugs de `src/content/radar/` de onde o produto saiu |
 | `conteudo.aulas[].video` | ID do vídeo **não listado** no YouTube |
 | `conteudo.arquivos[].arquivo` | Nome de um arquivo enviado para o produto |
+| `prevenda.inicio` | Opcional. Produto vendido antes do conteúdo existir; a data `AAAA-MM-DD` aparece na página e na área do cliente |
 | `estado` | `rascunho` → `publicado` → `arquivado`. Muda só pelas ações publicar, despublicar e arquivar |
 
 Campos desconhecidos são recusados, com a lista do que corrigir.
@@ -40,7 +42,7 @@ Campos desconhecidos são recusados, com a lista do que corrigir.
 ## Regras
 
 - Todo produto novo ou importado entra como **rascunho**. Rascunho aparece só em homologação.
-- **Publicar** exige conteúdo (ao menos uma aula, prompt ou arquivo) e todos os arquivos listados já enviados.
+- **Publicar** exige conteúdo (ao menos uma aula, prompt ou arquivo) e todos os arquivos listados já enviados. Em **pré-venda**, exige a data de início no lugar do conteúdo.
 - Edição usa `versao`: envie `If-Match: <versao>` (ou `--versao N` na CLI) para não sobrescrever a edição de outra pessoa.
 - **Apagar** só vale para rascunho sem pedidos. Produto vendido é **arquivado**: sai da loja e quem comprou mantém o acesso.
 - A importação valida o arquivo inteiro antes de gravar qualquer item. `--simular` mostra o que seria criado ou atualizado.
@@ -84,8 +86,8 @@ Cabeçalho: `Authorization: Bearer <chave>`. Erros de validação voltam como `4
 | --- | --- |
 | `admin` | Tudo, inclusive chaves e auditoria |
 | `editor` | Criar, editar, importar, enviar arquivos e publicar produtos |
-| `suporte` | Ver produtos e pedidos; conceder, revogar e reenviar acesso |
-| `leitura` | Ver produtos e pedidos |
+| `suporte` | Ver produtos e pedidos; conceder, revogar e reenviar acesso; operar a fila (WhatsApp SAIR, confirmação) e repetir entregas |
+| `leitura` | Ver produtos, pedidos e a fila |
 
 Dê a cada agente a própria chave com o menor papel que resolve a tarefa:
 `pnpm labs chaves criar "agente de catálogo" --papel editor`. A chave aparece uma vez; revogue com `pnpm labs chaves revogar <id>`.

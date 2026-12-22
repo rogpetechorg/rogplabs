@@ -47,10 +47,11 @@ const gratuito = item.preco === 0;
         <section>
           <span id="checkout-title">{gratuito ? 'Receber por e-mail' : 'Comprar'}</span>
           <strong class="checkout-price">{formatPreco(item.preco)}</strong>
+          {item.prevenda && <p class="checkout-hint">Pré-venda. {item.prevenda.inicio ? `A primeira aula é liberada na área do cliente em ${new Date(`${item.prevenda.inicio}T12:00:00-03:00`).toLocaleDateString('pt-BR')}.` : 'Data de início ainda não definida.'}</p>}
           {item.estado === 'rascunho' && <p class="checkout-hint">Rascunho em homologação: preço ainda não publicado</p>}
         </section>
         <section>
-          <form class="checkout-form" data-checkout data-produto={item.id} data-gratuito={String(gratuito)} novalidate>
+          <form class="checkout-form" data-checkout data-checkout-form data-produto={item.id} data-gratuito={String(gratuito)} novalidate>
             {!gratuito && (
               <div class="field">
                 <label for="ck-nome">Nome completo</label>

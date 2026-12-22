@@ -22,14 +22,22 @@ export function isolatedNewsletter(base, uuid, credentials, request, internalOri
   if (!credentials || uuid !== list.uuid || (base !== expectedOrigin && !internalListmonk)) return null;
   const authorization = `Basic ${Buffer.from(credentials).toString('base64')}`;
 
-  async function call(path, body) {
+  async function call(path, body, method = body === undefined ? 'GET' : 'POST') {
     return request(base + path, {
-      method: body === undefined ? 'GET' : 'POST',
+      method,
       headers: { authorization, 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       redirect: 'error',
       signal: AbortSignal.timeout(6000),
     });
+  }
+
+  function membership(subscriber) { return subscriber?.lists?.find(item => item.id === list.id)?.subscription_status ?? 'ausente'; }
+  async function find(email) {
+    const query = encodeURIComponent(`subscribers.email = '${email.replace(/'/g, "''")}'`);
+    const response = await call(`/api/subscribers?per_page=1&query=${query}`);
+    if (!response.ok) throw new Error(`listmonk_busca_${response.status}`);
+    return (await response.json()).data?.results?.[0];
   }
 
   return {
@@ -58,6 +66,35 @@ export function isolatedNewsletter(base, uuid, credentials, request, internalOri
         || subscriber.lists[0]?.subscription_status !== 'unconfirmed') return false;
       const confirmation = await call(`/api/subscribers/${subscriber.id}/optin`, {});
       return confirmation.ok && (await confirmation.json()).data === true;
+    },
+
+    // Fila do lançamento: inscreve (ou reaproveita) o assinante na lista própria e pede a confirmação dupla.
+    // Devolve { id, status } com o status da assinatura nesta lista.
+    // `retryOptin`: a tentativa anterior criou o assinante mas falhou ao pedir a confirmação.
+    async join(email, name, attribs, { retryOptin = false } = {}) {
+      const created = await call('/api/subscribers', { email, name, status: 'enabled', lists: [list.id], attribs, preconfirm_subscriptions: false });
+      let subscriber;
+      if (created.ok) subscriber = (await created.json()).data;
+      else if (created.status === 409) subscriber = await find(email);
+      else throw new Error(`listmonk_${created.status}`);
+      if (!Number.isSafeInteger(subscriber?.id)) throw new Error('listmonk_assinante');
+      let status = membership(subscriber), fresh = created.ok || retryOptin;
+      if (status === 'ausente') {
+        const added = await call('/api/subscribers/lists', { ids: [subscriber.id], action: 'add', target_list_ids: [list.id], status: 'unconfirmed' }, 'PUT');
+        if (!added.ok) throw new Error(`listmonk_lista_${added.status}`);
+        status = 'unconfirmed'; fresh = true;
+      }
+      // Uma única confirmação por lista: endereço que já estava pendente nesta lista não recebe outra.
+      if (status === 'unconfirmed' && fresh) {
+        const optin = await call(`/api/subscribers/${subscriber.id}/optin`, {});
+        if (!optin.ok) throw new Error(`listmonk_optin_${optin.status}`);
+      }
+      return { id: subscriber.id, status };
+    },
+    async status(id) {
+      const response = await call(`/api/subscribers/${id}`);
+      if (!response.ok) throw new Error(`listmonk_${response.status}`);
+      return membership((await response.json()).data);
     },
   };
 }
@@ -97,6 +134,8 @@ export function createNewsletter({ env, publicOrigin, production }, request = fe
   }
   return {
     scope,
+    // Cliente da fila. Sem credencial própria (modo público), não há como consultar a confirmação.
+    waitlist: scoped && list ? { join: scoped.join, status: scoped.status } : null,
     async ready() {
       if (!list || (scopedMode && !scoped)) return false;
       if (!await listVisible()) return false;

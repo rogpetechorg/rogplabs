@@ -115,6 +115,24 @@ const commands = {
     },
     revogar: async ([id]) => print(await api('DELETE', `/chaves/${need(id, 'informe o id')}`)),
   },
+  fila: {
+    listar: async () => {
+      const { total, confirmadas, inscricoes } = await api('GET', '/fila');
+      console.log(`${total} inscrições, ${confirmadas} confirmadas`);
+      console.table(inscricoes.map(e => ({ posicao: e.posicao, codigo: e.codigo, nome: e.nome, email: e.email, whatsapp: e.consentimentos.whatsapp ? e.telefone : '', confirmado: e.canalConfirmacao || '', indicacoes: e.indicacoesConfirmadas, interesses: e.interesses.join(' ') })));
+    },
+    consentimentos: async ([id]) => print(await api('GET', `/fila/${need(id, 'informe o id da inscrição')}/consentimentos`)),
+    confirmar: async ([id]) => print(await api('POST', `/fila/${need(id, 'informe o id da inscrição')}/confirmar`)),
+    // Repassa uma mensagem recebida no WhatsApp: SAIR/PARAR registra a saída; "Confirmar fila <código>" confirma.
+    whatsapp: async ([telefone, ...mensagem]) => print(await api('POST', '/fila/whatsapp', { telefone: need(telefone, 'uso: labs fila whatsapp <telefone> <mensagem>'), mensagem: mensagem.join(' ') })),
+  },
+  outbox: {
+    listar: async () => {
+      const { jobs } = await api('GET', `/outbox${flags.estado ? `?estado=${flags.estado}` : ''}`);
+      console.table(jobs.map(j => ({ id: j.id, topico: j.topic, estado: j.state, tentativas: j.attempts, consultas: j.checks, erro: j.lastError, proxima: j.nextAt.slice(0, 16) })));
+    },
+    repetir: async ([id]) => print(await api('POST', `/outbox/${need(id, 'informe o id do job')}/repetir`)),
+  },
   auditoria: { ver: async () => { const { registros } = await api('GET', '/auditoria'); console.table(registros.slice(0, Number(flags.limite || 50))); } },
 
   // Configura o Asaas de ponta a ponta: valida a chave, cadastra o webhook e grava as variáveis no Dokploy.
@@ -200,6 +218,9 @@ Ambiente: LABS_URL (padrão ${APPS.producao.origin}), LABS_TOKEN (ADMIN_TOKEN ou
   pedidos listar [--estado pago] [--produto id] [--email x]
   acessos ver <email> | conceder <email> <produto> [--enviar-link] | revogar <email> <produto> | link <email>
   chaves listar | criar "<nome>" --papel admin|editor|suporte|leitura | revogar <id>
+  fila listar | consentimentos <id> | confirmar <id>
+  fila whatsapp <telefone> <mensagem>              repassa mensagem recebida: SAIR/PARAR, "Confirmar fila <código>"
+  outbox listar [--estado pendente|falhou|expirado|ignorado] | repetir <id>
   auditoria ver [--limite 50]
 
 Configuração (DOKPLOY_TOKEN; --app producao|homologacao; --deploy aplica na hora):

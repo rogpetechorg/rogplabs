@@ -29,7 +29,7 @@ test('events require consent version and allow only categorical dimensions', () 
 });
 test('atomic duplicate intake retains the first complete record', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'labs-store-'));
-  try { const store = new Store(dir); await store.init(); const record = intake(valid, randomUUID()); const results = await Promise.all(Array.from({ length: 8 }, () => store.create('leads', record))); assert.equal(results.filter(Boolean).length, 1); assert.equal((await store.get('leads', record.id)).email, valid.email); await assert.rejects(store.get('leads', '../../etc/passwd')); assert.equal(await store.purge(Date.now() + 365 * 86400000), 0); } finally { await rm(dir, { recursive: true, force: true }); }
+  try { const store = new Store(dir); await store.init(); const record = intake(valid, randomUUID()); const results = await Promise.all(Array.from({ length: 8 }, () => store.create('leads', record))); assert.equal(results.filter(Boolean).length, 1); assert.equal((await store.get('leads', record.id)).email, valid.email); await assert.rejects(store.get('leads', '../../etc/passwd')); assert.equal(await store.purge(Date.now() + 365 * 86400000), 0); } finally { await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); }
 });
 test('CRM retries reconcile the same record ID without posting a duplicate', async () => {
   const record = intake(valid, randomUUID()); let posts = 0, exists = false;
@@ -63,7 +63,7 @@ test('HTTP intake, duplicate, consent, newsletter isolation, routing and static 
     assert.deepEqual(await (await fetch(`${base}/api/newsletter/subscribe`, newsletter)).json(), receipt);
     assert.equal(subscriptionPosts, 1);
     assert.equal((await fetch(`${base}/missing`)).status, 404); assert.equal((await fetch(`${base}/`, { method: 'HEAD' })).status, 200);
-  } finally { if (server) await new Promise(resolve => server.close(resolve)); await rm(dir, { recursive: true, force: true }); }
+  } finally { if (server) await new Promise(resolve => server.close(resolve)); await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); }
 });
 
 test('newsletter fails closed if its own public list is missing', async () => {
@@ -141,7 +141,7 @@ test('newsletter holds ambiguous upstream effects and rejects the production lis
     assert.deepEqual(submittedLists, [stageList]);
   } finally {
     if (server?.listening) await new Promise(resolve => server.close(resolve));
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
@@ -174,7 +174,7 @@ test('newsletter never replays an accepted receipt from another list or posts ag
     assert.equal(providerReads, 0);
   } finally {
     if (server?.listening) await new Promise(resolve => server.close(resolve));
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
@@ -236,7 +236,7 @@ test('production newsletter sends one confirmation through its dedicated list an
     assert.equal(confirmations, 1);
   } finally {
     if (server?.listening) await new Promise(resolve => server.close(resolve));
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
@@ -296,6 +296,6 @@ test('stage can prove the same scoped opt-in adapter on its own list', async () 
     assert.deepEqual(writes, ['/api/subscribers', '/api/subscribers/102/optin']);
   } finally {
     if (server?.listening) await new Promise(resolve => server.close(resolve));
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });

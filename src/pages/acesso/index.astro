@@ -70,7 +70,10 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
       node.querySelector('[data-tipo]')!.textContent = r.tipoLabel ?? r.tipo;
       node.querySelector('[data-desde]')!.textContent = `liberado em ${new Date(r.desde).toLocaleDateString('pt-BR')}`;
       node.querySelector('[data-titulo]')!.textContent = r.titulo;
-      if (!r.conteudo) (node.querySelector('[data-preparo]') as HTMLElement).hidden = false;
+      if (!r.conteudo) {
+        const preparo = node.querySelector('[data-preparo]') as HTMLElement; preparo.hidden = false;
+        if (r.inicio) preparo.textContent = `Pré-venda: a primeira aula é liberada aqui em ${new Date(`${r.inicio}T12:00:00-03:00`).toLocaleDateString('pt-BR')}. Avisamos por e-mail.`;
+      }
       const c = r.conteudo ?? { aulas: [], prompts: [], arquivos: [] };
       if (c.aulas.length) {
         const sec = node.querySelector<HTMLElement>('[data-aulas]')!; sec.hidden = false;

@@ -18,7 +18,10 @@ import { createAccess } from './services/access.mjs';
 import { createAuth } from './services/auth.mjs';
 import { createOrders } from './services/orders.mjs';
 import { createNewsletter } from './services/newsletter.mjs';
-import { createDelivery } from './jobs/delivery.mjs';
+import { createOutbox } from './jobs/outbox.mjs';
+import { createFunnel } from './services/funnel.mjs';
+import { createWaitlist } from './services/waitlist.mjs';
+import { contactJob } from './services/crm.mjs';
 import forms from './controllers/forms.mjs';
 import catalog from './controllers/catalog.mjs';
 import orders from './controllers/orders.mjs';
@@ -28,6 +31,7 @@ import adminSession from './controllers/admin/session.mjs';
 import adminProducts from './controllers/admin/products.mjs';
 import adminCustomers from './controllers/admin/customers.mjs';
 import adminKeys from './controllers/admin/keys.mjs';
+import adminWaitlist from './controllers/admin/waitlist.mjs';
 
 export async function createApp({ root = resolve('dist'), ssrEntry, dataDir, config: env = process.env, request = fetch } = {}) {
   const config = loadConfig(env);
@@ -41,21 +45,24 @@ export async function createApp({ root = resolve('dist'), ssrEntry, dataDir, con
   const asaas = asaasClient(config.asaas, request);
   const mailer = accessMailer(config.mail, request);
   const accessService = createAccess({ config, store, mailer });
-  const orderService = createOrders({ store, grants, access: accessService, asaas, locked });
+  const outbox = createOutbox({ store, locked });
+  const funnel = createFunnel({ store, outbox, config, request });
+  const orderService = createOrders({ store, grants, access: accessService, asaas, locked, funnel });
   const newsletter = createNewsletter(config, request);
-  const delivery = createDelivery({ store, config, request });
+  const waitlist = createWaitlist({ config, store, locked, outbox, funnel, listmonk: newsletter.waitlist, request });
+  outbox.register('crm.contato', contactJob({ store, config, funnel, request }));
   const authenticate = createAuth({ config, apiKeys, access: accessService });
 
   // Dados que as páginas renderizadas no servidor (src/pages/recursos) leem em Astro.locals.
   const pages = await createPages({ root, ssrEntry, locals: async () => ({ catalogo: (await products.catalog()).map(publicView), rascunhos: config.showDrafts }) });
   const knownPath = path => pages.known.has(path) || /^\/recursos\/[a-z0-9-]+\/$/.test(path);
 
-  const context = { config, store, locked, products, grants, apiKeys, audit, asaas, access: accessService, orders: orderService, newsletter, delivery, knownPath };
+  const context = { config, store, locked, products, grants, apiKeys, audit, asaas, access: accessService, orders: orderService, newsletter, outbox, funnel, waitlist, knownPath };
   const status = () => ({ pagamento: Boolean(asaas), sandbox: Boolean(asaas?.sandbox), acesso: accessService.enabled, email: accessService.canEmail, admin: config.admin.token.length >= 32 || config.admin.emails.size > 0 });
   const controllers = {
-    health: async ({ json: reply }) => reply(200, { status: 'ok', brand: 'rogpLabs', crm: Boolean(config.crm.apiKey), gateway: Boolean(config.gateway.key), recursos: status() }),
+    health: async ({ json: reply }) => reply(200, { status: 'ok', brand: 'rogpLabs', crm: Boolean(config.crm.apiKey), gateway: Boolean(config.gateway.key), fila: { listmonk: Boolean(newsletter.waitlist), whatsapp: Boolean(config.waitlist.whatsappNumber) }, recursos: status() }),
     forms: forms(context), catalog: catalog(context), orders: orders(context), webhooks: webhooks(context), access: access(context),
-    admin: { session: adminSession(context), products: adminProducts(context), customers: adminCustomers(context), keys: adminKeys(context) },
+    admin: { session: adminSession(context), products: adminProducts(context), customers: adminCustomers(context), keys: adminKeys(context), waitlist: adminWaitlist(context) },
   };
   const dispatch = createRouter(routes(controllers), { config, authenticate });
 
@@ -72,8 +79,8 @@ export async function createApp({ root = resolve('dist'), ssrEntry, dataDir, con
     }
   });
 
-  const retry = setInterval(() => delivery.retry().catch(() => {}), 60000); retry.unref();
+  const retry = setInterval(() => outbox.run().catch(() => {}), 30000); retry.unref();
   const retention = setInterval(() => store.purge().catch(() => {}), 86400000); retention.unref();
   server.on('close', () => { clearInterval(retry); clearInterval(retention); });
-  return { server, storage: store, products, retry: delivery.retry };
+  return { server, storage: store, products, outbox, retry: outbox.run };
 }

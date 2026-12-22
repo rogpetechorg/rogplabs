@@ -85,3 +85,18 @@ test('sessão de admin por link de e-mail: só ADMIN_EMAILS, papel do e-mail e p
     assert.equal((await put({ origin: ORIGIN })).status, 201);
   } finally { await close(); }
 });
+
+test('pré-venda: publica sem conteúdo só com data de início e mostra a data na loja', async t => {
+  const ctx = await setup();
+  t.after(ctx.close);
+  const curso = { id: 'curso-teste', tipo: 'curso', titulo: 'Curso teste', resumo: 'Pré-venda do curso de teste', preco: 9990, entregaveis: [], prevenda: { inicio: '' } };
+  assert.equal((await ctx.admin('PUT', '/produtos/curso-teste', curso)).status, 201);
+  const blocked = await ctx.admin('POST', '/produtos/curso-teste/publicar');
+  assert.equal(blocked.status, 422);
+  assert.ok((await blocked.json()).campos['prevenda.inicio']);
+  assert.equal((await ctx.admin('PUT', '/produtos/curso-teste', { ...curso, prevenda: { inicio: '27/12' } })).status, 422);
+  assert.equal((await ctx.admin('PUT', '/produtos/curso-teste', { ...curso, prevenda: { inicio: '2027-01-15' } })).status, 200);
+  assert.equal((await ctx.admin('POST', '/produtos/curso-teste/publicar')).status, 200);
+  const publico = await (await fetch(`${ctx.base}/api/produtos/curso-teste`)).json();
+  assert.deepEqual(publico.prevenda ?? publico.produto?.prevenda, { inicio: '2027-01-15' });
+});

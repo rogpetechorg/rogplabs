@@ -6,14 +6,18 @@ import { randomUUID } from 'node:crypto';
 import { UUID } from '../../public/measurement-contract.js';
 
 export const SLUG = /^[a-z0-9][a-z0-9-]{1,79}$/;
+export const REF_CODE = /^[a-hj-np-z2-9]{8}$/;
 
 // Tipo de registro → formato da chave. Um tipo novo entra aqui e em nenhum outro lugar.
 const KINDS = {
   leads: UUID, events: UUID, newsletter: UUID,
   products: SLUG, orders: UUID, grants: UUID, links: UUID, asaasEvents: UUID,
   apiKeys: UUID, audit: UUID,
+  waitlist: UUID, waitlistKeys: UUID, referralCodes: REF_CODE, counters: SLUG, consents: UUID, outbox: UUID,
 };
-const RETENTION_DAYS = { leads: 30, newsletter: 30, events: 90 };
+// Cópias locais já entregues saem depois destes dias. O que ainda está na fila fica para nova tentativa.
+const RETENTION_DAYS = { leads: 30, newsletter: 30, events: 90, outbox: 30 };
+const DONE = new Set(['delivered', 'feito', 'ignorado']);
 
 export class Store {
   constructor(root) { this.root = root; }
@@ -32,7 +36,7 @@ export class Store {
   async purge(now = Date.now()) {
     let removed = 0;
     for (const [kind, days] of Object.entries(RETENTION_DAYS)) for await (const record of this.records(kind)) {
-      if ((kind === 'newsletter' || record.state === 'delivered') && now - Date.parse(record.createdAt) > days * 86400000) { await unlink(this.path(kind, record.id)); removed++; }
+      if ((kind === 'newsletter' || DONE.has(record.state)) && now - Date.parse(record.createdAt) > days * 86400000) { await unlink(this.path(kind, record.id)); removed++; }
     }
     return removed;
   }
