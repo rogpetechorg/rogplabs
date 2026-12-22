@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, post, ORIGIN } from '../support.mjs';
 import { toE164, validateSignup, rank, isOptOut, confirmationCode } from '../../app/models/waitlist.mjs';
-import { stageNewsletter } from '../../app/services/newsletter.mjs';
+import { isolatedNewsletter, stageNewsletter } from '../../app/services/newsletter.mjs';
 import { loadConfig } from '../../config/environment.mjs';
 
 const interests = [{ id: 'kits', rotulo: 'Kits' }];
@@ -198,4 +198,18 @@ test('o navegador não pode enviar eventos que só o servidor emite', async t =>
   const body = name => ({ id: crypto.randomUUID(), sessionId: crypto.randomUUID(), name, path: '/', consentVersion: '2026-09-26', properties: { cta: 'entrar-fila' } });
   assert.equal((await post(ctx.base, '/api/events', body('payment_confirmed'), headers)).status, 422);
   assert.equal((await post(ctx.base, '/api/events', body('cta_click'), headers)).status, 202);
+});
+
+test('endereço já conhecido no Listmonk: busca sem SQL, sem reenviar confirmação e respeitando quem saiu', async () => {
+  const calls = [];
+  const base = 'https://stage.listmonk.rogpe.tech';
+  const results = [{ id: 8, email: 'outra.ana@example.com', lists: [] }, { id: 7, email: 'ana@example.com', lists: [{ id: stageNewsletter.id, subscription_status: 'unsubscribed' }] }];
+  const listmonk = isolatedNewsletter(base, stageNewsletter.uuid, 'u:t', async (url, init) => {
+    calls.push(`${init.method} ${url.slice(base.length)}`);
+    if (init.method === 'POST') return new Response('{}', { status: 409 });
+    return url.includes('query=') ? new Response('{}', { status: 403 }) : Response.json({ data: { results } });
+  }, undefined, false);
+  assert.deepEqual(await listmonk.join('ana@example.com', 'Ana', {}), { id: 7, status: 'unsubscribed' });
+  assert.equal(calls.some(call => call.includes('optin')), false);
+  await assert.rejects(listmonk.join('ninguem@example.com', 'N', {}), /listmonk_fora_do_escopo/);
 });

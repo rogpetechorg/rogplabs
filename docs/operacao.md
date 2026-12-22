@@ -67,7 +67,8 @@ pré-venda são produtos com `prevenda.inicio` (`db/seeds/produtos.json`); só s
 ## Publicação
 
 ```bash
-pnpm labs app publicar --app homologacao   # constrói a branch develop em https://labs.stage.rogpe.tech
+# Homologação: todo merge em develop é construído e publicado sozinho em https://labs.stage.rogpe.tech.
+pnpm labs app publicar --app homologacao   # repete a publicação de develop
 pnpm run deploy:production                 # constrói a branch main; só depois da aprovação do Rodolfo
 ```
 
