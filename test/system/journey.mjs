@@ -16,13 +16,18 @@ try {
     await page.setViewportSize({ width, height }); await page.goto(`${base}/`, { waitUntil: 'networkidle' });
     assert.equal(await page.locator('h1').count(), 1);
     const notice = await page.locator('.measurement-notice').boundingBox();
-    const main = await page.locator('main').boundingBox();
-    assert(notice && main && notice.y + notice.height <= main.y, `Measurement notice overlaps content at ${width}px`);
+    const hero = await page.locator('main > .hero').boundingBox();
+    assert(notice && hero && notice.y >= hero.y + hero.height - 1, `Measurement notice overlaps content at ${width}px`);
     if (!(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))) { await page.screenshot({path: `${output}/overflow-${width}.png`, fullPage:true}); console.log(await page.evaluate(() => [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).map(e=>({tag:e.tagName,cls:e.className,text:e.textContent.slice(0,100),parent:e.parentElement.className,right:e.getBoundingClientRect().right})).slice(0,20))); throw new Error(`Overflow ${width}`); }
     if ([390,1440].includes(width)) await page.screenshot({ path: `${output}/home-${width}.png`, fullPage: true });
   }
   assert.equal(events.length, 0, 'No analytics before consent');
-  await page.getByRole('button', { name: 'Recusar', exact: true }).click(); await page.getByRole('link', { name: 'Projetos', exact: true }).first().click(); await page.waitForLoadState('networkidle'); assert.equal(events.length, 0);
+  await page.getByRole('button', { name: 'Recusar', exact: true }).click();
+  assert(await page.locator('.measurement-notice').isHidden());
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForSelector('.measurement-preferences');
+  assert(await page.locator('.measurement-notice').isHidden());
+  await page.getByRole('link', { name: 'Projetos', exact: true }).first().click(); await page.waitForLoadState('networkidle'); assert.equal(events.length, 0);
   await page.goto(`${base}/?utm_source=youtube&utm_medium=social&utm_campaign=private-canary`);
   await page.getByRole('button', { name: 'Preferências de medição', exact: true }).click(); await page.getByRole('button', { name: 'Aceitar medição', exact: true }).click(); await page.waitForTimeout(400);
   assert(events.some(e => e.name === 'page_view')); assert(events.some(e => e.name === 'section_view'));

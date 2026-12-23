@@ -155,6 +155,6 @@ export function createWaitlist({ config, store, locked, outbox, funnel }) {
       const positions = rank(entries, bonus);
       return entries.map(entry => adminEntry(entry, positions.get(entry.id) ?? null)).sort((a, b) => (a.posicao ?? 1e9) - (b.posicao ?? 1e9));
     },
-    async consents(entryId) { return (await store.all('consents')).filter(item => item.fila === entryId).sort((a, b) => a.criadoEm.localeCompare(b.criadoEm)); },
+    async consents(entryId) { return (await store.all('consents')).filter(item => item.fila === entryId).sort((a, b) => a.criadoEm.localeCompare(b.criadoEm) || a.canal.localeCompare(b.canal)); },
   };
 }
