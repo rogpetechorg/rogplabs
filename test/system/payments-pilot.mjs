@@ -314,24 +314,67 @@ end
 
   const free = await post(base, '/api/pedidos', { produto: 'aula-livre', email: 'free@example.test', aceite: true });
   assert.equal(free.status, 202);
-  const partial = await transition(pix, 'RECEIVED', 'PARTIALLY_REFUNDED', { refunds: [{ status: 'DONE', value: 49 }] });
-  assert.equal(partial.deliveries[1].body.refunded_amount_cents, 4900);
+  const unidentified = await transition(parallel, 'RECEIVED', 'PARTIALLY_REFUNDED', { refunds: [{ status: 'DONE', value: 40 }] });
+  assert.equal(unidentified.deliveries.length, 0);
+  const ambiguousRefund = await fetch(`${railsUrl}/v1/charges/${parallel.id}`, { headers: credentials(tokens.labs) });
+  assert.equal((await ambiguousRefund.json()).review_required, true);
+  await pause(5100);
+  assert.equal(await orderState(parallel), 'em_revisao');
+  assert.deepEqual(await grants('timeout@example.test'), {});
+  assert.deepEqual(await effects(parallel), { mail: 0, conversion: 0 });
+  const firstRefund = { id: 'refund-first', status: 'DONE', value: 20 };
+  const secondRefund = { id: 'refund-second', status: 'DONE', value: 29 };
+  const finalRefund = { id: 'refund-final', status: 'DONE', value: 50 };
+  const partial = await transition(pix, 'RECEIVED', 'PARTIALLY_REFUNDED', { refunds: [firstRefund, { status: 'PENDING', value: 50 }] });
+  assert.equal(partial.deliveries[1].body.refunded_amount_cents, 2000);
   assert.equal((await relay(pix, 2)).state, 'delivered');
-  assert.equal((await app.storage.get('orders', pix.id)).paymentReview, true);
-  assert.equal((await grants())['kit-teste'].origem, pix.id);
-  await transition(pix, 'CHARGEBACK_DISPUTE');
+  const secondPartial = await transition(pix, 'RECEIVED', 'PARTIALLY_REFUNDED', { refunds: [firstRefund, secondRefund, firstRefund] });
+  assert.equal(secondPartial.deliveries[2].body.refunded_amount_cents, 4900);
   assert.equal((await relay(pix, 3)).state, 'delivered');
-  assert.equal(await orderState(pix), 'em_revisao');
-  assert.equal((await webhook(original)).status, 204);
-  assert.equal(await orderState(pix), 'em_revisao');
-  await transition(pix, 'REFUNDED', 'REFUNDED', { refunds: [{ status: 'DONE', value: 49 }, { status: 'DONE', value: 50 }] });
+  assert.equal((await webhook(partial.deliveries[1].body)).status, 204);
+  assert.equal((await app.storage.get('orders', pix.id)).refundedCents, 4900);
+  assert.equal((await grants())['kit-teste'].origem, pix.id);
+  const accessFile = () => fetch(`${base}/api/acesso/arquivos/kit-teste/skill.zip`, { headers: { cookie: session } });
+  const changeDispute = (wireStatus, id, status) => transition(pix, wireStatus, wireStatus, {
+    chargeback: { id, status, payment: confirmed.provider_id },
+  });
+  assert.equal((await changeDispute('CHARGEBACK_REQUESTED', 'dispute-won', 'REQUESTED')).sequence, 4);
   assert.equal((await relay(pix, 4)).state, 'delivered');
-  assert.equal(await orderState(pix), 'estornado');
+  assert.equal((await accessFile()).status, 403);
+  assert.equal((await changeDispute('CHARGEBACK_DISPUTE', 'dispute-won', 'IN_DISPUTE')).sequence, 4);
+  assert.equal((await changeDispute('AWAITING_CHARGEBACK_REVERSAL', 'dispute-won', 'REVERSED')).sequence, 4);
   assert.equal((await webhook(original)).status, 204);
-  assert.equal((await fetch(`${base}/api/acesso/arquivos/kit-teste/skill.zip`, { headers: { cookie: session } })).status, 403);
+  assert.equal((await accessFile()).status, 403);
+  const uncertainDispute = await transition(pix, 'CONFIRMED', 'CONFIRMED', { chargeback: null });
+  assert.equal(uncertainDispute.status, 'disputed');
+  const currentDispute = await fetch(`${railsUrl}/v1/charges/${pix.id}`, { headers: credentials(tokens.labs) });
+  assert.equal((await currentDispute.json()).review_required, true);
+  const resolution = { ...original, event_id: randomUUID(), sequence: 5 };
+  assert.equal((await webhook(resolution)).status, 503);
+  assert.equal((await accessFile()).status, 403);
+
+  const won = await changeDispute('RECEIVED', 'dispute-won', 'REVERSED');
+  assert.equal(won.status, 'received');
+  assert.equal(won.deliveries[4].body.refunded_amount_cents, 4900);
+  assert.equal((await relay(pix, 5)).state, 'delivered');
+  assert.equal((await accessFile()).status, 200);
+  assert.equal((await webhook(won.deliveries[3].body)).status, 204);
+  assert.equal((await accessFile()).status, 200);
+  assert.deepEqual(await effects(pix), { mail: 1, conversion: 1 });
+  assert.equal((await changeDispute('CHARGEBACK_REQUESTED', 'dispute-lost', 'REQUESTED')).sequence, 6);
+  assert.equal((await relay(pix, 6)).state, 'delivered');
+  assert.equal((await changeDispute('CHARGEBACK_DISPUTE', 'dispute-lost', 'DISPUTE_LOST')).status, 'disputed');
+  assert.equal((await accessFile()).status, 403);
+  const refunded = await transition(pix, 'REFUNDED', 'REFUNDED', { refunds: [firstRefund, secondRefund, finalRefund] });
+  assert.equal(refunded.ledger.refund, 3);
+  assert.equal(refunded.deliveries[6].body.refunded_amount_cents, 9900);
+  assert.equal((await relay(pix, 7)).state, 'delivered');
+  assert.equal(await orderState(pix), 'estornado');
+  assert.equal((await webhook(won.deliveries[4].body)).status, 204);
+  assert.equal((await accessFile()).status, 403);
   assert.equal((await grants('card@example.test'))['kit-teste'].origem, card.id);
   assert.equal((await grants('free@example.test'))['aula-livre'].origem, 'gratuito');
-  casePassed('07', 'Parcial 4900, contestação em revisão e integral 9900 revoga sessão existente');
+  casePassed('07', 'Parciais distintos 2000 e 2900, suspensão nas três fases, vitória conciliada, derrota e integral 9900 terminal');
 
   const failed = key();
   assert.equal((await place(failed, { email: 'outage@example.test' })).status, 201);
@@ -351,7 +394,7 @@ end
     }
   } finally { await new Promise(resolve => offline.close(resolve)); }
   const failure = (await persisted(failed)).deliveries[0];
-  const replay = await post(railsUrl, `/admin/v1/deliveries/${failure.body.event_id}/replay`, { reason: 'destino restabelecido no laboratório' }, credentials(tokens.oidc));
+  const replay = await post(railsUrl, `/admin/v1/deliveries/${failure.body.event_id}/replay`, { reason: 'destino restabelecido no laboratório' }, credentials(tokens.oidc, { 'idempotency-key': randomUUID() }));
   assert.equal(replay.status, 202);
   const [delivered, detected] = await Promise.all([relay(failed, 1), orderState(failed)]);
   assert.equal(delivered.state, 'delivered');

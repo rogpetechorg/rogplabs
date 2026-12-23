@@ -15,7 +15,8 @@ function matches(order, data) {
   if (!data || order.id !== data.order_id || order.valor !== data.amount_cents || data.currency !== 'BRL' ||
     typeof data.charge_id !== 'string' || !chargeId.test(data.charge_id) ||
     (order.chargeId && order.chargeId !== data.charge_id) ||
-    !states.has(data.status) || !Number.isSafeInteger(data.sequence) || data.sequence < 0) return false;
+    !states.has(data.status) || !Number.isSafeInteger(data.sequence) || data.sequence < 0 ||
+    (data.review_required !== undefined && typeof data.review_required !== 'boolean')) return false;
   const refunded = data.refunded_amount_cents ?? 0;
   if (!Number.isSafeInteger(refunded) || refunded < 0 || refunded > order.valor) return false;
   if (data.status === 'refunded') return refunded === order.valor;
@@ -41,6 +42,7 @@ function instructions(data, order) {
 
 export function createPaymentsOrders({ client, store, grants, outbox, locked, funnel }) {
   const owner = order => order?.emissor === 'payments';
+  const needsSuspension = order => order.paymentStatus === 'disputed' && !order.paymentSuspended;
   const lock = (id, fn) => locked(`order:${id}`, fn);
   const save = async order => { await store.save('orders', order); return order; };
 
@@ -65,27 +67,43 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
     return save({ ...order, paymentEffect: undefined });
   }
 
-  async function apply(order, data, { event = false } = {}) {
+  async function flagReview(order, data) {
+    return save({
+      ...order, estado: order.paidAt ? order.estado : 'em_revisao', paymentReview: true, paymentIssue: 'conciliacao_pendente',
+      chargeId: order.chargeId ?? data.charge_id,
+      pix: undefined, invoiceUrl: undefined,
+    });
+  }
+
+  async function apply(order, data, { event = false, reconciled = false } = {}) {
     order = await finish(order);
     const { status, sequence } = data;
     if (sequence < (order.paymentSequence ?? 0) || order.paymentStatus === 'refunded') return order;
     if (event && sequence <= (order.paymentSequence ?? 0)) return order;
+    if (data.review_required && !held.has(status) && status !== 'refunded') return flagReview(order, data);
     if (held.has(order.paymentStatus) && !held.has(status) && status !== 'refunded' &&
-      (event || !paid.has(status) || sequence <= order.paymentSequence)) return order;
+      (!reconciled || !paid.has(status) || sequence <= order.paymentSequence)) return order;
     if (order.paidAt && (open.has(status) || states.get(status) === 'processando' || status === 'failed')) return order;
-    const refunded = data.refunded_amount_cents ?? order.refundedCents ?? 0;
-    if (refunded < (order.refundedCents ?? 0)) return order;
+    const previousRefund = order.refundedCents ?? 0;
+    const refunded = data.refunded_amount_cents ?? previousRefund;
+    const refundConflict = refunded < previousRefund;
+    if (refundConflict) {
+      await audit(order, 'total_estornado_regressivo');
+      if (!held.has(status)) return flagReview(order, data);
+    }
     const now = new Date().toISOString();
     const activate = paid.has(status) && !order.paidAt;
-    const reverse = status === 'refunded' || status === 'canceled';
+    const reverse = status === 'refunded' || held.has(status);
     const estado = status === 'partially_refunded' && !order.paidAt ? 'em_revisao' : states.get(status);
     const { pix, invoiceUrl, ...current } = order;
     return finish(await save({
       ...current, estado, chargeId: data.charge_id, paymentStatus: status, paymentSequence: sequence,
-      refundedCents: refunded, paymentReview: status === 'partially_refunded' || status === 'disputed',
+      refundedCents: Math.max(refunded, previousRefund),
+      paymentReview: refundConflict || Boolean(data.review_required) || status === 'disputed' || (status === 'partially_refunded' && !order.paidAt),
+      paymentSuspended: status === 'disputed',
       updatedAt: now, paymentIssue: undefined,
       ...(activate && { paidAt: now, paymentEffect: 'conceder' }),
-      ...(order.paidAt && order.paymentStatus === 'canceled' && paid.has(status) && { paymentEffect: 'restaurar' }),
+      ...(order.paidAt && held.has(order.paymentStatus) && paid.has(status) && { paymentEffect: 'restaurar' }),
       ...(reverse && { paymentEffect: 'revogar' }),
       ...(event && { paymentEventId: data.event_id }),
       ...instructions(data, order),
@@ -106,7 +124,7 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
       await audit(order, 'cobranca_incompativel');
       return { order, status: 422 };
     }
-    return { order: await apply(order, data), status };
+    return { order: await apply(order, data, { reconciled: true }), status };
   }
 
   return {
@@ -174,6 +192,10 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
         order = await finish(order);
         if (input.sequence <= (order.paymentSequence ?? 0) || input.event_id === order.paymentEventId ||
           order.paymentStatus === 'refunded') return 204;
+        if (order.chargeId && status === 'disputed') {
+          await apply(order, data, { event: true });
+          return 204;
+        }
         if (!order.chargeId || input.sequence > (order.paymentSequence ?? 0) + 1 ||
           (held.has(order.paymentStatus) && (paid.has(status) || status === 'partially_refunded'))) {
           const found = await read(order, input.charge_id);
@@ -187,7 +209,12 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
 
     async recover() {
       for await (const order of store.records('orders')) {
-        if (owner(order) && order.paymentEffect) await lock(order.id, async () => finish(await store.get('orders', order.id)));
+        if (!owner(order) || !(order.paymentEffect || needsSuspension(order))) continue;
+        await lock(order.id, async () => {
+          let current = await store.get('orders', order.id);
+          if (needsSuspension(current)) current = await save({ ...current, paymentSuspended: true, paymentEffect: 'revogar' });
+          await finish(current);
+        });
       }
     },
   };

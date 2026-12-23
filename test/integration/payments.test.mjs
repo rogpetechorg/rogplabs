@@ -116,3 +116,57 @@ test('outbox conserva em revisão uma tentativa de e-mail cuja resposta se perde
   assert.equal((await lab.app.outbox.process(queued.id)).lastError, 'entrega_incerta_revisao');
   assert.equal(deliveries, 1);
 });
+
+test('contestação suspende só a compra afetada e exige GET atual para reativar', async t => {
+  const id = randomUUID(), independent = randomUUID();
+  const identity = { charge_id: 'chg_dispute', order_id: id, amount_cents: 3900, currency: 'BRL' };
+  let upstream;
+  const lab = await setup({
+    env: { PAYMENTS_BASE_URL: 'http://127.0.0.1:3100', PAYMENTS_TOKEN: 'fixture', PAYMENTS_WEBHOOK_SECRET: signing },
+    async handle(url) {
+      if (!url.startsWith('http://127.0.0.1:3100/')) return null;
+      return Response.json({ ...identity, ...upstream });
+    },
+  });
+  t.after(lab.close);
+  const grants = createGrants({ store: lab.app.storage, locked: createLocks() });
+  await grants.grant(buyer.email, buyer.produto, id);
+  await grants.grant(buyer.email, buyer.produto, independent);
+  await lab.app.storage.create('orders', {
+    id, emissor: 'payments', estado: 'pago', valor: 3900, email: buyer.email, produto: buyer.produto, paidAt: new Date().toISOString(),
+    chargeId: identity.charge_id, paymentSequence: 1, paymentStatus: 'confirmed', refundedCents: 500,
+  });
+  const send = (status, sequence, total = 500) => {
+    const raw = JSON.stringify({ ...identity, version: 1, sequence, event_id: randomUUID(), type: `charge.${status}`,
+      refunded_amount_cents: total, occurred_at: new Date().toISOString() });
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = `v1=${createHmac('sha256', signing).update(`${timestamp}.`).update(raw).digest('hex')}`;
+    return fetch(`${lab.base}/webhooks/payments`, { method: 'POST', body: raw,
+      headers: { 'content-type': 'application/json', 'x-payments-timestamp': timestamp, 'x-payments-signature': signature } });
+  };
+  const purchase = () => lab.app.storage.get('orders', id);
+  const entitlement = async () => (await grants.get(buyer.email)).produtos[buyer.produto];
+  assert.equal((await send('disputed', 2)).status, 204);
+  assert.equal((await purchase()).paymentSuspended, true);
+  assert.equal((await entitlement()).origem, independent);
+  assert.equal((await send('confirmed', 1)).status, 204);
+  assert.equal((await entitlement()).adicionais, undefined);
+
+  upstream = { status: 'confirmed', sequence: 3, refunded_amount_cents: 500, review_required: true };
+  assert.equal((await send('confirmed', 3)).status, 503);
+  assert.equal((await purchase()).paymentSuspended, true);
+  assert.equal((await entitlement()).adicionais, undefined);
+
+  upstream = { status: 'received', sequence: 3, refunded_amount_cents: 500 };
+  assert.equal((await send('received', 3)).status, 204);
+  assert.equal((await purchase()).paymentSuspended, false);
+  assert.equal((await entitlement()).adicionais[0].origem, id);
+  assert.deepEqual((await lab.app.storage.all('outbox')).filter(job => job.topic === 'payments.entrega'), []);
+  assert.deepEqual((await lab.app.storage.all('events')).filter(event => event.name === 'payment_confirmed'), []);
+
+  assert.equal((await send('refunded', 4, 3900)).status, 204);
+  assert.equal((await send('received', 3)).status, 204);
+  assert.equal((await purchase()).estado, 'estornado');
+  assert.equal((await entitlement()).origem, independent);
+  assert.equal((await entitlement()).adicionais, undefined);
+});

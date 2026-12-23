@@ -25,6 +25,7 @@ key = OpenSSL::PKey::RSA.generate(2048)
 jwk = JWT::JWK.new(key)
 File.write(ENV.fetch("PAYMENTS_OIDC_JWKS_FILE"), JSON.generate(keys: [ jwk.export ]))
 AdminGrant.create!(subject: actor, role: "operations", product: products.fetch("labs"))
+AdminGrant.create!(subject: actor, role: "support", product: products.fetch("labs"))
 oidc = JWT.encode({ sub: actor, iss: ENV.fetch("PAYMENTS_OIDC_ISSUER"), aud: ENV.fetch("PAYMENTS_OIDC_AUDIENCE"),
                     amr: [ "mfa" ], iat: Time.now.to_i, exp: Time.now.to_i + 1800 }, key, "RS256", { kid: jwk.kid })
 puts "LAB #{JSON.generate(tokens.merge("revoked" => revoked_token, "oidc" => oidc))}"

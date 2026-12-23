@@ -42,7 +42,7 @@ export async function pollOrder(pending: Pending, onState: (state: string, data:
       const data = await response.json();
       onState(data.estado, data);
       if (data.repetir) return;
-      if (!['aguardando', 'processando'].includes(data.estado)) { localStorage.removeItem(PENDING_KEY); return; }
+      if (!['aguardando', 'processando', 'em_revisao'].includes(data.estado)) { localStorage.removeItem(PENDING_KEY); return; }
     } catch { onState('offline', null); }
     await new Promise((resolve) => setTimeout(resolve, delay));
     delay = Math.min(delay * 1.15, 15000);
@@ -103,6 +103,10 @@ export function mountCheckout(form: HTMLFormElement) {
     const update = (state: string, current: Order) => {
       if (state === 'pago') { form.hidden = true; pix.hidden = true; card.hidden = true; paid.hidden = false; paid.querySelector<HTMLElement>('a')?.focus(); }
       else if (current?.repetir) { form.hidden = false; message.textContent = messages.pagamento_tente_mesmo_pedido; }
+      else if (state === 'em_revisao') {
+        form.hidden = false; pix.hidden = true; card.hidden = true; paid.hidden = true;
+        message.textContent = 'Seu pedido está em revisão. Esta tela atualiza sozinha.';
+      }
       else if (state === 'offline') {
         const text = 'Sem conexão. Continuamos verificando quando a rede voltar';
         if (!form.hidden) message.textContent = text;
