@@ -1,0 +1,9 @@
+---
+import type { Captura } from '../../helpers/captures';
+interface Props { captura: Captura; prioridade?: boolean }
+const { captura, prioridade = false } = Astro.props;
+---
+<figure class="captura">
+  <img src={captura.src} width="1600" height="900" alt={captura.alt} loading={prioridade ? 'eager' : 'lazy'} fetchpriority={prioridade ? 'high' : undefined} decoding="async" />
+  <figcaption>{captura.legenda}</figcaption>
+</figure>
