@@ -1,7 +1,7 @@
 ---
 import { getCollection, type CollectionEntry } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { formatDate } from '../../helpers/content';
+import { formatDate, whatsappUrl } from '../../helpers/content';
 const records: CollectionEntry<'registro'>[] = await getCollection('registro', ({ data }) => !data.draft);
 records.sort((a, b) => b.data.publishedAt.valueOf() - a.data.publishedAt.valueOf());
 ---
@@ -33,8 +33,8 @@ records.sort((a, b) => b.data.publishedAt.valueOf() - a.data.publishedAt.valueOf
   <section class="request-section projects-cta section-pad">
     <div class="container narrow">
       <h2>Quer investigar uma pergunta com o laboratório?</h2>
-      <p>Uma parceria começa pela pergunta, pelas fontes disponíveis e pelo que podemos demonstrar. Escopo e condições dependem dessa conversa.</p>
-      <a class="button button-primary" href="/contato/">Conversar com o rogpLabs</a>
+      <p>Uma parceria começa pela pergunta, pelas fontes disponíveis e pelo que podemos demonstrar. Escopo e condições dependem dessa conversa. Se preferir, <a href="/contato/">envie pelo formulário</a>.</p>
+      <a class="button button-primary" href={whatsappUrl('parceria ou experimento')} target="_blank" rel="noreferrer" data-cta="projetos-whatsapp">Conversar no WhatsApp</a>
     </div>
   </section>
 </BaseLayout>

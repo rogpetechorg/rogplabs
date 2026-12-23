@@ -598,7 +598,8 @@ section[id] {
   margin-top: 1.5rem;
 }
 
-.section-copy p a {
+.section-copy p a,
+.projects-cta p a {
   color: var(--color-accent);
   text-decoration: underline;
   text-underline-offset: 0.2rem;

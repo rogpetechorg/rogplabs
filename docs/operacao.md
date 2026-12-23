@@ -55,6 +55,9 @@ As três primeiras turmas começam em 11/01/2027.
   configurada: SAIR ou PARAR retira o consentimento; "Confirmar fila <código>" confirma a inscrição. Outras mensagens não
   são gravadas. Para ligar: `CHATWOOT_URL=… CHATWOOT_TOKEN=… pnpm labs chatwoot conectar <caixa> --app homologacao --deploy`.
   Reserva manual: `pnpm labs fila whatsapp <telefone> "<mensagem>"`.
+- **WhatsApp comercial:** os botões de conversa (projetos, contato e página do recurso) abrem o +55 11 99461-1588 com
+  mensagem genérica e o assunto. Número e mensagem ficam em `app/helpers/content.ts`. É outro número: não use em
+  `WHATSAPP_NUMERO`, porque a confirmação da fila depende da caixa ligada ao Chatwoot.
 - **Acompanhar:** `pnpm labs fila listar`, `pnpm labs outbox listar --estado falhou`.
 - **Eventos do funil:** `landing_view`, `cta_click`, `form_start`, `form_submit_success`, `doi_confirmed`,
   `queue_link_copied`, `checkout_started`, `payment_confirmed`. Os três de sucesso, confirmação e pagamento saem só do
