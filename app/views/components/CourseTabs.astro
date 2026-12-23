@@ -3,13 +3,11 @@
 // Painéis ocultos usam hidden="until-found": a busca da página (Ctrl+F) ainda os encontra.
 import Captura from './Captura.astro';
 import { capturaDoProduto } from '../../helpers/captures';
-interface Curso { id: string; titulo: string; resumo: string; preco: number; radar?: string[]; entregaveis?: string[]; prevenda?: { inicio: string } | null }
+import { formatDia } from '../../helpers/catalog';
+interface Curso { id: string; titulo: string; resumo: string; preco: number; radar?: string[]; entregaveis?: string[]; prevenda?: { inicio: string } }
 interface Props { cursos: Curso[] }
 const { cursos } = Astro.props;
 const preco = (centavos: number) => `R$ ${(centavos / 100).toFixed(2).replace('.', ',')}`;
-const inicio = (curso: Curso) => curso.prevenda?.inicio
-  ? `Início em ${new Date(`${curso.prevenda.inicio}T12:00:00-03:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', timeZone: 'America/Sao_Paulo' })}`
-  : 'Data de início a confirmar';
 ---
 <div class="course-tabs" data-course-tabs>
   <div class="course-tablist" role="tablist" aria-label="Cursos em pré-venda" aria-orientation="vertical">
@@ -24,7 +22,7 @@ const inicio = (curso: Curso) => curso.prevenda?.inicio
           <p class="course-summary">{curso.resumo}</p>
           <dl class="course-facts">
             <div><dt>Preço</dt><dd>{preco(curso.preco)}</dd></div>
-            <div><dt>Turma</dt><dd>{inicio(curso)}</dd></div>
+            {curso.prevenda && <div><dt>Turma</dt><dd>Início em {formatDia(curso.prevenda.inicio)}</dd></div>}
           </dl>
           <a class="text-link" href={`/recursos/${curso.id}/`}>Ver o curso {curso.titulo}</a>
           {captura && <Captura captura={captura} />}

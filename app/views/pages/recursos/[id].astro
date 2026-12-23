@@ -2,7 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Captura from '../../components/Captura.astro';
 import { getCollection } from 'astro:content';
-import { catalogo, formatPreco } from '../../../helpers/catalog';
+import { catalogo, formatDia, formatPreco } from '../../../helpers/catalog';
 import { capturaDoProduto } from '../../../helpers/captures';
 import { recommendationLabels, whatsappUrl } from '../../../helpers/content';
 
@@ -48,7 +48,7 @@ const gratuito = item.preco === 0;
         <section>
           <span id="checkout-title">{gratuito ? 'Receber por e-mail' : 'Acesso na área do cliente · Pix ou cartão'}</span>
           <strong class="checkout-price">{formatPreco(item.preco)}</strong>
-          {item.prevenda && <p class="checkout-hint">Pré-venda. {item.prevenda.inicio ? `A primeira aula é liberada na área do cliente em ${new Date(`${item.prevenda.inicio}T12:00:00-03:00`).toLocaleDateString('pt-BR')}.` : 'Data de início ainda não definida.'}</p>}
+          {item.prevenda?.inicio && <p class="checkout-hint">Pré-venda. A primeira aula é liberada na área do cliente em {formatDia(item.prevenda.inicio)}.</p>}
           {item.estado === 'rascunho' && <p class="checkout-hint">Rascunho em homologação: preço ainda não publicado</p>}
         </section>
         <section>

@@ -8,6 +8,7 @@ import CourseTabs from '../components/CourseTabs.astro';
 import launch from '../../../config/lancamento.json';
 import seeds from '../../../db/seeds/produtos.json';
 import { formatDate, labsYouTubeUrl, recommendationLabels, toIsoDate, type Recommendation } from '../../helpers/content';
+import { formatDia } from '../../helpers/catalog';
 import { capturaDoRadar } from '../../helpers/captures';
 import '../../assets/stylesheets/home.css';
 
@@ -17,6 +18,7 @@ records.sort((a, b) => b.data.publishedAt.valueOf() - a.data.publishedAt.valueOf
 // Data e cursos da pré-venda: config/lancamento.json e o catálogo (db/seeds/produtos.json).
 const abertura = new Date(`${launch.abertura}T12:00:00-03:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
 const cursos = seeds.produtos.filter((produto) => launch.prevenda.includes(produto.id)).sort((a, b) => a.ordem - b.ordem);
+const inicio = formatDia(cursos[0]?.prevenda?.inicio ?? '');
 const preco = (cursos[0]?.preco ?? 0) / 100;
 const estados = (Object.entries(recommendationLabels) as [Recommendation, string][]).map(([estado, rotulo]) => ({
   estado, rotulo, itens: radar.filter((item) => item.data.recommendation === estado).sort((x, y) => x.data.order - y.data.order),
@@ -65,7 +67,7 @@ const registro = records.find((item) => item.data.radarSlugs.includes(naBancada.
   <section class="course-section section-pad" id="cursos" aria-labelledby="cursos-title">
     <div class="container">
       <h2 class="section-title" id="cursos-title">Cursos em pré-venda</h2>
-      <p class="section-intro">A pré-venda abre em {abertura}. As aulas são liberadas a partir da data de início de cada turma.</p>
+      <p class="section-intro">A pré-venda abre em {abertura}. As três turmas começam em {inicio}, e as aulas são liberadas a partir desse dia.</p>
       <CourseTabs cursos={cursos} />
     </div>
   </section>
