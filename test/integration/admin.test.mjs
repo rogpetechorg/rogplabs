@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { setup, post, ORIGIN, products } from '../support.mjs';
 
 const as = (base, key) => (method, path, body, headers = {}) => fetch(`${base}/api/admin${path}`, { method, headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -99,4 +100,20 @@ test('pré-venda: publica sem conteúdo só com data de início e mostra a data 
   assert.equal((await ctx.admin('POST', '/produtos/curso-teste/publicar')).status, 200);
   const publico = await (await fetch(`${ctx.base}/api/produtos/curso-teste`)).json();
   assert.deepEqual(publico.prevenda ?? publico.produto?.prevenda, { inicio: '2027-01-15' });
+});
+
+test('lançamento: os três cursos do catálogo entram e são publicados com a data oficial', async t => {
+  const ctx = await setup();
+  t.after(ctx.close);
+  const { produtos } = JSON.parse(await readFile(new URL('../../db/seeds/produtos.json', import.meta.url), 'utf8'));
+  const { prevenda } = JSON.parse(await readFile(new URL('../../config/lancamento.json', import.meta.url), 'utf8'));
+  assert.equal(prevenda.length, 3);
+  assert.equal((await ctx.admin('POST', '/produtos/importar', { produtos })).status, 200);
+  for (const id of prevenda) {
+    assert.equal((await ctx.admin('POST', `/produtos/${id}/publicar`)).status, 200, id);
+    const curso = await (await fetch(`${ctx.base}/api/produtos/${id}`)).json();
+    const publico = curso.produto ?? curso;
+    assert.equal(publico.preco, 9990);
+    assert.deepEqual(publico.prevenda, { inicio: '2027-01-11' });
+  }
 });

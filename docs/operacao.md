@@ -46,7 +46,7 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 
 Data de abertura, interesses da lista e textos de consentimento ficam em `config/lancamento.json`. Os cursos da
 pré-venda são produtos com `prevenda.inicio` (`db/seeds/produtos.json`); só são publicados com a data de início.
-As três primeiras turmas começam em 11/01/2027.
+As três primeiras turmas começam em 11/01/2027, data oficial confirmada por Rodolfo em 23/12/2026 (evento e1097).
 
 - **Fila:** `POST /api/fila` grava a inscrição, os consentimentos e os jobs da outbox antes de qualquer chamada externa.
   Repetir o e-mail ou o telefone devolve a posição atual. A indicação (`?ref=<código>`) só adianta quem indicou depois

@@ -19,6 +19,11 @@ export function catalogo(locals: App.Locals) {
   return { produtos: locals.catalogo, rascunhos: Boolean(locals.rascunhos) };
 }
 
+// Data de início da turma (AAAA-MM-DD) como dd/mm/aaaa.
+export function formatDia(dia: string) {
+  return dia.split('-').reverse().join('/');
+}
+
 export function formatPreco(centavos: number) {
   return centavos === 0 ? 'Gratuito' : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(centavos / 100);
 }
