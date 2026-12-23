@@ -36,6 +36,12 @@ export function loadConfig(env = process.env) {
       baseUrl: (env.ASAAS_BASE_URL || 'https://api-sandbox.asaas.com/v3').replace(/\/$/, ''),
       webhookToken: env.ASAAS_WEBHOOK_TOKEN || '',
     },
+    payments: {
+      enabled: env.PAYMENTS_ENABLED === 'true',
+      baseUrl: env.PAYMENTS_BASE_URL || '',
+      token: env.PAYMENTS_TOKEN || '',
+      webhookSecret: env.PAYMENTS_WEBHOOK_SECRET || '',
+    },
     mail: {
       baseUrl: (env.ACCESS_MAIL_BASE_URL || '').replace(/\/$/, ''),
       credentials: env.ACCESS_MAIL_CREDENTIALS || '',

@@ -28,7 +28,12 @@ export function validateBuyer(input, { free }) {
 }
 
 // O que o navegador do comprador pode ver do pedido.
-export const publicOrder = order => ({ pedido: order.id, produto: order.produto, estado: order.estado, metodo: order.metodo, valor: order.valor, invoiceUrl: order.invoiceUrl, pix: order.estado === 'aguardando' ? order.pix : undefined });
+export const publicOrder = order => ({
+  pedido: order.id, produto: order.produto, estado: order.estado, metodo: order.metodo, valor: order.valor,
+  invoiceUrl: order.invoiceUrl, pix: order.estado === 'aguardando' ? order.pix : undefined,
+  ...(order.emissor === 'payments' && order.estado === 'processando' &&
+    (!order.chargeAttempted || order.paymentIssue === 'emissao_nao_encontrada') && { repetir: true }),
+});
 
 // O que a administração vê (sem segredo nem documento).
-export const adminOrder = ({ secretHash, cpfCnpj, ...order }) => order;
+export const adminOrder = ({ secretHash, cpfCnpj, pix, invoiceUrl, customerRef, paymentEventId, ...order }) => order;

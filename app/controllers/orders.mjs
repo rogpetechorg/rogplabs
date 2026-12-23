@@ -5,11 +5,19 @@ import { hashSecret, newSecret, safeEqual } from '../../lib/tokens.mjs';
 import { validateBuyer, publicOrder } from '../models/order.mjs';
 import { attribution } from '../models/waitlist.mjs';
 
-export default ({ store, products, orders, grants, access, asaas, locked }) => ({
+const possession = /^(?:[a-f0-9]{64}|[A-Za-z0-9_-]{43})$/;
+
+export default ({ config, store, products, orders, grants, access, asaas, paymentOrders, locked }) => ({
   async create({ req, json }) {
     const input = await readJson(req);
-    const product = await products.get(String(input?.produto || ''));
-    if (!products.visible(product)) throw new HttpError(404, 'produto_indisponivel');
+    const id = String(req.headers['x-idempotency-key'] || '');
+    const saved = UUID.test(id) ? await store.get('orders', id) : null;
+    const supplied = String(req.headers['x-pedido-segredo'] || '');
+    if (saved?.emissor === 'payments' && (!possession.test(supplied) || !safeEqual(saved.secretHash, hashSecret(supplied)))) {
+      return json(409, { error: 'pedido_existente' });
+    }
+    const product = saved?.emissor === 'payments' ? { id: saved.produto, preco: saved.valor } : await products.get(String(input?.produto || ''));
+    if (saved?.emissor !== 'payments' && !products.visible(product)) throw new HttpError(404, 'produto_indisponivel');
     const free = product.preco === 0;
     const { buyer, errors } = validateBuyer(input, { free });
     if (Object.keys(errors).length) return json(422, { error: 'invalid_input', campos: errors });
@@ -21,13 +29,29 @@ export default ({ store, products, orders, grants, access, asaas, locked }) => (
       return sent ? json(202, { estado: 'link_enviado' }) : json(502, { error: 'email_falhou' });
     }
 
-    if (!asaas) return json(503, { error: 'pagamento_indisponivel' });
-    const id = String(req.headers['x-idempotency-key'] || '');
     if (!UUID.test(id)) return json(400, { error: 'idempotency_key' });
     return locked(`order:${id}`, async () => {
-      if (await store.get('orders', id)) return json(409, { error: 'pedido_existente' });
-      const secret = newSecret();
-      const order = { id, produto: product.id, titulo: product.titulo, valor: product.preco, email: buyer.email, nome: buyer.nome, metodo: buyer.metodo, atribuicao: attribution(input.atribuicao), estado: 'criando', secretHash: hashSecret(secret), createdAt: new Date().toISOString() };
+      const current = await store.get('orders', id);
+      const emitter = current ? current.emissor || 'asaas' : config.payments.enabled ? 'payments' : 'asaas';
+      if (current && (emitter !== 'payments' || !possession.test(supplied) || !safeEqual(current.secretHash, hashSecret(supplied)) ||
+        current.produto !== input.produto || current.email !== buyer.email || current.nome !== buyer.nome || current.metodo !== buyer.metodo)) {
+        return json(409, { error: 'pedido_existente' });
+      }
+      if (emitter === 'payments' ? !paymentOrders.available : !asaas) return json(503, { error: 'pagamento_indisponivel' });
+      const secret = emitter === 'payments' && possession.test(supplied) ? supplied : newSecret();
+      const order = current || { id, emissor: emitter, produto: product.id, titulo: product.titulo, valor: product.preco, email: buyer.email, nome: buyer.nome, metodo: buyer.metodo, atribuicao: attribution(input.atribuicao), estado: 'criando', secretHash: hashSecret(secret), createdAt: new Date().toISOString() };
+      if (emitter === 'payments') {
+        if (!current) {
+          Object.assign(order, {
+            estado: 'processando', catalogVersion: product.versao, origin: config.publicOrigin,
+            customerRef: `labs-${newSecret()}`, dueDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+          });
+          await store.create('orders', order);
+        }
+        const result = await paymentOrders.issue(order, buyer);
+        if (result.status === 502) return json(502, { error: 'pagamento_falhou' });
+        return json(result.status === 503 ? 202 : result.status, { ...publicOrder(result.order), segredo: secret });
+      }
       await store.create('orders', order);
       try {
         const customer = await asaas.customer({ name: buyer.nome, email: buyer.email, cpfCnpj: buyer.cpfCnpj });
@@ -48,7 +72,8 @@ export default ({ store, products, orders, grants, access, asaas, locked }) => (
   async show({ req, params, json }) {
     let order = UUID.test(params.id) ? await store.get('orders', params.id) : null;
     if (!order || !safeEqual(order.secretHash, hashSecret(req.headers['x-pedido-segredo'] || ''))) return json(404, { error: 'not_found' });
-    if (order.estado === 'aguardando') order = await orders.reconcile(order);
+    if (order.emissor === 'payments') order = await paymentOrders.reconcile(order.id);
+    else if (order.estado === 'aguardando') order = await orders.reconcile(order);
     const headers = {};
     if (order.estado === 'pago' && access.enabled) {
       const current = access.customer(req);

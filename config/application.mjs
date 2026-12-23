@@ -19,6 +19,8 @@ import { accessMailer } from '../app/mailers/access-mailer.mjs';
 import { createAccess } from '../app/services/access.mjs';
 import { createAuth } from '../app/services/auth.mjs';
 import { createOrders } from '../app/services/orders.mjs';
+import { paymentsClient } from '../app/services/payments.mjs';
+import { createPaymentsOrders } from '../app/services/payments-orders.mjs';
 import { createNewsletter } from '../app/services/newsletter.mjs';
 import { createOutbox } from '../lib/outbox.mjs';
 import { createFunnel } from '../app/services/funnel.mjs';
@@ -39,6 +41,7 @@ export async function createApp({ root = resolve('dist'), ssrEntry, dataDir, con
   const outbox = createOutbox({ store, locked });
   const funnel = createFunnel({ store, outbox });
   const orderService = createOrders({ store, grants, access: accessService, asaas, locked, funnel });
+  const paymentOrders = createPaymentsOrders({ client: paymentsClient(config.payments, request), store, grants, outbox, locked, funnel });
   const newsletter = createNewsletter(config, request);
   const waitlist = createWaitlist({ config, store, locked, outbox, funnel });
   const authenticate = createAuth({ config, apiKeys, access: accessService });
@@ -47,7 +50,7 @@ export async function createApp({ root = resolve('dist'), ssrEntry, dataDir, con
   const pages = await createPages({ root, ssrEntry, locals: async () => ({ catalogo: (await products.catalog()).map(publicView), rascunhos: config.showDrafts }) });
   const knownPath = path => pages.known.has(path) || /^\/recursos\/[a-z0-9-]+\/$/.test(path);
 
-  const context = { config, request, store, locked, products, grants, apiKeys, audit, asaas, access: accessService, orders: orderService, newsletter, outbox, funnel, waitlist, knownPath };
+  const context = { config, request, store, locked, products, grants, apiKeys, audit, asaas, access: accessService, orders: orderService, paymentOrders, newsletter, outbox, funnel, waitlist, knownPath };
   // app/jobs/listmonk.mjs com a função inscrever() atende o tópico 'listmonk.inscrever'.
   for (const [name, handlers] of Object.entries(await instantiate(new URL('../app/jobs/', import.meta.url), context))) {
     for (const [action, handler] of Object.entries(handlers)) outbox.register(`${name}.${action}`, handler);
@@ -68,8 +71,12 @@ export async function createApp({ root = resolve('dist'), ssrEntry, dataDir, con
     }
   });
 
-  const retry = setInterval(() => outbox.run().catch(() => {}), 30000); retry.unref();
+  const run = async () => {
+    try { await paymentOrders.recover(); } finally { await outbox.run(); }
+  };
+  await paymentOrders.recover();
+  const retry = setInterval(() => run().catch(() => {}), 30000); retry.unref();
   const retention = setInterval(() => store.purge().catch(() => {}), 86400000); retention.unref();
   server.on('close', () => { clearInterval(retry); clearInterval(retention); });
-  return { server, storage: store, products, outbox, retry: outbox.run };
+  return { server, storage: store, products, outbox, retry: run };
 }

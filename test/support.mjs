@@ -38,7 +38,7 @@ export async function setup({ env = {}, publish = ['kit-teste', 'aula-livre'], h
   await admin('PUT', '/produtos/kit-teste/arquivos/skill.zip', new TextEncoder().encode('ZIPDATA'), { 'content-type': 'application/octet-stream' });
   for (const id of publish) { const r = await admin('POST', `/produtos/${id}/publicar`); if (!r.ok) throw new Error(`publish ${id}: ${await r.text()}`); }
   const close = async () => { app.server.close(); await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); };
-  return { dir, app, base, asaas, config, admin, close };
+  return { dir, app, base, asaas, config, admin, close, request };
 }
 
 export const post = (base, path, body, extra = {}) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', ...extra }, body: JSON.stringify(body) });

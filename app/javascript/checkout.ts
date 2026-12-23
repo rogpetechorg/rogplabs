@@ -2,7 +2,7 @@ import { firstVisit, track } from './attribution';
 
 export const PENDING_KEY = 'rogplabs:pedido';
 type Pending = { pedido: string; segredo: string; produto: string };
-type Order = { estado: string; pix?: { imagem: string; copiaECola: string; expira?: string }; invoiceUrl?: string } | null;
+type Order = { estado: string; repetir?: boolean; pix?: { imagem: string; copiaECola: string; expira?: string }; invoiceUrl?: string } | null;
 
 const one = <T extends Element>(root: ParentNode, sel: string): T => {
   const el = root.querySelector<T>(sel);
@@ -13,6 +13,7 @@ const one = <T extends Element>(root: ParentNode, sel: string): T => {
 const messages: Record<string, string> = {
   pagamento_indisponivel: 'O pagamento está fora do ar agora. Seus dados continuam no formulário. Tente de novo em alguns minutos.',
   pagamento_falhou: 'O Asaas não aceitou a cobrança. Confira o CPF ou CNPJ e tente de novo.',
+  pagamento_tente_mesmo_pedido: 'O pagamento ainda está em processamento. Tente de novo com os mesmos dados.',
   email_indisponivel: 'O envio de e-mail está fora do ar agora. Tente de novo em alguns minutos.',
   email_falhou: 'Não conseguimos enviar o e-mail. Tente de novo em alguns minutos.',
   produto_indisponivel: 'Este recurso não está disponível no momento.',
@@ -37,9 +38,11 @@ export async function pollOrder(pending: Pending, onState: (state: string, data:
     try {
       const response = await fetch(`/api/pedidos/${pending.pedido}`, { headers: { 'x-pedido-segredo': pending.segredo }, credentials: 'same-origin' });
       if (response.status === 404) { localStorage.removeItem(PENDING_KEY); onState('perdido', null); return; }
+      if (!response.ok) throw new Error('consulta_indisponivel');
       const data = await response.json();
       onState(data.estado, data);
-      if (data.estado !== 'aguardando') { localStorage.removeItem(PENDING_KEY); return; }
+      if (data.repetir) return;
+      if (!['aguardando', 'processando'].includes(data.estado)) { localStorage.removeItem(PENDING_KEY); return; }
     } catch { onState('offline', null); }
     await new Promise((resolve) => setTimeout(resolve, delay));
     delay = Math.min(delay * 1.15, 15000);
@@ -54,6 +57,9 @@ export function mountCheckout(form: HTMLFormElement) {
   const button = one<HTMLButtonElement>(form, 'button[type="submit"]');
   const label = button.textContent;
   let key = crypto.randomUUID();
+  const newPossession = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
+  let secret = newPossession();
+  let following = false;
   wireCopy(panel);
 
   const showErrors = (fields: Record<string, string>) => {
@@ -81,35 +87,65 @@ export function mountCheckout(form: HTMLFormElement) {
   };
 
   const follow = (pending: Pending, data: Order) => {
-    form.hidden = true;
     const pix = one<HTMLElement>(panel, '[data-pix]'), card = one<HTMLElement>(panel, '[data-card]'), paid = one<HTMLElement>(panel, '[data-paid]');
-    if (data?.pix) {
-      pix.hidden = false;
-      one<HTMLImageElement>(panel, '[data-pix-img]').src = `data:image/png;base64,${data.pix.imagem}`;
-      one<HTMLInputElement>(panel, '[data-pix-code]').value = data.pix.copiaECola;
-      if (data.pix.expira) one<HTMLElement>(panel, '[data-pix-expira]').textContent = `Válido até ${new Date(data.pix.expira.replace(' ', 'T')).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`;
-    } else if (data?.invoiceUrl) {
-      card.hidden = false;
-      one<HTMLAnchorElement>(panel, '[data-card-link]').href = data.invoiceUrl;
-    }
+    const renderPayment = (current: Order) => {
+      if (current?.pix) {
+        pix.hidden = false; card.hidden = true; form.hidden = true;
+        one<HTMLImageElement>(panel, '[data-pix-img]').src = `data:image/png;base64,${current.pix.imagem}`;
+        one<HTMLInputElement>(panel, '[data-pix-code]').value = current.pix.copiaECola;
+        if (current.pix.expira) one<HTMLElement>(panel, '[data-pix-expira]').textContent = `Válido até ${new Date(current.pix.expira.replace(' ', 'T')).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`;
+      } else if (current?.invoiceUrl) {
+        card.hidden = false; pix.hidden = true; form.hidden = true;
+        one<HTMLAnchorElement>(panel, '[data-card-link]').href = current.invoiceUrl;
+      }
+    };
     const statusEls = panel.querySelectorAll<HTMLElement>('[data-pix-status], [data-card-status]');
-    void pollOrder(pending, (state) => {
-      if (state === 'pago') { pix.hidden = true; card.hidden = true; paid.hidden = false; paid.querySelector<HTMLElement>('a')?.focus(); }
-      else if (state === 'offline') statusEls.forEach((el) => { el.textContent = 'Sem conexão. Continuamos verificando quando a rede voltar'; });
-      else if (state === 'vencido' || state === 'estornado' || state === 'perdido') statusEls.forEach((el) => { el.textContent = 'Esta cobrança não está mais válida. Recarregue a página para gerar outra'; });
-      else statusEls.forEach((el) => { el.textContent = 'Aguardando o pagamento. Esta tela atualiza sozinha'; });
-    });
+    const update = (state: string, current: Order) => {
+      if (state === 'pago') { form.hidden = true; pix.hidden = true; card.hidden = true; paid.hidden = false; paid.querySelector<HTMLElement>('a')?.focus(); }
+      else if (current?.repetir) { form.hidden = false; message.textContent = messages.pagamento_tente_mesmo_pedido; }
+      else if (state === 'offline') {
+        const text = 'Sem conexão. Continuamos verificando quando a rede voltar';
+        if (!form.hidden) message.textContent = text;
+        statusEls.forEach((el) => { el.textContent = text; });
+      } else if (state === 'processando' || state === 'aguardando') {
+        renderPayment(current);
+        const text = state === 'processando' ? 'Estamos processando a cobrança. Esta tela atualiza sozinha' : 'Aguardando o pagamento. Esta tela atualiza sozinha';
+        if (!form.hidden) message.textContent = text;
+        statusEls.forEach((el) => { el.textContent = text; });
+      } else {
+        const text = 'Esta cobrança não está mais válida. Recarregue a página para gerar outra';
+        if (!form.hidden) message.textContent = text;
+        statusEls.forEach((el) => { el.textContent = text; });
+      }
+    };
+    update(data?.estado ?? 'perdido', data);
+    if (data?.repetir) return;
+    following = true;
+    void pollOrder(pending, update).finally(() => { following = false; });
   };
 
   // Retoma uma cobrança aberta neste navegador.
   try {
     const saved = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null') as Pending | null;
-    if (saved?.produto === produto) fetch(`/api/pedidos/${saved.pedido}`, { headers: { 'x-pedido-segredo': saved.segredo } }).then((r) => r.ok ? r.json() : null).then((data) => { if (data && data.estado !== 'vencido') follow(saved, data); else localStorage.removeItem(PENDING_KEY); }).catch(() => {});
+    if (saved?.produto === produto) {
+      key = saved.pedido; secret = saved.segredo;
+      following = true;
+      void fetch(`/api/pedidos/${saved.pedido}`, { headers: { 'x-pedido-segredo': saved.segredo } })
+        .then(async r => {
+          following = false;
+          if (r.ok) {
+            const data = await r.json();
+            if (data.estado !== 'vencido') { follow(saved, data); return; }
+          } else if (r.status !== 404) return;
+          localStorage.removeItem(PENDING_KEY);
+          key = crypto.randomUUID(); secret = newPossession();
+        }).catch(() => { following = false; });
+    }
   } catch { /* armazenamento indisponível */ }
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (button.disabled) return;
+    if (button.disabled || following) return;
     const errors = validate();
     if (Object.keys(errors).length) { showErrors(errors); message.textContent = ''; return; }
     showErrors({});
@@ -120,10 +156,20 @@ export function mountCheckout(form: HTMLFormElement) {
     button.disabled = true; button.textContent = free ? 'Enviando…' : 'Gerando cobrança…';
     message.textContent = '';
     try {
-      const response = await fetch('/api/pedidos', { method: 'POST', headers: { 'content-type': 'application/json', 'x-idempotency-key': key }, body: JSON.stringify(payload) });
+      if (!free) {
+        try { localStorage.setItem(PENDING_KEY, JSON.stringify({ pedido: key, segredo: secret, produto })); } catch { /* armazenamento indisponível */ }
+      }
+      const response = await fetch('/api/pedidos', { method: 'POST', headers: { 'content-type': 'application/json', 'x-idempotency-key': key, 'x-pedido-segredo': secret }, body: JSON.stringify(payload) });
       const result = await response.json().catch(() => ({}));
       if (response.status === 422 && result.campos) { showErrors(result.campos); return; }
-      if (!response.ok) { message.textContent = messages[result.error] ?? 'Não foi possível concluir agora. Seus dados continuam no formulário. Tente de novo.'; key = crypto.randomUUID(); return; }
+      if (!response.ok) {
+        message.textContent = messages[result.error] ?? 'Não foi possível concluir agora. Seus dados continuam no formulário. Tente de novo.';
+        if (response.status !== 503) {
+          try { localStorage.removeItem(PENDING_KEY); } catch { /* armazenamento indisponível */ }
+          key = crypto.randomUUID(); secret = newPossession();
+        }
+        return;
+      }
       if (free) { form.reset(); message.textContent = 'Enviamos o link de acesso. Confira sua caixa de entrada e o spam'; key = crypto.randomUUID(); return; }
       const pending = { pedido: result.pedido, segredo: result.segredo, produto };
       try { localStorage.setItem(PENDING_KEY, JSON.stringify(pending)); } catch { /* segue sem retomada */ }

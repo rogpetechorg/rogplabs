@@ -5,13 +5,18 @@ export function accessMailer({ baseUrl, credentials, templateId }, request = fet
   const headers = { authorization: `Basic ${Buffer.from(credentials).toString('base64')}`, 'content-type': 'application/json' };
   const post = (path, body) => request(baseUrl + path, { method: 'POST', headers, body: JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(8000) });
   return {
-    async send(email, data) {
+    async send(email, data, { conservative = false } = {}) {
       const tx = () => post('/api/tx', { subscriber_email: email, template_id: templateId, data, content_type: 'html' });
-      if ((await tx()).ok) return true;
+      const first = await tx();
+      if (first.ok) return true;
+      if (conservative && first.status >= 500) throw new Error('entrega_incerta');
+      if (conservative && ![400, 404].includes(first.status)) return false;
       // O Listmonk só envia para inscritos existentes. Cria o contato sem lista, sem assinatura de newsletter.
       const created = await post('/api/subscribers', { email, name: email, status: 'enabled', lists: [] });
       if (!created.ok && created.status !== 409) return false;
-      return (await tx()).ok;
+      const sent = await tx();
+      if (conservative && sent.status >= 500) throw new Error('entrega_incerta');
+      return sent.ok;
     },
   };
 }

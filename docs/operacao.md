@@ -33,6 +33,8 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 | `ACCESS_SECRET` | 32+ caracteres; assina links e sessões. Trocar desconecta todos |
 | `ACCESS_MAIL_BASE_URL`, `ACCESS_MAIL_CREDENTIALS`, `ACCESS_MAIL_TEMPLATE_ID` | Listmonk transacional (link de acesso) |
 | `ASAAS_API_KEY`, `ASAAS_BASE_URL`, `ASAAS_WEBHOOK_TOKEN` | Pagamentos. Gravadas por `pnpm labs asaas conectar` |
+| `PAYMENTS_ENABLED` | Use `true` para encaminhar novos pedidos pagos ao rogp-payments. O padrão é desligado. |
+| `PAYMENTS_BASE_URL`, `PAYMENTS_TOKEN`, `PAYMENTS_WEBHOOK_SECRET` | Origem do Payments, credencial de produto com `customers:write`, `charges:create` e `charges:read`, e segredo exclusivo do webhook da marca e ambiente. Use HTTPS fora do loopback. |
 | `RECURSOS_RASCUNHOS` | `true` mostra e vende rascunhos (homologação). Fora da produção com Asaas sandbox já é o padrão |
 | `CRM_BASE_URL`, `CRM_API_KEY` | Twenty CRM de produção (contatos e fila). Ignoradas fora da produção |
 | `CRM_STAGE_BASE_URL`, `CRM_STAGE_API_KEY` | Twenty de homologação. Fora da produção, só estas valem; vazias, o CRM fica desligado |
@@ -41,6 +43,49 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 | `FILA_BONUS_INDICACAO` | Posições que cada indicação confirmada adianta. Padrão em `config/lancamento.json` |
 | `EVENT_GATEWAY_URL`, `EVENT_GATEWAY_SOURCE`, `EVENT_GATEWAY_KEY` | Gateway de eventos (medição) |
 | `NEWSLETTER_*`, `LISTMONK_LABS_*` | Newsletter, ver abaixo |
+
+## Piloto do Payments
+
+O rogpLabs reserva o pedido antes da emissão e grava o emissor junto com o valor,
+o método, a versão do catálogo, a origem e a referência opaca do cliente.
+O código de posse que o checkout guarda antes do POST também autentica a
+repetição da compra quando a resposta se perde. A consulta continua protegida
+pelo mesmo código. O documento é enviado apenas no PUT de vínculo e fica fora
+dos registros locais do rogpLabs.
+
+Cadastre `/webhooks/payments` como destino autorizado do produto no Payments.
+Para reverter a coorte, defina `PAYMENTS_ENABLED=false` e reinicie o rogpLabs.
+Mantenha os dois emissores configurados enquanto houver pedidos de ambos.
+Cada pedido mantém seu emissor para consultas, confirmações e estornos.
+Pedidos históricos sem o campo seguem pelo Asaas. Gratuitos seguem direto
+para o acesso.
+
+O webhook e a consulta usam a sequência da cobrança para aplicar a mesma
+transição. A confirmação cria uma concessão, uma intenção de e-mail e uma
+conversão. O estorno integral revoga a concessão do pedido. O parcial mantém
+o acesso existente e registra o total devolvido para revisão. Contestação fica
+em revisão e a política comercial ainda precisa de aceite. Quando a primeira
+observação já é parcial, revise o pedido antes de conceder acesso.
+
+Em caso de falha no callback, consulte a cobrança no Payments e use o reenvio
+administrativo com motivo. A consulta autenticada do comprador também recupera
+o estado. No rogpLabs, a outbox `payments.entrega` registra o envio. Se a resposta
+do Listmonk for inconclusiva, verifique a entrega antes de qualquer novo envio.
+O piloto conserva a tentativa para revisão, pois o endpoint transacional usado
+pela loja não oferece confirmação idempotente.
+
+Para executar LAB-01 a LAB-10, indique o checkout do Payments e os diretórios
+dos executáveis PostgreSQL e Ruby com as gems do Payments já instaladas.
+O teste cria uma cópia temporária do serviço, um banco descartável e contas
+fictícias. Usa apenas loopback e registra as entregas de e-mail em memória.
+
+```sh
+LAB_PAYMENTS_SOURCE=/caminho/rogp-payments \
+LAB_PAYMENTS_REVISION=7cb67d9 \
+LAB_POSTGRES_BIN=/caminho/postgresql/bin \
+LAB_RUBY_BIN=/caminho/ruby/bin \
+node test/system/payments-pilot.mjs
+```
 
 ## Lançamento
 
