@@ -30,5 +30,5 @@ Títulos de seção `clamp(2rem…2.75rem)`, herói `clamp(2.5rem…4rem)`, entr
 
 ## Imagens
 
-Fotos reais do banco Photo Booth de Rodolfo em `public/fotos/` (sem EXIF, WebP com JPEG de reserva).
+Na abertura e em “Quem conduz”, Rodolfo autorizou duas composições com os retratos do banco oficial de dezembro (Flow) e cenário de estúdio gerado no ChatGPT. Os recortes preservam os rostos do banco. Arquivos em `public/fotos/rodolfo-estudio-*`, sem EXIF, em WebP e JPEG.
 Capturas de aula entram quando as turmas forem gravadas. Nada de ilustração gerada no lugar de prova.

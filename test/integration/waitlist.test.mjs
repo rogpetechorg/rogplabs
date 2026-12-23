@@ -249,3 +249,17 @@ test('endereço já conhecido no Listmonk: busca sem SQL, sem reenviar confirma�
   assert.equal(calls.some(call => call.includes('optin')), false);
   await assert.rejects(listmonk.join('ninguem@example.com', 'N', {}), /listmonk_fora_do_escopo/);
 });
+
+test('histórico de consentimentos desempata pelo canal quando os horários coincidem', async t => {
+  const ctx = await setup({ env: stageEnv, handle: listmonkMock().handle });
+  t.after(ctx.close);
+  await join(ctx.base, person(1));
+  const [entry] = await ctx.app.storage.all('waitlist');
+  const original = ctx.app.storage.all.bind(ctx.app.storage);
+  const stamp = { fila: entry.id, criadoEm: '2026-12-22T12:00:00.000Z' };
+  ctx.app.storage.all = async table => table === 'consents'
+    ? [{ ...stamp, canal: 'whatsapp' }, { ...stamp, canal: 'email' }]
+    : original(table);
+  const log = await (await ctx.admin('GET', `/fila/${entry.id}/consentimentos`)).json();
+  assert.deepEqual(log.consentimentos.map(item => item.canal), ['email', 'whatsapp']);
+});

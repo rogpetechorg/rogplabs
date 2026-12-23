@@ -38,7 +38,9 @@ function start() {
 const dialog = document.createElement('aside'); dialog.className = 'measurement-notice'; dialog.setAttribute('aria-label', 'Preferências de medição');
 dialog.innerHTML = '<p><strong>Podemos medir sua visita?</strong> Com sua autorização, registramos navegação, cliques e etapas dos formulários, sem os valores digitados. <a href="/privacidade/">Saiba mais</a>.</p><div><button type="button" data-measure-accept>Aceitar medição</button><button type="button" data-measure-refuse>Recusar</button></div>';
 const main = document.querySelector('main');
-main.before(dialog);
+const hero = main.querySelector(':scope > .hero');
+if (hero) hero.after(dialog);
+else main.after(dialog);
 const preferences = document.createElement('button'); preferences.type = 'button'; preferences.className = 'measurement-preferences'; preferences.textContent = 'Preferências de medição'; document.querySelector('footer')?.append(preferences);
 preferences.onclick = () => {
   preferences.after(dialog);
@@ -46,16 +48,37 @@ preferences.onclick = () => {
   dialog.querySelector('button').focus();
 };
 function choose(allowed) {
-  const returnFocus = dialog.previousElementSibling === preferences ? preferences : main;
+  const returnFocus = dialog.previousElementSibling === preferences ? preferences : dialog.nextElementSibling;
   const moveFocus = dialog.contains(document.activeElement);
-  consent = allowed; write('localStorage', key, `${VERSION}:${allowed ? 'yes' : 'no'}`); dialog.hidden = true;
-  if (moveFocus) returnFocus.focus();
-  if (allowed) start(); else { session = ''; active = 0; forms.clear(); clear('sessionStorage', 'rogplabs_session'); clear('sessionStorage', 'rogplabs_attribution'); }
+  const choice = VERSION + (allowed ? ':yes' : ':no');
+  write('localStorage', key, choice);
+  applyChoice(choice);
+  if (moveFocus && returnFocus) {
+    if (returnFocus !== preferences && !returnFocus.hasAttribute('tabindex')) returnFocus.tabIndex = -1;
+    returnFocus.focus({ preventScroll: true });
+  }
+}
+function applyChoice(value) {
+  const allowed = value === VERSION + ':yes';
+  dialog.hidden = allowed || value === VERSION + ':no';
+  consent = allowed;
+  if (allowed) {
+    if (!started) start();
+    return;
+  }
+  started = false;
+  session = '';
+  active = 0;
+  forms.clear();
+  clear('sessionStorage', 'rogplabs_session');
+  clear('sessionStorage', 'rogplabs_attribution');
 }
 dialog.querySelector('[data-measure-accept]').onclick = () => choose(true);
 dialog.querySelector('[data-measure-refuse]').onclick = () => choose(false);
-const saved = read('localStorage', key); if (saved === `${VERSION}:yes`) { consent = true; dialog.hidden = true; start(); } else if (saved === `${VERSION}:no`) dialog.hidden = true;
-addEventListener('storage', event => { if (event.key === key) { consent = event.newValue === `${VERSION}:yes`; if (consent) start(); else { session = ''; forms.clear(); clear('sessionStorage', 'rogplabs_session'); clear('sessionStorage', 'rogplabs_attribution'); } } });
+applyChoice(read('localStorage', key));
+addEventListener('storage', event => {
+  if (event.key === key || event.key === null) applyChoice(event.newValue);
+});
 const sections = [...document.querySelectorAll('main > section, main > article, main > header')];
 sections.forEach((element, index) => { element.dataset.metricSection = `s${index + 1}`; });
 const observer = new IntersectionObserver(entries => {
