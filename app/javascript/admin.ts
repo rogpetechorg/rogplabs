@@ -9,6 +9,7 @@ const $ = <T extends HTMLElement = HTMLElement>(sel: string): T => {
 class ApiError extends Error {
   constructor(message: string, readonly data: Json = {}) { super(message); }
 }
+const permissions = new Set<string>();
 const status = $('[data-status]');
 const say = (text: string, erro = false) => { status.textContent = text; status.classList.toggle('erro', erro); };
 const brl = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -37,11 +38,11 @@ async function produtos() {
     for (const v of [p.id, p.titulo, p.tipo, brl(p.preco), p.estado, p.versao]) cell(row, v);
     const actions = cell(row, '');
     const add = (label: string, run: () => Promise<unknown>) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => run().then(() => { say(`${label}: ${p.id}`); return produtos(); }).catch(explain); actions.append(b, ' '); };
-    add('Editar', async () => { const full = await api('GET', `/produtos/${p.id}`); const { versao, criadoEm, atualizadoEm, publicadoEm, estado, arquivosEnviados, ...editable } = full; $<HTMLTextAreaElement>('[data-editor]').value = JSON.stringify(editable, null, 2); $<HTMLTextAreaElement>('[data-editor]').dataset.versao = versao; say(`Editando ${p.id} (versão ${versao}). Arquivos enviados: ${arquivosEnviados.join(', ') || 'nenhum'}`); });
-    if (p.estado !== 'publicado') add('Publicar', () => api('POST', `/produtos/${p.id}/publicar`));
-    if (p.estado === 'publicado') add('Despublicar', () => api('POST', `/produtos/${p.id}/despublicar`));
-    if (p.estado !== 'arquivado') add('Arquivar', () => api('POST', `/produtos/${p.id}/arquivar`));
-    if (p.estado === 'rascunho') add('Apagar', async () => { if (confirm(`Apagar ${p.id}?`)) await api('DELETE', `/produtos/${p.id}`); });
+    if (permissions.has('produtos:escrever')) add('Editar', async () => { const full = await api('GET', `/produtos/${p.id}`); const { versao, criadoEm, atualizadoEm, publicadoEm, estado, arquivosEnviados, ...editable } = full; $<HTMLTextAreaElement>('[data-editor]').value = JSON.stringify(editable, null, 2); $<HTMLTextAreaElement>('[data-editor]').dataset.versao = versao; say(`Editando ${p.id} (versão ${versao}). Arquivos enviados: ${arquivosEnviados.join(', ') || 'nenhum'}`); });
+    if (permissions.has('produtos:publicar') && p.estado !== 'publicado') add('Publicar', () => api('POST', `/produtos/${p.id}/publicar`));
+    if (permissions.has('produtos:publicar') && p.estado === 'publicado') add('Despublicar', () => api('POST', `/produtos/${p.id}/despublicar`));
+    if (permissions.has('produtos:publicar') && p.estado !== 'arquivado') add('Arquivar', () => api('POST', `/produtos/${p.id}/arquivar`));
+    if (permissions.has('produtos:escrever') && p.estado === 'rascunho') add('Apagar', async () => { if (confirm(`Apagar ${p.id}?`)) await api('DELETE', `/produtos/${p.id}`); });
   }
 }
 
@@ -126,6 +127,10 @@ async function start() {
   try {
     const me = await api('GET', '/eu');
     $('[data-who]').textContent = `${me.nome} · ${me.papel}`; $('[data-sair]').hidden = false;
+    for (const permission of me.permissoes) permissions.add(permission);
+    for (const block of document.querySelectorAll<HTMLElement>('[data-permission]')) {
+      block.hidden = !permissions.has(block.dataset.permission ?? '');
+    }
     const needs: Record<string, string> = { pedidos: 'pedidos:ler', chaves: 'chaves:gerir', auditoria: 'auditoria:ler' };
     for (const t of document.querySelectorAll<HTMLButtonElement>('[data-tab]')) { const need = needs[t.dataset.tab ?? '']; if (need && !me.permissoes.includes(need)) t.hidden = true; }
     show('painel'); say(''); await produtos();

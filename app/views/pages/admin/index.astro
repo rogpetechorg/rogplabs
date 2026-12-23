@@ -43,27 +43,31 @@
       <section data-panel="produtos" aria-labelledby="prod-t">
         <h1 id="prod-t">Produtos</h1>
         <table><thead><tr><th>id</th><th>título</th><th>tipo</th><th>preço</th><th>estado</th><th>v</th><th>ações</th></tr></thead><tbody data-produtos></tbody></table>
-        <h2>Editar ou criar (JSON)</h2>
-        <p>Cole um produto completo. O formato está em <code>docs/produtos.md</code>. Estado muda só pelos botões da tabela.</p>
-        <textarea data-editor rows="22" spellcheck="false" aria-label="JSON do produto"></textarea>
-        <div class="row">
-          <button type="button" data-salvar>Salvar produto</button>
-          <label class="file">Enviar arquivo para o produto do editor <input type="file" data-upload /></label>
+        <div data-permission="produtos:escrever" hidden>
+          <h2>Editar ou criar (JSON)</h2>
+          <p>Cole um produto completo. O formato está em <code>docs/produtos.md</code>. Estado muda só pelos botões da tabela.</p>
+          <textarea data-editor rows="22" spellcheck="false" aria-label="JSON do produto"></textarea>
+          <div class="row">
+            <button type="button" data-salvar>Salvar produto</button>
+            <label class="file">Enviar arquivo para o produto do editor <input type="file" data-upload /></label>
+          </div>
+          <h2>Importar vários</h2>
+          <p>Arquivo no formato <code>{"{"} "produtos": [ … ] {"}"}</code>. Tudo é validado antes de gravar; itens entram como rascunho.</p>
+          <div class="row"><input type="file" accept="application/json" data-import-file aria-label="Arquivo JSON" /><button type="button" data-simular>Simular</button><button type="button" data-importar>Importar</button></div>
         </div>
-        <h2>Importar vários</h2>
-        <p>Arquivo no formato <code>{"{"} "produtos": [ … ] {"}"}</code>. Tudo é validado antes de gravar; itens entram como rascunho.</p>
-        <div class="row"><input type="file" accept="application/json" data-import-file aria-label="Arquivo JSON" /><button type="button" data-simular>Simular</button><button type="button" data-importar>Importar</button></div>
       </section>
 
       <section data-panel="pedidos" hidden aria-labelledby="ped-t">
         <h1 id="ped-t">Pedidos</h1>
         <table><thead><tr><th>data</th><th>produto</th><th>e-mail</th><th>método</th><th>valor</th><th>estado</th></tr></thead><tbody data-pedidos></tbody></table>
-        <h2>Acesso de um cliente</h2>
-        <form class="row" data-acesso-form>
-          <input name="email" type="email" placeholder="e-mail" aria-label="E-mail do cliente" required />
-          <input name="produto" placeholder="id do produto" aria-label="Produto" />
-          <button value="conceder">Conceder</button><button value="revogar">Revogar</button><button value="link">Reenviar link</button>
-        </form>
+        <div data-permission="acessos:escrever" hidden>
+          <h2>Acesso de um cliente</h2>
+          <form class="row" data-acesso-form>
+            <input name="email" type="email" placeholder="e-mail" aria-label="E-mail do cliente" required />
+            <input name="produto" placeholder="id do produto" aria-label="Produto" />
+            <button value="conceder">Conceder</button><button value="revogar">Revogar</button><button value="link">Reenviar link</button>
+          </form>
+        </div>
       </section>
 
       <section data-panel="chaves" hidden aria-labelledby="key-t">
