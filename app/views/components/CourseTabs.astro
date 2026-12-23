@@ -1,7 +1,9 @@
 ---
 // Lista de cursos à esquerda e detalhe à direita (abas verticais WAI-ARIA, seleção segue o foco).
 // Painéis ocultos usam hidden="until-found": a busca da página (Ctrl+F) ainda os encontra.
-interface Curso { id: string; titulo: string; resumo: string; preco: number; entregaveis?: string[]; prevenda?: { inicio: string } | null }
+import Captura from './Captura.astro';
+import { capturaDoProduto } from '../../helpers/captures';
+interface Curso { id: string; titulo: string; resumo: string; preco: number; radar?: string[]; entregaveis?: string[]; prevenda?: { inicio: string } | null }
 interface Props { cursos: Curso[] }
 const { cursos } = Astro.props;
 const preco = (centavos: number) => `R$ ${(centavos / 100).toFixed(2).replace('.', ',')}`;
@@ -16,7 +18,7 @@ const inicio = (curso: Curso) => curso.prevenda?.inicio
     ))}
   </div>
   <div class="course-panels">
-    {cursos.map((curso, index) => (
+    {cursos.map((curso, index) => { const captura = capturaDoProduto(curso); return (
       <div role="tabpanel" aria-labelledby={`aba-${curso.id}`} hidden={index === 0 ? undefined : 'until-found'}>
         <div class="course-panel">
           <p class="course-summary">{curso.resumo}</p>
@@ -24,11 +26,11 @@ const inicio = (curso: Curso) => curso.prevenda?.inicio
             <div><dt>Preço</dt><dd>{preco(curso.preco)}</dd></div>
             <div><dt>Turma</dt><dd>{inicio(curso)}</dd></div>
           </dl>
-          {curso.entregaveis?.length ? <ul class="course-deliverables">{curso.entregaveis.map((item) => <li>{item}</li>)}</ul> : null}
           <a class="text-link" href={`/recursos/${curso.id}/`}>Ver o curso {curso.titulo}</a>
+          {captura && <Captura captura={captura} />}
         </div>
       </div>
-    ))}
+    ); })}
   </div>
 </div>
 

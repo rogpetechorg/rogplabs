@@ -1,11 +1,11 @@
 # Estado do projeto rogpLabs
 
-Situação em 22/12/2026, levantada do histórico Git, do GitHub (`gh pr list`), de `docs/historico/lancamento-2026-12.md` e de `docs/historico/handoff-lancamento.md`. Checkpoint das frentes: [state/frentes-rogplabs.md](state/frentes-rogplabs.md), com o bloco de evidência gravado pelo motor. Confira o frescor com `python3 .rogp-orca/tools/rogp_context.py handoff check frentes-rogplabs`.
+Situação em 23/12/2026, levantada do histórico Git, do GitHub (`gh pr list`), de `docs/historico/lancamento-2026-12.md` e de `docs/historico/handoff-lancamento.md`. Checkpoint das frentes: [state/frentes-rogplabs.md](state/frentes-rogplabs.md), com o bloco de evidência gravado pelo motor. Confira o frescor com `python3 .rogp-orca/tools/rogp_context.py handoff check frentes-rogplabs`.
 
 ## Repositório
 
 - Gitflow desde 22/12/2026: `main` (produção), `develop` (integração, roda em homologação) e `feature/*`. Ver `CONTRIBUTING.md`.
-- PRs #9 (loja) e #10 (fila, pré-venda e direção visual) integrados em `develop`. `main` segue em `0cacabe` até o Rodolfo aprovar a release.
+- PRs #9 (loja), #10 (fila e pré-venda) e a direção C, Bancada, em `develop`. `main` recebeu só o WhatsApp comercial (PR #21, `65d1e32`) e espera o PR #14 para a release.
 - Estrutura por convenção inspirada no Rails em `app/`, `config/`, `lib/`, `bin/`. Ver `docs/arquitetura.md`.
 
 ## Frentes abertas

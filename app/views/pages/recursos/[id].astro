@@ -1,15 +1,16 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import RecursoFicha from '../../components/RecursoFicha.astro';
+import Captura from '../../components/Captura.astro';
 import { getCollection } from 'astro:content';
 import { catalogo, formatPreco } from '../../../helpers/catalog';
+import { capturaDoProduto } from '../../../helpers/captures';
 import { recommendationLabels, whatsappUrl } from '../../../helpers/content';
 
 export const prerender = false;
 const { produtos } = catalogo(Astro.locals);
-const numero = produtos.findIndex((p) => p.id === Astro.params.id) + 1;
-if (!numero) return new Response(null, { status: 404 });
-const item = produtos[numero - 1];
+const item = produtos.find((p) => p.id === Astro.params.id);
+if (!item) return new Response(null, { status: 404 });
+const captura = capturaDoProduto(item);
 const radar = (await getCollection('radar')).filter((entry) => item.radar.includes(entry.id));
 const gratuito = item.preco === 0;
 ---
@@ -20,12 +21,12 @@ const gratuito = item.preco === 0;
         <a class="back-link" href="/recursos/">Voltar aos recursos</a>
         <p class="recurso-meta"><span>{item.tipoLabel}</span>{item.estado === 'rascunho' && <span>rascunho</span>}</p>
         <h1>{item.titulo}</h1>
+        {captura && <Captura captura={captura} prioridade />}
         <p class="detail-lead">{item.resumo}</p>
-        <RecursoFicha item={item} numero={numero} size="lg" />
         <section class="recurso-section" aria-labelledby="entrega-title">
           <h2 id="entrega-title">O que você recebe</h2>
-          <ul class="recurso-entregaveis">{item.entregaveis.map((line) => <li>{line}</li>)}</ul>
-          <p>O acesso fica na <a class="text-link" href="/acesso/">área do cliente</a>, liberado assim que o pagamento é confirmado. Você entra com um link enviado ao seu e-mail, sem senha.</p>
+          <ol class="recurso-entregaveis">{item.entregaveis.map((line) => <li>{line}</li>)}</ol>
+          <p>O acesso fica na <a href="/acesso/">área do cliente</a>, liberado assim que o pagamento é confirmado. Você entra com um link enviado ao seu e-mail, sem senha.</p>
         </section>
         {radar.length > 0 && (
           <section class="recurso-section" aria-labelledby="origem-title">
@@ -45,7 +46,7 @@ const gratuito = item.preco === 0;
 
       <aside class="decision-panel checkout-panel" aria-labelledby="checkout-title">
         <section>
-          <span id="checkout-title">{gratuito ? 'Receber por e-mail' : 'Comprar'}</span>
+          <span id="checkout-title">{gratuito ? 'Receber por e-mail' : 'Acesso na área do cliente · Pix ou cartão'}</span>
           <strong class="checkout-price">{formatPreco(item.preco)}</strong>
           {item.prevenda && <p class="checkout-hint">Pré-venda. {item.prevenda.inicio ? `A primeira aula é liberada na área do cliente em ${new Date(`${item.prevenda.inicio}T12:00:00-03:00`).toLocaleDateString('pt-BR')}.` : 'Data de início ainda não definida.'}</p>}
           {item.estado === 'rascunho' && <p class="checkout-hint">Rascunho em homologação: preço ainda não publicado</p>}

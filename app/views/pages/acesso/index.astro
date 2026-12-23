@@ -36,81 +36,67 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
         <a class="button button-secondary" href="/recursos/">Ver a biblioteca</a>
       </div>
 
-      <div class="acesso-lista" data-state="lista" hidden></div>
+      <div class="membro" data-state="lista" hidden>
+        <aside class="membro-trilho" aria-label="Seus recursos e aulas">
+          <nav data-trilho-aulas aria-label="Aulas">
+            <p class="meta-line">Aulas</p>
+            <progress aria-label="Aulas concluídas" value="0" max="1"></progress>
+            <p class="meta-line" data-progresso></p>
+            <ol data-aulas></ol>
+          </nav>
+          <nav aria-label="Seus recursos">
+            <p class="meta-line">Seus recursos</p>
+            <ul data-recursos></ul>
+          </nav>
+        </aside>
+        <div class="membro-palco">
+          <header><p class="meta-line" data-meta></p><h2 data-titulo tabindex="-1"></h2></header>
+          <p class="acesso-preparo" data-preparo hidden></p>
+          <div data-player hidden></div>
+          <div data-conteudo hidden>
+            <div class="membro-abas">
+              <div role="tablist" aria-label="Conteúdo do recurso">
+                <button type="button" role="tab" id="aba-aula" data-aba="aula" aria-selected="true">Aula</button>
+                <button type="button" role="tab" id="aba-prompts" data-aba="prompts" aria-selected="false" tabindex="-1">Prompts</button>
+                <button type="button" role="tab" id="aba-arquivos" data-aba="arquivos" aria-selected="false" tabindex="-1">Arquivos</button>
+              </div>
+              <p class="meta-line membro-atalhos">J próxima · K anterior</p>
+            </div>
+            <div role="tabpanel" id="painel-aula" aria-labelledby="aba-aula"><div class="membro-painel">
+              <h3 data-aula-titulo></h3>
+              <p data-aula-resumo></p>
+              <div class="aula-acoes">
+                <button class="button button-secondary" type="button" data-concluir>Marcar aula como concluída</button>
+                <button class="button button-secondary" type="button" data-proxima>Próxima aula</button>
+              </div>
+            </div></div>
+            <div role="tabpanel" id="painel-prompts" aria-labelledby="aba-prompts" hidden><div class="membro-painel prompt-list"></div></div>
+            <div role="tabpanel" id="painel-arquivos" aria-labelledby="aba-arquivos" hidden><div class="membro-painel"><ul class="arquivo-list"></ul></div></div>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
-
-  <template id="tpl-recurso">
-    <article class="acesso-recurso">
-      <header><p class="recurso-meta"><span data-tipo></span><span data-desde></span></p><h2 data-titulo></h2></header>
-      <p class="acesso-preparo" data-preparo hidden>O conteúdo está em preparação. Avisamos por e-mail quando abrir.</p>
-      <section data-aulas hidden><h3>Aulas</h3><ol class="aula-list"></ol></section>
-      <section data-prompts hidden><h3>Prompts</h3><div class="prompt-list"></div></section>
-      <section data-arquivos hidden><h3>Arquivos</h3><ul class="arquivo-list"></ul></section>
-    </article>
-  </template>
 </BaseLayout>
 
 <script>
-  import { PENDING_KEY, pollOrder, wireCopy } from '../../../javascript/checkout';
+  import { PENDING_KEY, pollOrder } from '../../../javascript/checkout';
+  import { mountMember, type Recurso } from '../../../javascript/member';
   const show = (name: string) => document.querySelectorAll<HTMLElement>('[data-state]').forEach((el) => { el.hidden = el.dataset.state !== name; });
   const erro = document.querySelector<HTMLElement>('[data-erro]')!;
-  const text = (tag: string, value: string, cls?: string) => { const el = document.createElement(tag); el.textContent = value; if (cls) el.className = cls; return el; };
+  let mounted = '';
 
-  function render(data: any) {
-    document.querySelector<HTMLElement>('[data-who]')!.textContent = `Conectado como ${data.email}`;
-    document.querySelector<HTMLElement>('[data-who]')!.hidden = false;
+  function render(data: { email: string; escopo: string; produtos: Recurso[] }) {
+    const who = document.querySelector<HTMLElement>('[data-who]')!;
+    who.textContent = `Conectado como ${data.email}`; who.hidden = false;
     document.querySelector<HTMLElement>('[data-sair]')!.hidden = false;
     document.querySelector<HTMLElement>('[data-escopo]')!.hidden = data.escopo === 'conta';
     if (!data.produtos.length) return show('vazio');
-    const list = document.querySelector<HTMLElement>('.acesso-lista')!; list.replaceChildren();
-    const tpl = document.querySelector<HTMLTemplateElement>('#tpl-recurso')!;
-    data.produtos.forEach((r: any, ri: number) => {
-      const node = tpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
-      node.querySelector('[data-tipo]')!.textContent = r.tipoLabel ?? r.tipo;
-      node.querySelector('[data-desde]')!.textContent = `liberado em ${new Date(r.desde).toLocaleDateString('pt-BR')}`;
-      node.querySelector('[data-titulo]')!.textContent = r.titulo;
-      if (!r.conteudo) {
-        const preparo = node.querySelector('[data-preparo]') as HTMLElement; preparo.hidden = false;
-        if (r.inicio) preparo.textContent = `Pré-venda: a primeira aula é liberada aqui em ${new Date(`${r.inicio}T12:00:00-03:00`).toLocaleDateString('pt-BR')}. Avisamos por e-mail.`;
-      }
-      const c = r.conteudo ?? { aulas: [], prompts: [], arquivos: [] };
-      if (c.aulas.length) {
-        const sec = node.querySelector<HTMLElement>('[data-aulas]')!; sec.hidden = false;
-        c.aulas.forEach((a: any) => {
-          const li = document.createElement('li');
-          const play = text('button', `${a.titulo}${a.duracao ? ` · ${a.duracao}` : ''}`, 'aula-play') as HTMLButtonElement; play.type = 'button';
-          play.addEventListener('click', () => {
-            // O player só carrega o YouTube depois do clique.
-            const frame = document.createElement('iframe');
-            frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(a.video)}?autoplay=1&rel=0`;
-            frame.title = a.titulo; frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; frame.className = 'aula-frame';
-            li.replaceChildren(text('p', a.titulo, 'aula-now'), frame);
-          });
-          li.append(play); sec.querySelector('ol')!.append(li);
-        });
-      }
-      if (c.prompts.length) {
-        const sec = node.querySelector<HTMLElement>('[data-prompts]')!; sec.hidden = false;
-        c.prompts.forEach((p: any, pi: number) => {
-          const id = `prompt-${ri}-${pi}`;
-          const box = document.createElement('div'); box.className = 'prompt-item';
-          const head = document.createElement('div'); head.className = 'prompt-head';
-          const btn = text('button', 'Copiar', 'button button-secondary') as HTMLButtonElement; btn.type = 'button'; btn.dataset.copy = `#${id}`; btn.setAttribute('aria-label', `Copiar o prompt ${p.titulo}`);
-          head.append(text('h4', p.titulo), btn);
-          box.append(head);
-          if (p.uso) box.append(text('p', p.uso, 'prompt-uso'));
-          const pre = text('pre', p.texto); pre.id = id; box.append(pre);
-          sec.querySelector('.prompt-list')!.append(box);
-        });
-      }
-      if (c.arquivos.length) {
-        const sec = node.querySelector<HTMLElement>('[data-arquivos]')!; sec.hidden = false;
-        c.arquivos.forEach((f: any) => { const li = document.createElement('li'); const a = text('a', f.titulo, 'text-link') as HTMLAnchorElement; a.href = f.url; a.setAttribute('download', ''); li.append(a); sec.querySelector('ul')!.append(li); });
-      }
-      list.append(node);
-    });
-    wireCopy(list);
+    // Um pagamento confirmado chama render de novo; só monta outra vez se a lista mudou.
+    const ids = data.produtos.map((item) => item.id).join();
+    if (mounted) { if (ids !== mounted) location.reload(); return; }
+    mounted = ids;
+    mountMember(document.querySelector<HTMLElement>('.membro')!, data.produtos);
     show('lista');
   }
 

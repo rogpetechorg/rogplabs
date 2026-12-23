@@ -2,6 +2,8 @@
 import { getCollection, render, type CollectionEntry } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import StateBadge from '../../components/StateBadge.astro';
+import Captura from '../../components/Captura.astro';
+import { capturaDoRadar } from '../../../helpers/captures';
 import { formatDate, recommendationLabels, toIsoDate } from '../../../helpers/content';
 
 export async function getStaticPaths() {
@@ -12,6 +14,7 @@ export async function getStaticPaths() {
 interface Props { item: CollectionEntry<'radar'> }
 const { item } = Astro.props;
 const { Content } = await render(item);
+const captura = capturaDoRadar(item.id);
 const history = [...item.data.history].reverse();
 ---
 <BaseLayout title={item.data.title} description={item.data.summary} canonicalPath={`/radar/${item.id}/`} type="article" updatedAt={item.data.updatedAt}>
@@ -26,6 +29,7 @@ const history = [...item.data.history].reverse();
           <time datetime={toIsoDate(item.data.updatedAt)}>Revisado em {formatDate(item.data.updatedAt)}</time>
         </div>
         <p class="detail-lead">{item.data.summary}</p>
+        {captura && <Captura captura={captura} prioridade />}
         <div class="prose"><Content /></div>
         <section class="question-box" aria-labelledby="question-title">
           <h2 id="question-title">{item.data.question}</h2>
