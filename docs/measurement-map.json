@@ -726,61 +726,66 @@
       },
       {
         "target": "c17",
-        "label": "Conversar com o rogpLabs",
+        "label": "envie pelo formulário",
         "href": "/contato/"
       },
       {
         "target": "c18",
+        "label": "Conversar no WhatsApp",
+        "href": "https://wa.me/5511994611588"
+      },
+      {
+        "target": "c19",
         "label": "rogpLabs",
         "href": "/"
       },
       {
-        "target": "c19",
+        "target": "c20",
         "label": "Radar",
         "href": "/radar/"
       },
       {
-        "target": "c20",
+        "target": "c21",
         "label": "Registro",
         "href": "/registro/"
       },
       {
-        "target": "c21",
+        "target": "c22",
         "label": "Projetos e evidências",
         "href": "/projetos/"
       },
       {
-        "target": "c22",
+        "target": "c23",
         "label": "Contato e parcerias",
         "href": "/contato/"
       },
       {
-        "target": "c23",
+        "target": "c24",
         "label": "Discussões",
         "href": "https://github.com/rogpetechorg/rogplabs/discussions"
       },
       {
-        "target": "c24",
+        "target": "c25",
         "label": "YouTube",
         "href": "https://www.youtube.com/@rogpLabs"
       },
       {
-        "target": "c25",
+        "target": "c26",
         "label": "Privacidade",
         "href": "/privacidade/"
       },
       {
-        "target": "c26",
+        "target": "c27",
         "label": "Termos",
         "href": "/termos/"
       },
       {
-        "target": "c27",
+        "target": "c28",
         "label": "Contato",
         "href": "mailto:labs@rogpe.tech"
       },
       {
-        "target": "c28",
+        "target": "c29",
         "label": "Instagram",
         "href": "https://www.instagram.com/rogplabs/"
       }
@@ -860,70 +865,75 @@
       },
       {
         "target": "c13",
+        "label": "chame no WhatsApp",
+        "href": "https://wa.me/5511994611588"
+      },
+      {
+        "target": "c14",
         "label": "participe das Discussões",
         "href": "https://github.com/rogpetechorg/rogplabs/discussions"
       },
       {
-        "target": "c14",
+        "target": "c15",
         "label": "Política de privacidade",
         "href": "/privacidade/"
       },
       {
-        "target": "c15",
+        "target": "c16",
         "label": "Enviar contexto"
       },
       {
-        "target": "c16",
+        "target": "c17",
         "label": "rogpLabs",
         "href": "/"
       },
       {
-        "target": "c17",
+        "target": "c18",
         "label": "Radar",
         "href": "/radar/"
       },
       {
-        "target": "c18",
+        "target": "c19",
         "label": "Registro",
         "href": "/registro/"
       },
       {
-        "target": "c19",
+        "target": "c20",
         "label": "Projetos e evidências",
         "href": "/projetos/"
       },
       {
-        "target": "c20",
+        "target": "c21",
         "label": "Contato e parcerias",
         "href": "/contato/"
       },
       {
-        "target": "c21",
+        "target": "c22",
         "label": "Discussões",
         "href": "https://github.com/rogpetechorg/rogplabs/discussions"
       },
       {
-        "target": "c22",
+        "target": "c23",
         "label": "YouTube",
         "href": "https://www.youtube.com/@rogpLabs"
       },
       {
-        "target": "c23",
+        "target": "c24",
         "label": "Privacidade",
         "href": "/privacidade/"
       },
       {
-        "target": "c24",
+        "target": "c25",
         "label": "Termos",
         "href": "/termos/"
       },
       {
-        "target": "c25",
+        "target": "c26",
         "label": "Contato",
         "href": "mailto:labs@rogpe.tech"
       },
       {
-        "target": "c26",
+        "target": "c27",
         "label": "Instagram",
         "href": "https://www.instagram.com/rogplabs/"
       }

@@ -12,7 +12,7 @@
     "build": "astro build",
     "check": "astro check",
     "check:site": "node scripts/verify-site.mjs",
-    "test": "node --test test/contracts.test.mjs test/sitemap.test.mjs",
+    "test": "node --test test/contracts.test.mjs test/sitemap.test.mjs test/content.test.mjs",
     "start": "node server/server.mjs",
     "check:all": "pnpm test && pnpm run check && pnpm run build && pnpm run check:site",
     "deploy:production": "node scripts/deploy-dokploy.mjs"
