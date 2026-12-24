@@ -1,0 +1,148 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+<BaseLayout title="Área do cliente" description="Acesse as aulas, prompts e arquivos dos recursos do rogpLabs que você comprou ou recebeu." noindex>
+  <section class="section-pad acesso-page" aria-labelledby="acesso-title">
+    <div class="container">
+      <header class="acesso-head">
+        <h1 id="acesso-title">Área do cliente</h1>
+        <p class="acesso-who" data-who hidden></p>
+        <button class="text-link acesso-sair" type="button" data-sair hidden>Sair</button>
+      </header>
+
+      <p class="acesso-loading" data-state="carregando" role="status">Verificando seu acesso…</p>
+
+      <div class="acesso-login" data-state="entrar" hidden>
+        <h2>Entre com o link do e-mail</h2>
+        <p>Digite o e-mail usado na compra. Se houver recursos liberados para ele, enviamos um link de acesso válido por 30 minutos. Não usamos senha.</p>
+        <form class="checkout-form" data-link-form novalidate>
+          <div class="field">
+            <label for="acesso-email">E-mail</label>
+            <input id="acesso-email" name="email" type="email" autocomplete="email" inputmode="email" required aria-describedby="acesso-email-erro" />
+            <p class="field-error" id="acesso-email-erro" data-error="email" hidden></p>
+          </div>
+          <button class="button button-primary" type="submit">Enviar link de acesso</button>
+          <p class="form-message" data-link-message role="status" aria-live="polite"></p>
+        </form>
+        <p class="checkout-hint">Ainda não tem um recurso? <a class="text-link" href="/recursos/">Ver a biblioteca</a></p>
+      </div>
+
+      <p class="notice" data-escopo hidden>Você está vendo só a compra feita neste navegador. Para ver todos os seus recursos, entre pelo link enviado ao seu e-mail.</p>
+      <p class="notice notice-error" data-erro role="alert" hidden></p>
+
+      <div class="acesso-vazio" data-state="vazio" hidden>
+        <h2>Nenhum recurso liberado</h2>
+        <p>Se você acabou de pagar, a confirmação do Pix leva alguns segundos e a do cartão pode levar alguns minutos.</p>
+        <a class="button button-secondary" href="/recursos/">Ver a biblioteca</a>
+      </div>
+
+      <div class="membro" data-state="lista" hidden>
+        <aside class="membro-trilho" aria-label="Seus recursos e aulas">
+          <nav data-trilho-aulas aria-label="Aulas">
+            <p class="meta-line">Aulas</p>
+            <progress aria-label="Aulas concluídas" value="0" max="1"></progress>
+            <p class="meta-line" data-progresso></p>
+            <ol data-aulas></ol>
+          </nav>
+          <nav aria-label="Seus recursos">
+            <p class="meta-line">Seus recursos</p>
+            <ul data-recursos></ul>
+          </nav>
+        </aside>
+        <div class="membro-palco">
+          <header><p class="meta-line" data-meta></p><h2 data-titulo tabindex="-1"></h2></header>
+          <p class="acesso-preparo" data-preparo hidden></p>
+          <div data-player hidden></div>
+          <div data-conteudo hidden>
+            <div class="membro-abas">
+              <div role="tablist" aria-label="Conteúdo do recurso">
+                <button type="button" role="tab" id="aba-aula" data-aba="aula" aria-selected="true">Aula</button>
+                <button type="button" role="tab" id="aba-prompts" data-aba="prompts" aria-selected="false" tabindex="-1">Prompts</button>
+                <button type="button" role="tab" id="aba-arquivos" data-aba="arquivos" aria-selected="false" tabindex="-1">Arquivos</button>
+              </div>
+              <p class="meta-line membro-atalhos">J próxima · K anterior</p>
+            </div>
+            <div role="tabpanel" id="painel-aula" aria-labelledby="aba-aula"><div class="membro-painel">
+              <h3 data-aula-titulo></h3>
+              <p data-aula-resumo></p>
+              <div class="aula-acoes">
+                <button class="button button-secondary" type="button" data-concluir>Marcar aula como concluída</button>
+                <button class="button button-secondary" type="button" data-proxima>Próxima aula</button>
+              </div>
+            </div></div>
+            <div role="tabpanel" id="painel-prompts" aria-labelledby="aba-prompts" hidden><div class="membro-painel prompt-list"></div></div>
+            <div role="tabpanel" id="painel-arquivos" aria-labelledby="aba-arquivos" hidden><div class="membro-painel"><ul class="arquivo-list"></ul></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import { PENDING_KEY, pollOrder } from '../../../javascript/checkout';
+  import { mountMember, type Recurso } from '../../../javascript/member';
+  const show = (name: string) => document.querySelectorAll<HTMLElement>('[data-state]').forEach((el) => { el.hidden = el.dataset.state !== name; });
+  const erro = document.querySelector<HTMLElement>('[data-erro]')!;
+  let mounted = '';
+
+  function render(data: { email: string; escopo: string; produtos: Recurso[] }) {
+    const who = document.querySelector<HTMLElement>('[data-who]')!;
+    who.textContent = `Conectado como ${data.email}`; who.hidden = false;
+    document.querySelector<HTMLElement>('[data-sair]')!.hidden = false;
+    document.querySelector<HTMLElement>('[data-escopo]')!.hidden = data.escopo === 'conta';
+    if (!data.produtos.length) return show('vazio');
+    // Um pagamento confirmado chama render de novo; só monta outra vez se a lista mudou.
+    const ids = data.produtos.map((item) => item.id).join();
+    if (mounted) { if (ids !== mounted) location.reload(); return; }
+    mounted = ids;
+    mountMember(document.querySelector<HTMLElement>('.membro')!, data.produtos);
+    show('lista');
+  }
+
+  async function load() {
+    const response = await fetch('/api/acesso/eu', { credentials: 'same-origin' }).catch(() => null);
+    if (!response) { erro.textContent = 'Sem conexão com o servidor. Recarregue a página para tentar de novo.'; erro.hidden = false; return show('none'); }
+    if (response.status === 401) return show('entrar');
+    render(await response.json());
+  }
+
+  async function start() {
+    const params = new URLSearchParams(location.search);
+    const token = params.get('entrar');
+    if (token) {
+      history.replaceState({}, '', '/acesso/');
+      const response = await fetch('/api/acesso/entrar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) }).catch(() => null);
+      if (!response?.ok) { erro.textContent = 'Este link expirou ou já foi usado. Peça um novo link abaixo.'; erro.hidden = false; }
+    }
+    try {
+      const pending = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null');
+      if (pending) void pollOrder(pending, (state) => { if (state === 'pago') void load(); });
+    } catch { /* sem armazenamento */ }
+    await load();
+  }
+
+  document.querySelector('[data-link-form]')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement;
+    const input = form.querySelector<HTMLInputElement>('input[name="email"]')!;
+    const fieldError = form.querySelector<HTMLElement>('[data-error="email"]')!;
+    const message = form.querySelector<HTMLElement>('[data-link-message]')!;
+    const button = form.querySelector<HTMLButtonElement>('button')!;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.value.trim())) { fieldError.textContent = 'Informe um e-mail válido, como nome@exemplo.com'; fieldError.hidden = false; input.setAttribute('aria-invalid', 'true'); input.focus(); return; }
+    fieldError.hidden = true; input.removeAttribute('aria-invalid');
+    button.disabled = true; button.textContent = 'Enviando…';
+    try {
+      const response = await fetch('/api/acesso/link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: input.value.trim() }) });
+      message.textContent = response.status === 202 ? 'Se este e-mail tiver recursos liberados, o link chega em instantes. Confira também o spam' : response.status === 503 ? 'O envio de e-mail está fora do ar agora. Tente de novo em alguns minutos' : 'Não foi possível enviar agora. Tente de novo em um minuto';
+    } catch { message.textContent = 'Sem conexão com o servidor. Tente de novo'; }
+    finally { button.disabled = false; button.textContent = 'Enviar link de acesso'; }
+  });
+
+  document.querySelector('[data-sair]')?.addEventListener('click', async () => {
+    await fetch('/api/acesso/sair', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
+    location.reload();
+  });
+
+  void start();
+</script>

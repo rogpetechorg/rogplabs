@@ -32,21 +32,53 @@ function start() {
   write('sessionStorage', attributionKey, `${source}/${medium}`);
   last = performance.now(); active = 0; started = true; viewed.clear(); depths.clear();
   track('page_view');
+  if (location.pathname === '/') track('landing_view', { campaign: params.get('utm_campaign')?.toLowerCase() });
   requestAnimationFrame(() => document.querySelectorAll('[data-metric-section]').forEach(element => { const box = element.getBoundingClientRect(); if (box.top < innerHeight * .8 && box.bottom > 0) { const section = element.dataset.metricSection; viewed.add(section); lastSection = section; track('section_view', { section }); } }));
 }
 const dialog = document.createElement('aside'); dialog.className = 'measurement-notice'; dialog.setAttribute('aria-label', 'Preferências de medição');
 dialog.innerHTML = '<p><strong>Podemos medir sua visita?</strong> Com sua autorização, registramos navegação, cliques e etapas dos formulários, sem os valores digitados. <a href="/privacidade/">Saiba mais</a>.</p><div><button type="button" data-measure-accept>Aceitar medição</button><button type="button" data-measure-refuse>Recusar</button></div>';
-document.body.append(dialog);
+const main = document.querySelector('main');
+const hero = main.querySelector(':scope > .hero');
+if (hero) hero.after(dialog);
+else main.after(dialog);
 const preferences = document.createElement('button'); preferences.type = 'button'; preferences.className = 'measurement-preferences'; preferences.textContent = 'Preferências de medição'; document.querySelector('footer')?.append(preferences);
-preferences.onclick = () => { dialog.hidden = false; dialog.querySelector('button').focus(); };
+preferences.onclick = () => {
+  preferences.after(dialog);
+  dialog.hidden = false;
+  dialog.querySelector('button').focus();
+};
 function choose(allowed) {
-  consent = allowed; write('localStorage', key, `${VERSION}:${allowed ? 'yes' : 'no'}`); dialog.hidden = true;
-  if (allowed) start(); else { session = ''; active = 0; forms.clear(); clear('sessionStorage', 'rogplabs_session'); clear('sessionStorage', 'rogplabs_attribution'); }
+  const returnFocus = dialog.previousElementSibling === preferences ? preferences : dialog.nextElementSibling;
+  const moveFocus = dialog.contains(document.activeElement);
+  const choice = VERSION + (allowed ? ':yes' : ':no');
+  write('localStorage', key, choice);
+  applyChoice(choice);
+  if (moveFocus && returnFocus) {
+    if (returnFocus !== preferences && !returnFocus.hasAttribute('tabindex')) returnFocus.tabIndex = -1;
+    returnFocus.focus({ preventScroll: true });
+  }
+}
+function applyChoice(value) {
+  const allowed = value === VERSION + ':yes';
+  dialog.hidden = allowed || value === VERSION + ':no';
+  consent = allowed;
+  if (allowed) {
+    if (!started) start();
+    return;
+  }
+  started = false;
+  session = '';
+  active = 0;
+  forms.clear();
+  clear('sessionStorage', 'rogplabs_session');
+  clear('sessionStorage', 'rogplabs_attribution');
 }
 dialog.querySelector('[data-measure-accept]').onclick = () => choose(true);
 dialog.querySelector('[data-measure-refuse]').onclick = () => choose(false);
-const saved = read('localStorage', key); if (saved === `${VERSION}:yes`) { consent = true; dialog.hidden = true; start(); } else if (saved === `${VERSION}:no`) dialog.hidden = true;
-addEventListener('storage', event => { if (event.key === key) { consent = event.newValue === `${VERSION}:yes`; if (consent) start(); else { session = ''; forms.clear(); clear('sessionStorage', 'rogplabs_session'); clear('sessionStorage', 'rogplabs_attribution'); } } });
+applyChoice(read('localStorage', key));
+addEventListener('storage', event => {
+  if (event.key === key || event.key === null) applyChoice(event.newValue);
+});
 const sections = [...document.querySelectorAll('main > section, main > article, main > header')];
 sections.forEach((element, index) => { element.dataset.metricSection = `s${index + 1}`; });
 const observer = new IntersectionObserver(entries => {
@@ -64,10 +96,11 @@ document.querySelectorAll('header a, main a, main button, main summary, footer a
     }
     track('click', { target: element.dataset.metricTarget, destination, section: element.closest('[data-metric-section]')?.dataset.metricSection });
     if (element.dataset.filter) track('radar_filter', { filter: element.dataset.filter });
+    if (element.dataset.cta) track('cta_click', { cta: element.dataset.cta, section: element.closest('[data-metric-section]')?.dataset.metricSection });
   });
 });
-function formName(form) { return form.hasAttribute('data-contact-form') ? 'contact' : form.hasAttribute('data-newsletter-form') ? 'newsletter' : 'request'; }
-document.querySelectorAll('[data-contact-form], [data-newsletter-form], [data-request-form]').forEach(form => {
+function formName(form) { return form.hasAttribute('data-contact-form') ? 'contact' : form.hasAttribute('data-newsletter-form') ? 'newsletter' : form.hasAttribute('data-waitlist-form') ? 'waitlist' : form.hasAttribute('data-checkout-form') ? 'checkout' : 'request'; }
+document.querySelectorAll('[data-contact-form], [data-newsletter-form], [data-request-form], [data-waitlist-form], [data-checkout-form]').forEach(form => {
   form.addEventListener('focusin', event => {
     if (!consent || !(event.target instanceof HTMLElement)) return;
     const kind = formName(form), field = event.target.getAttribute('name'); let state = forms.get(form);
@@ -82,6 +115,9 @@ document.addEventListener('rogplabs:form', event => {
   for (const state of forms.values()) if (state.kind === form && phase === 'success') state.completed = true;
   track(`form_${phase}`, { form, reason });
 });
+// Eventos de funil disparados pelas páginas (app/javascript/attribution.ts). Só nomes permitidos aqui.
+const PAGE_EVENTS = new Set(['queue_link_copied', 'checkout_started']);
+document.addEventListener('rogplabs:track', event => { const { name, properties } = event.detail || {}; if (PAGE_EVENTS.has(name)) track(name, properties); });
 let scrollPending = false;
 addEventListener('scroll', () => {
   if (scrollPending || !consent) return; scrollPending = true;

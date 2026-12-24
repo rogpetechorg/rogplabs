@@ -1,0 +1,33 @@
+---
+interface Props { pathname: string }
+const { pathname } = Astro.props;
+const links = [
+  { href: '/radar/', label: 'Radar', active: pathname.startsWith('/radar') },
+  { href: '/registro/', label: 'Registro', active: pathname.startsWith('/registro') },
+  { href: '/projetos/', label: 'Projetos', active: pathname.startsWith('/projetos') },
+  { href: '/recursos/', label: 'Recursos', active: pathname.startsWith('/recursos') || pathname.startsWith('/acesso') },
+  { href: '/#cursos', label: 'Cursos', active: false },
+];
+---
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/" aria-label="rogpLabs, início">
+      <span class="brand-wordmark">rogp<span>Labs</span></span>
+    </a>
+    <nav aria-label="Principal" class="desktop-nav">
+      <ul class="site-nav">
+        {links.map((link) => <li><a href={link.href} aria-current={link.active ? 'page' : undefined}>{link.label}</a></li>)}
+      </ul>
+    </nav>
+    <a class="header-cta" href="/#fila" data-cta="header-fila">Entrar na lista</a>
+    <details class="mobile-menu">
+      <summary aria-label="Abrir menu"><span></span><span></span><span></span></summary>
+      <nav aria-label="Menu móvel">
+        {links.map((link) => <a href={link.href} aria-current={link.active ? 'page' : undefined}>{link.label}</a>)}
+        <a href="/#fila" data-cta="menu-fila">Entrar na lista</a>
+        <a href="/acesso/">Área do cliente</a>
+      </nav>
+    </details>
+  </div>
+</header>

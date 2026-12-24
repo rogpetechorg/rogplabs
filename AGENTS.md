@@ -1,6 +1,6 @@
 # Instruções do projeto
 
-Comece pelo [estado do kit](.rogp-orca/STATE.md), que aponta o checkpoint ativo, e pelo [contexto do projeto](.rogp-orca/docs/CONTEXT.md). O [mapa](.rogp-orca/docs/MAP.md) diz onde está cada fonte canônica: o [plano de produto](docs/rogplabs-product-plan.md), o [README](README.md), a [matriz de aceite](docs/launch-acceptance.md) e o [relatório de mensuração e release](docs/measurement-release.md). Os termos do domínio estão no [glossário](.rogp-orca/GLOSSARY.md).
+Comece pelo [estado do kit](.rogp-orca/STATE.md), que aponta o checkpoint ativo, e pelo [contexto do projeto](.rogp-orca/docs/CONTEXT.md). O [mapa](.rogp-orca/docs/MAP.md) diz onde está cada fonte canônica: o [plano de produto](docs/rogplabs-product-plan.md), o [README](README.md), a [arquitetura](docs/arquitetura.md), a [operação](docs/operacao.md), os [produtos](docs/produtos.md) e o [relatório de mensuração e release](docs/medicao.md). Os termos do domínio estão no [glossário](.rogp-orca/GLOSSARY.md).
 
 ## Kit de contexto (versionado)
 
@@ -16,6 +16,12 @@ O projeto está vinculado à entidade `rogplabs` do hub. Para consultar, use o c
 
 ## Verificação
 
-Verificação local obrigatória, sem GitHub Actions: antes de declarar qualquer trabalho pronto, rode `python3 .rogp-orca/tools/verify.py` (testes, lint, tipos e segurança, nesta ordem) e corrija o que falhar. Os hooks Git pre-commit e pre-push repetem o portão; não use `--no-verify`. Siga [o manual do portão local](.rogp-orca/procedures/LOCAL_GATE.md).
+Verificação local obrigatória, sem GitHub Actions: antes de declarar qualquer trabalho pronto, rode `python3 .rogp-orca/tools/verify.py` (testes, lint, tipos e segurança, nesta ordem) e corrija o que falhar. Os hooks Git pre-commit e pre-push repetem o portão; não use `--no-verify`. Rode outras cargas pesadas (build, E2E, Lighthouse) com `python3 .rogp-orca/tools/verify.py heavy -- <comando>`, que espera a vez na máquina. Siga [o manual do portão local](.rogp-orca/procedures/LOCAL_GATE.md).
 
-`pnpm test` roda os contratos do servidor. `pnpm run check:all` roda contratos, `astro check`, build e verificação do site. Deploy e promoção para produção dependem de autorização do Rodolfo e seguem o [README](README.md#deploy-no-dokploy).
+Para mudanças de software, aplique a [rubrica de arquitetura e segurança](.rogp-orca/procedures/SOFTWARE_REVIEW.md) antes de implementar e ao revisar. Registre a evidência de cada critério no checkpoint.
+
+`pnpm test` roda os contratos do servidor. `pnpm run check:all` roda contratos, `astro check`, build e verificação do site. Deploy e promoção para produção dependem de autorização do Rodolfo e seguem [docs/operacao.md](docs/operacao.md#publicação).
+
+## Branches
+
+Gitflow: trabalhe em `feature/<tema>` a partir de `develop` e abra o PR para `develop`. Só o Rodolfo leva `develop` para `main`. Tabela em [CONTRIBUTING.md](CONTRIBUTING.md#branches-gitflow). Antes de criar arquivos, veja a convenção em [docs/arquitetura.md](docs/arquitetura.md#convenções).

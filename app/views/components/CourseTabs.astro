@@ -1,0 +1,62 @@
+---
+// Lista de cursos à esquerda e detalhe à direita (abas verticais WAI-ARIA, seleção segue o foco).
+// Painéis ocultos usam hidden="until-found": a busca da página (Ctrl+F) ainda os encontra.
+import Captura from './Captura.astro';
+import { capturaDoProduto } from '../../helpers/captures';
+import { formatDia } from '../../helpers/catalog';
+interface Curso { id: string; titulo: string; resumo: string; preco: number; radar?: string[]; entregaveis?: string[]; prevenda?: { inicio: string } }
+interface Props { cursos: Curso[] }
+const { cursos } = Astro.props;
+const preco = (centavos: number) => `R$ ${(centavos / 100).toFixed(2).replace('.', ',')}`;
+---
+<div class="course-tabs" data-course-tabs>
+  <div class="course-tablist" role="tablist" aria-label="Cursos em pré-venda" aria-orientation="vertical">
+    {cursos.map((curso, index) => (
+      <button type="button" role="tab" id={`aba-${curso.id}`} aria-selected={index === 0 ? 'true' : 'false'} tabindex={index === 0 ? 0 : -1}>{curso.titulo}</button>
+    ))}
+  </div>
+  <div class="course-panels">
+    {cursos.map((curso, index) => { const captura = capturaDoProduto(curso); return (
+      <div role="tabpanel" aria-labelledby={`aba-${curso.id}`} hidden={index === 0 ? undefined : 'until-found'}>
+        <div class="course-panel">
+          <p class="course-summary">{curso.resumo}</p>
+          <dl class="course-facts">
+            <div><dt>Preço</dt><dd>{preco(curso.preco)}</dd></div>
+            {curso.prevenda && <div><dt>Turma</dt><dd>Início em {formatDia(curso.prevenda.inicio)}</dd></div>}
+          </dl>
+          <a class="text-link" href={`/recursos/${curso.id}/`}>Ver o curso {curso.titulo}</a>
+          {captura && <Captura captura={captura} />}
+        </div>
+      </div>
+    ); })}
+  </div>
+</div>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-course-tabs]')) {
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const panels = [...root.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+    const select = (index: number, focus = false) => {
+      tabs.forEach((tab, i) => {
+        const on = i === index;
+        tab.setAttribute('aria-selected', String(on));
+        tab.tabIndex = on ? 0 : -1;
+        if (on) panels[i].removeAttribute('hidden');
+        else panels[i].setAttribute('hidden', 'until-found');
+      });
+      if (focus) tabs[index].focus();
+    };
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => select(index));
+      tab.addEventListener('keydown', (event) => {
+        const last = tabs.length - 1;
+        const next = { ArrowDown: index + 1, ArrowRight: index + 1, ArrowUp: index - 1, ArrowLeft: index - 1, Home: 0, End: last }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        select((next + tabs.length) % tabs.length, true);
+      });
+    });
+    // Busca na página (Ctrl+F) pode revelar um painel oculto: sincroniza a aba.
+    panels.forEach((panel, index) => panel.addEventListener('beforematch', () => select(index)));
+  }
+</script>

@@ -9,7 +9,7 @@ artifacts
 data
 .DS_Store
 
-metabase
+db/metabase
 *.env
 .rogp-orca
 .agents
@@ -17,3 +17,5 @@ metabase
 .codex
 .gemini
 .mcp.json
+.launch-local
+test

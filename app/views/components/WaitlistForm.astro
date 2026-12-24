@@ -1,0 +1,191 @@
+---
+// Captura única da home: nome, e-mail, WhatsApp opcional, interesses e um consentimento por canal.
+// Textos de consentimento e interesses vêm de config/lancamento.json (a mesma fonte que o servidor valida).
+import launch from '../../../config/lancamento.json';
+const { consentimento, fila } = launch;
+---
+<form class="request-form waitlist-form" method="post" action="/api/fila" data-waitlist-form novalidate>
+  <div class="field">
+    <label for="fila-nome">Nome</label>
+    <input id="fila-nome" name="nome" autocomplete="name" required minlength="2" maxlength="120" data-error="fila-nome-erro" />
+    <p id="fila-nome-erro" class="field-error">Informe seu nome.</p>
+  </div>
+  <div class="field">
+    <label for="fila-email">E-mail</label>
+    <input id="fila-email" name="email" type="email" inputmode="email" autocomplete="email" required maxlength="180" data-error="fila-email-erro" />
+    <p id="fila-email-erro" class="field-error">Informe um e-mail válido, como nome@exemplo.com.</p>
+  </div>
+  <div class="field">
+    <label for="fila-telefone">WhatsApp com DDD (opcional)</label>
+    <input id="fila-telefone" name="telefone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" pattern="\+?[0-9 \(\)\-]{10,20}" placeholder="(21) 99999-9999" data-error="fila-telefone-erro" />
+    <p id="fila-telefone-erro" class="field-error">Informe o WhatsApp com DDD, como (21) 99999-9999.</p>
+  </div>
+  <fieldset>
+    <legend>O que você quer acompanhar?</legend>
+    <div>
+      {fila.interesses.map((item) => (
+        <label><input type="checkbox" name="interesses" value={item.id} /> {item.rotulo}</label>
+      ))}
+    </div>
+  </fieldset>
+  <div class="contact-trap" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off" /></label></div>
+  <fieldset>
+    <legend>Como você quer receber o aviso? Escolha pelo menos um.</legend>
+    <label class="contact-consent"><input type="checkbox" name="consentimentoEmail" data-error="fila-canal-erro" /> <span>{consentimento.email}</span></label>
+    <label class="contact-consent"><input type="checkbox" name="consentimentoWhatsapp" /> <span>{consentimento.whatsapp}</span></label>
+    <p id="fila-canal-erro" class="field-error">Escolha e-mail, WhatsApp ou os dois.</p>
+  </fieldset>
+  <p class="form-note">Os dois canais são independentes e você pode sair de cada um quando quiser. Veja a <a href="/privacidade/#fila">política de privacidade</a>.</p>
+  <button class="button button-primary" type="submit" data-cta="entrar-fila">Entrar na lista</button>
+  <p class="form-message" data-waitlist-message role="status" aria-live="polite"></p>
+</form>
+
+<section class="waitlist-result" data-waitlist-result hidden tabindex="-1" aria-labelledby="fila-resultado-titulo">
+  <h3 id="fila-resultado-titulo" data-fila-posicao></h3>
+  <p data-fila-confirmacao></p>
+  <p>Seu link de indicação. Cada pessoa que entrar por ele e confirmar a inscrição move você para a frente na lista.</p>
+  <p class="waitlist-link"><code id="fila-link" data-fila-link></code>
+    <button type="button" class="button button-secondary" data-fila-copiar>Copiar link</button>
+    <span role="status" data-fila-copiado></span>
+  </p>
+  <a class="button button-primary" data-fila-whatsapp hidden target="_blank" rel="noreferrer">Confirmar no WhatsApp</a>
+</section>
+
+<style>
+  .waitlist-form { display: grid; gap: 1.5rem; }
+  .waitlist-form .field { display: flex; flex-direction: column; gap: 0.375rem; padding-left: 0; border-left: 0; }
+  .waitlist-form .field:has(input:user-invalid) { padding-left: 0.75rem; border-left: 3px solid var(--color-error, #b3261e); }
+  .waitlist-form .field-error { display: none; color: var(--color-error, #b3261e); font-size: 0.875rem; }
+  .waitlist-form :is(input:user-invalid, .user-invalid) { border-color: var(--color-error, #b3261e); }
+  .waitlist-form .field:has(input:user-invalid) .field-error,
+  .waitlist-form fieldset:has(input:user-invalid) .field-error { display: block; }
+  .waitlist-form fieldset { margin: 0; }
+  .waitlist-form .contact-consent { width: 100%; }
+  .waitlist-form .contact-consent + .contact-consent { margin-top: 0.5rem; }
+  .waitlist-form .form-note { margin-top: 0; }
+  .waitlist-form .form-message:empty { min-height: 0; margin: 0; }
+  .waitlist-result { display: grid; gap: 0.75rem; }
+  .waitlist-link { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+  .waitlist-link code { overflow-wrap: anywhere; }
+  .waitlist-link button { min-inline-size: 24px; min-block-size: 24px; }
+</style>
+
+<script>
+  import { firstVisit, track } from '../../javascript/attribution';
+
+  type Result = { posicao: number | null; codigo: string; confirmado: boolean; link: string; whatsappLink: string; segredo?: string; created?: boolean };
+  const SAVED = 'rogplabs_fila';
+
+  // Liga o estado visual :user-invalid ao aria-invalid e mostra o erro só depois da interação.
+  function bridgeValidity(form: HTMLFormElement, announcer: HTMLElement) {
+    const link = (el: HTMLInputElement, shown: boolean) => {
+      const id = el.dataset.error; if (!id) return;
+      const ids = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter((x) => x && x !== id);
+      if (shown) ids.push(id);
+      if (ids.length) el.setAttribute('aria-describedby', ids.join(' ')); else el.removeAttribute('aria-describedby');
+    };
+    let timer = 0;
+    const sync = (el: EventTarget | null, announce = false) => {
+      if (!(el instanceof HTMLInputElement) || !form.contains(el)) return;
+      const invalid = el.matches(':user-invalid');
+      el.setAttribute('aria-invalid', String(invalid));
+      link(el, invalid);
+      if (invalid && announce && el.dataset.error) {
+        const text = document.getElementById(el.dataset.error)?.textContent ?? '';
+        clearTimeout(timer); announcer.textContent = '';
+        timer = window.setTimeout(() => { announcer.textContent = text; }, 500);
+      }
+    };
+    form.querySelectorAll('input').forEach((el) => sync(el));
+    form.addEventListener('blur', (e) => sync(e.target, true), true);
+    form.addEventListener('change', (e) => sync(e.target, true), true);
+    form.addEventListener('input', (e) => { if ((e.target as Element).hasAttribute('aria-invalid')) sync(e.target); });
+    form.addEventListener('invalid', (e) => sync(e.target), true);
+    return sync;
+  }
+
+  function show(result: Result, panel: HTMLElement, form: HTMLFormElement) {
+    const q = <T extends HTMLElement>(s: string) => panel.querySelector<T>(s) as T;
+    q('[data-fila-posicao]').textContent = result.posicao ? `Você está na posição #${result.posicao}` : 'Você está na lista';
+    q('[data-fila-confirmacao]').textContent = result.confirmado
+      ? 'Inscrição confirmada.'
+      : 'Falta confirmar: abra o e-mail que enviamos e toque no link de confirmação. A indicação só conta depois disso.';
+    q('[data-fila-link]').textContent = result.link;
+    const wa = q<HTMLAnchorElement>('[data-fila-whatsapp]');
+    wa.hidden = !result.whatsappLink;
+    if (result.whatsappLink) wa.href = result.whatsappLink;
+    form.hidden = true; panel.hidden = false; panel.focus();
+  }
+
+  document.querySelectorAll<HTMLFormElement>('[data-waitlist-form]').forEach((form) => {
+    const panel = form.nextElementSibling as HTMLElement;
+    const message = form.querySelector<HTMLElement>('[data-waitlist-message]') as HTMLElement;
+    const announcer = document.createElement('div');
+    announcer.className = 'sr-only'; announcer.setAttribute('aria-live', 'polite'); form.after(announcer);
+    const sync = bridgeValidity(form, announcer);
+    const emailConsent = form.elements.namedItem('consentimentoEmail') as HTMLInputElement;
+    const whatsappConsent = form.elements.namedItem('consentimentoWhatsapp') as HTMLInputElement;
+    const phone = form.elements.namedItem('telefone') as HTMLInputElement;
+    const channels = () => {
+      phone.required = whatsappConsent.checked;
+      emailConsent.setCustomValidity(emailConsent.checked || whatsappConsent.checked ? '' : 'Escolha um canal.');
+    };
+    emailConsent.addEventListener('change', channels); whatsappConsent.addEventListener('change', channels); channels();
+
+    // Volta à página: mostra a posição atual da inscrição feita neste navegador.
+    try {
+      const saved = JSON.parse(localStorage.getItem(SAVED) || 'null');
+      if (saved?.codigo && saved?.segredo) {
+        fetch(`/api/fila/eu?codigo=${encodeURIComponent(saved.codigo)}`, { headers: { 'x-fila-segredo': saved.segredo } })
+          .then((r) => (r.ok ? r.json() : null)).then((r: Result | null) => { if (r) show(r, panel, form); }).catch(() => {});
+      }
+    } catch { /* Sem armazenamento local. */ }
+
+    let pending = false;
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      channels();
+      if (pending) return;
+      if (!form.checkValidity()) {
+        form.querySelectorAll('input').forEach((el) => sync(el));
+        form.querySelector<HTMLInputElement>('input:invalid')?.focus();
+        return;
+      }
+      const button = form.querySelector<HTMLButtonElement>('button[type=submit]') as HTMLButtonElement;
+      pending = true; button.disabled = true; message.textContent = 'Enviando…';
+      const data = new FormData(form);
+      const body = {
+        nome: data.get('nome'), email: data.get('email'), telefone: data.get('telefone'), website: data.get('website'),
+        interesses: data.getAll('interesses'), consentimentoEmail: emailConsent.checked, consentimentoWhatsapp: whatsappConsent.checked,
+        atribuicao: firstVisit(),
+      };
+      try {
+        const response = await fetch('/api/fila', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+        const result = await response.json();
+        if (response.status === 422 && result.campos) {
+          message.textContent = Object.values(result.campos).join(' ');
+          return;
+        }
+        if (!response.ok) throw new Error('server');
+        if (result.segredo) localStorage.setItem(SAVED, JSON.stringify({ codigo: result.codigo, segredo: result.segredo }));
+        message.textContent = '';
+        show(result, panel, form);
+      } catch {
+        message.textContent = 'Não foi possível concluir agora. Seus dados continuam no formulário; tente de novo em instantes.';
+      } finally {
+        pending = false; button.disabled = false;
+      }
+    });
+
+    const copyButton = panel.querySelector<HTMLButtonElement>('[data-fila-copiar]') as HTMLButtonElement;
+    const copied = panel.querySelector<HTMLElement>('[data-fila-copiado]') as HTMLElement;
+    let copyTimer = 0;
+    copyButton.addEventListener('click', async () => {
+      const text = panel.querySelector('[data-fila-link]')?.textContent ?? '';
+      clearTimeout(copyTimer); copied.textContent = '';
+      try { await navigator.clipboard.writeText(text); copied.textContent = 'Link copiado'; track('queue_link_copied', { form: 'waitlist' }); }
+      catch { copied.textContent = 'Não deu para copiar. Selecione o link e copie.'; }
+      copyTimer = window.setTimeout(() => { copied.textContent = ''; }, 3000);
+    });
+  });
+</script>

@@ -6,7 +6,8 @@
         "procedures/TASKS_WEB_SERVICE.md#alterar-contrato-api",
         "briefs/WEB_SERVICE_TEMPLATE.md",
         "decisions/WEB_CONTRACT_PATTERN.md",
-        "knowledge/WEB_TERMS.md"
+        "knowledge/WEB_TERMS.md",
+        "procedures/SOFTWARE_REVIEW.md"
       ],
       "index": [
         "decisions/",
@@ -18,7 +19,8 @@
         "procedures/TASKS_WEB_SERVICE.md#migrar-dados",
         "briefs/WEB_SERVICE_TEMPLATE.md",
         "decisions/WEB_CONTRACT_PATTERN.md",
-        "knowledge/WEB_TERMS.md"
+        "knowledge/WEB_TERMS.md",
+        "procedures/SOFTWARE_REVIEW.md"
       ],
       "index": [
         "decisions/",
@@ -30,7 +32,8 @@
         "procedures/TASKS_WEB_SERVICE.md#integrar-servico-externo",
         "briefs/WEB_SERVICE_TEMPLATE.md",
         "decisions/WEB_CONTRACT_PATTERN.md",
-        "knowledge/WEB_TERMS.md"
+        "knowledge/WEB_TERMS.md",
+        "procedures/SOFTWARE_REVIEW.md"
       ],
       "index": [
         "decisions/",
@@ -42,7 +45,8 @@
         "procedures/TASKS_WEB_SERVICE.md#diagnosticar-producao",
         "briefs/WEB_SERVICE_TEMPLATE.md",
         "decisions/WEB_CONTRACT_PATTERN.md",
-        "knowledge/WEB_TERMS.md"
+        "knowledge/WEB_TERMS.md",
+        "procedures/SOFTWARE_REVIEW.md"
       ],
       "index": [
         "decisions/",

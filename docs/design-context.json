@@ -1,0 +1,14 @@
+{
+  "projeto": "rogpLabs",
+  "perfil": "rogplabs",
+  "revisao": 8,
+  "hub": "35c4167d8a7af2f49a5e9feff039dbc5f2367101",
+  "fonte": "profiles/rogplabs/profile.json",
+  "estado": "Hipóteses de trabalho a conferir com o perfil e o pedido. Revisar a direção antes de implementar.",
+  "nicho": "laboratório de tecnologia",
+  "publico": "pessoas que testam tecnologia",
+  "conteudo": "hipótese e evidência",
+  "funcao": "explorar investigação",
+  "conversao": "participar de um teste",
+  "fluxo": "radar, registro, proposta"
+}

@@ -1,0 +1,324 @@
+/* Home na bancada: abertura com foto real, quadro do radar, cursos, experimento em teste, quem conduz, lista e pedidos.
+   Tokens e componentes comuns em global.css. */
+
+.hero {
+  padding-block: 3rem;
+}
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 3rem;
+  align-items: center;
+}
+
+.hero h1 {
+  margin-top: 1rem;
+  font-size: clamp(2.75rem, 1.6rem + 4vw, 4.75rem);
+  letter-spacing: -0.04em;
+  line-height: 0.98;
+}
+
+.hero-text {
+  max-width: 34rem;
+  margin-block: 1.25rem 1.75rem;
+  font-size: 1.25rem;
+  line-height: 1.5;
+}
+
+.hero .ficha-criterio {
+  margin-top: 2.25rem;
+}
+
+/* Quadro dos quatro estados do radar */
+.quadro {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 0;
+  margin: 0;
+  border-top: 1px solid var(--color-border);
+  list-style: none;
+
+  & > li {
+    display: grid;
+    align-content: start;
+    padding: 1.25rem 1.25rem 0.5rem;
+    border-left: 1px solid var(--color-border);
+  }
+
+  & > li:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  & strong {
+    margin-block: 0.5rem 1rem;
+    color: var(--color-ink);
+    font-size: 2.75rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  & a {
+    padding-block: 0.25rem;
+    color: var(--color-ink-secondary);
+    font-size: 0.9375rem;
+    line-height: 1.4;
+  }
+
+  & a:hover {
+    color: var(--color-accent);
+  }
+}
+
+.section-title {
+  font-size: clamp(2rem, 1.5rem + 2vw, 3.25rem);
+}
+
+.section-intro {
+  max-width: 44rem;
+  margin-top: 1rem;
+  font-size: 1.125rem;
+}
+
+/* Cursos: lista à esquerda, detalhe com captura à direita */
+.course-section {
+  border-top: 1px solid var(--color-border);
+}
+
+.course-tabs {
+  display: grid;
+  grid-template-columns: minmax(14rem, 22rem) minmax(0, 1fr);
+  gap: 3.5rem;
+  margin-top: 2.5rem;
+}
+
+.course-tablist {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+}
+
+.course-tablist [role="tab"] {
+  position: relative;
+  min-height: 4.5rem;
+  padding: 1rem 0 1rem 1rem;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: none;
+  color: var(--color-ink-secondary);
+  font-size: 1.25rem;
+  font-weight: 500;
+  text-align: left;
+}
+
+.course-tablist [role="tab"]:hover {
+  color: var(--color-accent);
+}
+
+.course-tablist [aria-selected="true"] {
+  background: var(--color-surface);
+  color: var(--color-ink);
+
+  &::after {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-left: 3px solid var(--color-accent);
+    content: "";
+  }
+}
+
+.course-panels {
+  display: grid;
+}
+
+.course-panels > [role="tabpanel"] {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.course-panel {
+  display: grid;
+  gap: 1.5rem;
+  align-content: start;
+}
+
+.course-summary {
+  color: var(--color-ink);
+  font-size: 1.25rem;
+  line-height: 1.5;
+}
+
+.course-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+
+  & dt {
+    color: var(--color-ink-muted);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+  }
+
+  & dd {
+    margin-top: 0.25rem;
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+}
+
+/* Na bancada agora */
+.bancada {
+  border-top: 1px solid var(--color-border);
+}
+
+.bancada-grid,
+.host-grid,
+.signup-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 3.5rem;
+  align-items: center;
+}
+
+.bancada h2 {
+  margin-top: 0.75rem;
+}
+
+.bancada-text {
+  margin-block: 1rem 1.5rem;
+  font-size: 1.125rem;
+}
+
+.bancada-links,
+.host-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  margin-top: 1.5rem;
+}
+
+.host {
+  border-top: 1px solid var(--color-border);
+}
+
+.host-grid {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+}
+
+.host-lead {
+  margin-block: 1.25rem 0.75rem;
+  color: var(--color-ink);
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+/* Lista da pré-venda */
+.signup {
+  border-top: 1px solid var(--color-border);
+  background: var(--color-subtle);
+}
+
+.signup-grid {
+  align-items: start;
+}
+
+.signup-copy p {
+  margin-top: 1.25rem;
+  font-size: 1.125rem;
+}
+
+.signup-courses {
+  padding: 0;
+  margin: 2rem 0 0;
+  list-style: none;
+
+  & li {
+    padding-block: 0.875rem;
+    border-top: 1px solid var(--color-border);
+    font-size: 1.125rem;
+    font-weight: 500;
+  }
+}
+
+.signup-panel .request-form {
+  padding: 2rem;
+}
+
+.request {
+  border-top: 1px solid var(--color-border);
+}
+
+.request .section-copy {
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+}
+
+@media (max-width: 64rem) {
+  .hero-grid,
+  .bancada-grid,
+  .host-grid,
+  .signup-grid,
+  .course-tabs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+
+  .hero .captura,
+  .host .captura {
+    max-width: 45rem;
+  }
+
+  .quadro {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    & > li {
+      border-bottom: 1px solid var(--color-border);
+      padding-block: 1.25rem;
+    }
+
+    & > li:nth-child(odd) {
+      padding-left: 0;
+      border-left: 0;
+    }
+  }
+}
+
+@media (max-width: 45rem) {
+  .hero {
+    padding-block: 1.5rem 2.5rem;
+  }
+
+  .hero-grid {
+    gap: 1.5rem;
+  }
+
+  .hero .captura {
+    order: -1;
+  }
+
+  .hero .captura img {
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    object-position: center 20%;
+  }
+
+  .hero-text {
+    font-size: 1.125rem;
+  }
+
+  .hero .button {
+    width: 100%;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .signup-panel .request-form {
+    padding: 1.25rem;
+  }
+}
