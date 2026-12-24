@@ -84,6 +84,17 @@ a promoção de uma imagem testada por revisão usa `sh bin/release/promote.sh <
 leitura, limites e rollback). Detalhes de rollback e evidências da publicação de medição em [medicao.md](medicao.md).
 Uma réplica com volume persistente; escalar exige trocar o armazenamento local por um banco ou fila compartilhada.
 
+### Publicação de 24/12/2026
+
+- **Versão:** direção Bancada, PR #14, `main` em `627df16`. Rodolfo confirmou no item 41 da Central (evento e1407).
+- **Estado:** três cursos publicados a R$ 99,90, com início em 11/01/2027. Sem Asaas em produção, a página do curso leva à
+  fila e não pede dados de compra.
+- **Ambiente:** `ACCESS_SECRET` e `ADMIN_TOKEN` criados no Dokploy. `ADMIN_EMAILS`, `WHATSAPP_NUMERO`, Chatwoot e Asaas
+  continuam sem valor.
+- **Volta:** reverter o merge do PR #14 em `main` e rodar `pnpm run deploy:production`. O código anterior é `65d1e32`. A
+  versão nova só acrescenta pastas em `/app/data`; não apague o volume. Segundo a Central, os dados entraram no
+  backup central cifrado às 10h53, antes da publicação (rogpe-operations, PR 24). A restauração não foi testada aqui.
+
 ## Newsletter
 
 O formulário exige autorização para o briefing. O candidato de produção usa a lista pública de duplo opt-in **rogpLabs — Caderno de protótipos** (ID 6, UUID `347d53d1-7a7e-4f46-9f11-ae8db196a5d2`). `NEWSLETTER_PRODUCTION_LIST_UUID`, se configurado, precisa corresponder a essa lista para o envio isolado. Um `PUBLIC_ORIGIN` de homologação exige `NEWSLETTER_LIST_UUID` próprio e recusa os UUIDs de produção conhecido, configurado e histórico.

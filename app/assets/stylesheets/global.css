@@ -1058,7 +1058,7 @@ section[id] {
   margin-top: 0.5rem;
 }
 
-.decision-panel a {
+.decision-panel a:not(.button) {
   color: var(--color-accent);
   font-size: 0.875rem;
   font-weight: 500;

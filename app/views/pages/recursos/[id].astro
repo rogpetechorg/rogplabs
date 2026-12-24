@@ -114,10 +114,10 @@ const vendaAberta = gratuito || pagamentos;
             <p>O recurso já está liberado. Também enviamos um link de acesso para o seu e-mail.</p>
             <a class="button button-primary" href="/acesso/">Abrir na área do cliente</a>
           </div>
-          </> : <>
+          </> : <div class="pix-box">
             <p>Entre na lista e receba o aviso quando a compra abrir.</p>
             <a class="button button-primary" href="/#fila" data-cta="recurso-fila">Entrar na lista da pré-venda</a>
-          </>}
+          </div>}
           <p class="checkout-hint">{gratuito ? 'Ficou com dúvida?' : 'Dúvida antes de comprar?'} <a class="text-link" href={whatsappUrl(`dúvida sobre ${item.titulo}`)} target="_blank" rel="noreferrer" data-cta="recurso-whatsapp">Pergunte no WhatsApp</a></p>
         </section>
       </aside>

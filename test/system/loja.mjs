@@ -40,6 +40,17 @@ async function abrir(t, { viewport = { width: 1440, height: 900 }, env = {} } = 
 const semMedicao = page => page.getByRole('button', { name: 'Recusar', exact: true }).click();
 const semEstouro = async page => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `estouro horizontal em ${page.url()}`);
 
+// Contraste do texto com o fundo do próprio botão (WCAG AA). Pega cor herdada que apaga o rótulo.
+async function legivel(locator) {
+  const razao = await locator.evaluate(el => {
+    const lum = cor => { const v = cor.match(/[\d.]+/g).slice(0, 3).map(x => { const c = x / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+    const { color, backgroundColor } = getComputedStyle(el);
+    const [a, b] = [lum(color), lum(backgroundColor)].sort((x, y) => y - x);
+    return (a + 0.05) / (b + 0.05);
+  });
+  assert.ok(razao >= 4.5, `texto do botão com contraste ${razao.toFixed(2)}`);
+}
+
 async function comprar(page) {
   const form = page.locator('[data-checkout-form]');
   await form.getByRole('button', { name: 'Gerar cobrança' }).click();
@@ -95,6 +106,7 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     assert.equal(asaas.charges, 1);
     asaas.status = 'RECEIVED';
     await page.locator('[data-paid]:not([hidden])').waitFor({ timeout: 30000 });
+    await legivel(page.getByRole('link', { name: 'Abrir na área do cliente' }));
     await page.getByRole('link', { name: 'Abrir na área do cliente' }).click();
     await page.locator('[data-state=lista]:not([hidden])').waitFor();
     assert.match(await page.locator('[data-state=lista]').textContent(), /IA para negócios/);
@@ -134,7 +146,9 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     assert.match(await page.locator('.checkout-price').textContent(), /99,90/);
     assert.equal(await page.locator('[data-checkout-form]').count(), 0);
     await semEstouro(page); await foto('curso-sem-cobranca-390');
-    await page.getByRole('link', { name: 'Entrar na lista da pré-venda' }).click();
+    const entrar = page.getByRole('link', { name: 'Entrar na lista da pré-venda' });
+    await legivel(entrar);
+    await entrar.click();
     await page.waitForURL(`${origin}/#fila`);
     const fila = page.locator('[data-waitlist-form]');
     assert.ok(await fila.isVisible());
