@@ -4,44 +4,44 @@
     "publicar-conteudo-laboratorio": {
       "read": [
         "procedures/TASKS_ROGPLABS.md#publicar-conteudo-laboratorio",
-        "README.md#Publicar conteúdo",
+        "README.md#Conteúdo editorial",
         "docs/rogplabs-product-plan.md#Modelo de conteúdo",
         "docs/editorial/WORKFLOW.md"
       ],
       "index": [
-        "src/content/radar/",
-        "src/content/registro/"
+        "app/content/radar/",
+        "app/content/registro/"
       ]
     },
     "verificar-newsletter": {
       "read": [
         "procedures/TASKS_ROGPLABS.md#verificar-newsletter",
-        "README.md#Newsletter",
-        "docs/measurement-release.md#Aceite do Caderno de protótipos no host"
+        "docs/operacao.md#Newsletter",
+        "docs/medicao.md#Aceite do Caderno de protótipos no host"
       ],
       "tools": [
-        "scripts/verify-release-newsletter.sh"
+        "bin/release/verify-newsletter.sh"
       ]
     },
     "promover-release": {
       "read": [
         "procedures/TASKS_ROGPLABS.md#promover-release",
-        "README.md#Deploy no Dokploy",
-        "docs/measurement-release.md#Runtime e reversão"
+        "docs/operacao.md#Publicação",
+        "docs/medicao.md#Runtime e reversão"
       ],
       "tools": [
-        "scripts/promote-release.sh",
-        "scripts/deploy-dokploy.mjs"
+        "bin/release/promote.sh",
+        "lib/cli/dokploy.mjs"
       ]
     },
     "atualizar-mensuracao": {
       "read": [
         "procedures/TASKS_ROGPLABS.md#atualizar-mensuracao",
-        "README.md#CRM e mensuração"
+        "docs/operacao.md#CRM e mensuração"
       ],
       "tools": [
-        "scripts/verify-site.mjs",
-        "scripts/e2e.mjs"
+        "test/system/site.mjs",
+        "test/system/journey.mjs"
       ]
     },
     "revisar-piloto-editorial": {

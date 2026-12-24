@@ -54,9 +54,36 @@ BIOME = """\
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": { "ignoreUnknown": true },
   "formatter": { "enabled": false },
-  "linter": { "enabled": true, "rules": { "recommended": true } }
+  "linter": { "enabled": true, "rules": { "preset": "recommended" } }
 }
 """
+
+# Projetos com decorators legados do TypeScript (NestJS, Vendure, TypeORM: experimentalDecorators ou
+# emitDecoratorMetadata em algum tsconfig). Sem unsafeParameterDecoratorsEnabled, `@Param("id") id` é erro de
+# parse e o parâmetro vira noUnusedFunctionParameters. useImportType desligado: com emitDecoratorMetadata, a
+# classe injetada no construtor precisa existir em tempo de execução, e `import type` quebra a injeção.
+BIOME_DECORATORS = BIOME.replace(
+    '  "linter": { "enabled": true, "rules": { "preset": "recommended" } }\n',
+    '  "javascript": { "parser": { "unsafeParameterDecoratorsEnabled": true } },\n'
+    '  "linter": { "enabled": true, "rules": { "preset": "recommended", "style": { "useImportType": "off" } } }\n')
+DECORATORS_WHY = ("tsconfig com experimentalDecorators/emitDecoratorMetadata: parâmetros com decorator "
+                  "(unsafeParameterDecoratorsEnabled) e useImportType desligado para a injeção de dependência")
+
+
+def content(name, project=None):
+    """Conteúdo padrão de `name` para este projeto (biome.json muda com decorators legados)."""
+    if name == "biome.json" and project is not None and project.ts_decorators():
+        return BIOME_DECORATORS
+    return FILES[name][1]
+
+
+# Padrões que o kit já gravou e que a ferramenta fixada hoje rejeita ou avisa. O setup não sobrescreve
+# configuração do projeto: `setup --check` acusa o arquivo idêntico a um destes (LOCAL_GATE.md).
+OUTDATED = {
+    "biome.json": [(BIOME.replace('"rules": { "preset": "recommended" }', '"rules": { "recommended": true }'),
+                    'o Biome 2.6 marca `linter.rules.recommended` como DEPRECATED e o lint:js roda com '
+                    '--error-on-warnings; troque por `"rules": { "preset": "recommended" }`')],
+}
 
 GOLANGCI = """\
 # Padrão do portão local ROGP. Edite à vontade: o kit não sobrescreve.
@@ -69,6 +96,19 @@ formatters:
     - gofmt
 """
 
+RUBOCOP = """\
+# Padrão do portão local ROGP (decisions/GATE-003-ruby-gerenciado.md). Edite à vontade: o kit não sobrescreve.
+AllCops:
+  NewCops: enable
+  SuggestExtensions: false
+  # Só os departamentos de defeito e segurança; estilo, layout, métricas e nomes ficam com o projeto.
+  DisabledByDefault: true
+Lint:
+  Enabled: true
+Security:
+  Enabled: true
+"""
+
 # arquivo na raiz → (linguagem, conteúdo, verificação de config existente em detect.Project)
 FILES = {
     "ruff.toml": ("python", RUFF, "ruff_config"),
@@ -76,4 +116,5 @@ FILES = {
     ".rumdl.toml": ("markdown", RUMDL, "markdown_config"),
     "biome.json": ("javascript", BIOME, "js_lint_config"),
     ".golangci.yml": ("go", GOLANGCI, "golangci_config"),
+    ".rubocop.yml": ("ruby", RUBOCOP, "rubocop_config"),
 }

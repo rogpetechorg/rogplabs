@@ -18,6 +18,8 @@ O projeto está vinculado à entidade `rogplabs` do hub. Para consultar, use o c
 
 Verificação local obrigatória, sem GitHub Actions: antes de declarar qualquer trabalho pronto, rode `python3 .rogp-orca/tools/verify.py` (testes, lint, tipos e segurança, nesta ordem) e corrija o que falhar. Os hooks Git pre-commit e pre-push repetem o portão; não use `--no-verify`. Siga [o manual do portão local](.rogp-orca/procedures/LOCAL_GATE.md).
 
+Para mudanças de software, aplique a [rubrica de arquitetura e segurança](.rogp-orca/procedures/SOFTWARE_REVIEW.md) antes de implementar e ao revisar. Registre a evidência de cada critério no checkpoint.
+
 `pnpm test` roda os contratos do servidor. `pnpm run check:all` roda contratos, `astro check`, build e verificação do site. Deploy e promoção para produção dependem de autorização do Rodolfo e seguem [docs/operacao.md](docs/operacao.md#publicação).
 
 ## Branches

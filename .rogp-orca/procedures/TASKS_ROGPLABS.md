@@ -18,7 +18,7 @@ Armadilhas: estado "ao vivo" sem entrada datada; mudar a recomendação sem acre
 
 Quando usar: alterar `app/services/newsletter.mjs`, trocar de lista ou credencial, ou comprovar a confirmação em stage ou produção.
 
-1. Confira a lista do ambiente: produção usa a lista 6 (Caderno de protótipos) e stage usa a lista 4 com Mailpit. Stage recusa os UUIDs de produção (README, "Newsletter").
+1. Confira a lista do ambiente: produção usa a lista 6 (Caderno de protótipos) e stage usa a lista 4 com Mailpit. Stage recusa os UUIDs de produção (`docs/operacao.md`, "Newsletter").
 2. Rode `pnpm test`. Os contratos de newsletter cobrem lista ausente, efeito ambíguo, replay de recibo, credencial com escopo excessivo e DNS interno.
 3. Para a prova real em stage, siga `docs/medicao.md`, "Aceite do Caderno de protótipos no host": imagem construída sob `flock`, `bin/release/verify-newsletter.sh <sha> <env 0600>` e uma única mensagem no Mailpit.
 4. Registre SHA, ID da imagem, protocolo, ID da mensagem, horário e estado da associação na matriz de aceite.
@@ -31,7 +31,7 @@ Armadilhas: tratar HTTP 202 como entrega; ligar o envio automático global do Li
 Quando usar: levar uma revisão revisada da `main` para produção, sempre com autorização explícita do Rodolfo.
 
 1. Rode `pnpm run check:all` no commit revisado.
-2. No host de deploy, construa `rogplabs-release:<sha>` e valide-a no ambiente isolado (README, "Deploy no Dokploy").
+2. No host de deploy, construa `rogplabs-release:<sha>` e valide-a no ambiente isolado (`docs/operacao.md`, "Publicação").
 3. Compare o ID da tag com o ID testado e rode `sh bin/release/promote.sh <sha>` sob o lock compartilhado descrito em `docs/medicao.md`.
 4. Confira a convergência do serviço, o volume `rogplabs-production-data:/app/data`, `/healthz`, o contato e os eventos. Registre a imagem anterior para rollback (`docs/medicao.md`, "Runtime e reversão").
 
@@ -42,7 +42,7 @@ Armadilhas: promover porque o build terminou; publicar direto pelo Dokploy, o qu
 
 Quando usar: mudar telas, seções, formulários ou eventos que entram no gateway e no Metabase.
 
-1. Atualize `docs/measurement-map.json` com os alvos e seções novos (README, "CRM e mensuração").
+1. Atualize `docs/measurement-map.json` com os alvos e seções novos (`docs/operacao.md`, "CRM e mensuração").
 2. Mantenha só dimensões categóricas. Valores digitados, consulta da URL, IP e texto de elementos não entram. Cubra com contrato em `test/integration/forms.test.mjs`.
 3. Ajuste a consulta correspondente em `db/metabase/` e explique os limites: consentimento, bloqueadores, abandono inferido.
 4. Rode `pnpm run check:all` e, quando houver navegador, `node test/system/journey.mjs`.
