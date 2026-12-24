@@ -13,6 +13,7 @@ pnpm install --frozen-lockfile
 pnpm dev                 # Astro em modo desenvolvimento (loja usa db/seeds/produtos.json)
 pnpm build && pnpm start # servidor real em http://localhost:8080 (DATA_DIR=./data)
 pnpm run check:all       # testes, tipos, build e verificação do site
+pnpm run test:e2e        # jornada no navegador: menu, radar, compra e área do cliente (exige o build e o Playwright)
 ```
 
 ## Onde fica cada coisa
