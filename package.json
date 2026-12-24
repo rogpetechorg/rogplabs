@@ -13,6 +13,7 @@
     "start": "node bin/server.mjs",
     "labs": "node bin/labs.mjs",
     "test": "node --test \"test/**/*.test.mjs\"",
+    "test:e2e": "node --test test/system/loja.mjs",
     "check": "astro check",
     "check:site": "node test/system/site.mjs",
     "check:all": "pnpm test && pnpm run check && pnpm run build && pnpm run check:site",

@@ -13,7 +13,7 @@ export const products = [
   { id: 'rascunho', tipo: 'kit', titulo: 'Rascunho', resumo: 'Ainda em preparação', preco: 1000, entregaveis: [] },
 ];
 
-export async function setup({ env = {}, publish = ['kit-teste', 'aula-livre'], handle } = {}) {
+export async function setup({ env = {}, publish = ['kit-teste', 'aula-livre'], handle, root, port = 0 } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'labs-'));
   await writeFile(join(dir, '404.html'), '404');
   const asaas = { status: 'PENDING', charges: 0, mails: [], webhooks: [] };
@@ -29,8 +29,8 @@ export async function setup({ env = {}, publish = ['kit-teste', 'aula-livre'], h
     return new Response('{}', { status: 404 });
   };
   const config = { PUBLIC_ORIGIN: ORIGIN, ADMIN_TOKEN, ADMIN_EMAILS: 'chefe@example.com:admin,ed@example.com:editor', ASAAS_API_KEY: 'k', ASAAS_BASE_URL: 'https://api-sandbox.asaas.com/v3', ASAAS_WEBHOOK_TOKEN: 'w'.repeat(32), ACCESS_SECRET: 's'.repeat(40), ACCESS_MAIL_BASE_URL: 'http://listmonk', ACCESS_MAIL_CREDENTIALS: 'u:p', ACCESS_MAIL_TEMPLATE_ID: '7', RECURSOS_RASCUNHOS: 'false', ...env };
-  const app = await createApp({ root: dir, dataDir: join(dir, 'data'), config, request });
-  await new Promise(r => app.server.listen(0, '127.0.0.1', r));
+  const app = await createApp({ root: root ?? dir, dataDir: join(dir, 'data'), config, request });
+  await new Promise(r => app.server.listen(port, '127.0.0.1', r));
   const base = `http://127.0.0.1:${app.server.address().port}`;
   const admin = (method, path, body, headers = {}) => fetch(`${base}/api/admin${path}`, { method, headers: { authorization: `Bearer ${ADMIN_TOKEN}`, ...(body !== undefined && !(body instanceof Uint8Array) ? { 'content-type': 'application/json' } : {}), ...headers }, body: body instanceof Uint8Array ? body : body === undefined ? undefined : JSON.stringify(body) });
   const imported = await admin('POST', '/produtos/importar', { produtos: products });

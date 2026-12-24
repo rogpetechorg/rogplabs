@@ -44,7 +44,7 @@ export async function createApp({ root = resolve('dist'), ssrEntry, dataDir, con
   const authenticate = createAuth({ config, apiKeys, access: accessService });
 
   // Dados que as páginas renderizadas no servidor (app/views/pages/recursos) leem em Astro.locals.
-  const pages = await createPages({ root, ssrEntry, locals: async () => ({ catalogo: (await products.catalog()).map(publicView), rascunhos: config.showDrafts }) });
+  const pages = await createPages({ root, ssrEntry, locals: async () => ({ catalogo: (await products.catalog()).map(publicView), rascunhos: config.showDrafts, pagamentos: Boolean(asaas) }) });
   const knownPath = path => pages.known.has(path) || /^\/recursos\/[a-z0-9-]+\/$/.test(path);
 
   const context = { config, request, store, locked, products, grants, apiKeys, audit, asaas, access: accessService, orders: orderService, newsletter, outbox, funnel, waitlist, knownPath };
