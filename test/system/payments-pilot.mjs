@@ -138,7 +138,8 @@ end
   }
 
   let loseReply = '', switchBeforeIssue = '', wrongRead = '', blindProof = '';
-  let switchReply;
+  let switchReply, customerRaceOrder, switchCustomerRef, customerRaceReply;
+  const customerRaceWrites = [];
   const submissions = [], proofCalls = [];
   lab = await setup({
     env: { PAYMENTS_ENABLED: 'true', PAYMENTS_BASE_URL: railsUrl, PAYMENTS_TOKEN: tokens.labs, PAYMENTS_WEBHOOK_SECRET: secrets.labs,
@@ -151,6 +152,13 @@ end
         proofCalls.push({ id: payload.order_id, key: init.headers['idempotency-key'], body: init.body });
         if (payload.order_id === blindProof) return new Response(null, { status: 404 });
       }
+      if (init.method === 'PUT' && switchCustomerRef && path.endsWith(`/v1/customers/${switchCustomerRef}`)) {
+        customerRaceWrites.push(JSON.parse(init.body).expected_account_ref);
+        await fixtureCall('bind', { alternate: true });
+        const response = await fetch(url, init);
+        customerRaceReply = { status: response.status, code: (await response.clone().json()).code };
+        return response;
+      }
       if (init.method === 'POST' && path === '/v1/charges') {
         const data = JSON.parse(init.body);
         submissions.push({ id: data.order_id, key: init.headers['idempotency-key'], body: init.body });
@@ -161,6 +169,11 @@ end
         return response;
       }
       const response = await fetch(url, init);
+      if (customerRaceOrder && path === '/v1/account') {
+        const saved = await app.storage.get('orders', customerRaceOrder);
+        assert.equal(saved.paymentIdentity.accountRef, 'lab');
+        switchCustomerRef = saved.customerRef;
+      }
       if (wrongRead && path === `/v1/charges/${wrongRead}` && response.ok) {
         return Response.json({ ...await response.json(), account_ref: 'lab-alt' });
       }
@@ -273,6 +286,9 @@ end
   };
   assert.equal((await relay(pix, 1)).state, 'pending');
   assert.equal((await app.storage.get('orders', pix.id)).paymentEffect, 'conceder');
+  await restart(true, { PAYMENTS_TOKEN: tokens.another });
+  assert.equal((await app.storage.get('orders', pix.id)).estado, 'em_revisao');
+  assert.deepEqual(await grants(), {});
   await restart(true);
   const received = await transition(pix, 'RECEIVED', 'RECEIVED', { creditDate: '2026-12-23', netValue: 98 });
   const [, duplicate, paidReply] = await Promise.all([relay(pix, 1), webhook(original), get(pix)]);
@@ -476,6 +492,27 @@ end
   const oldAccount = key(), swapped = key();
   assert.equal((await place(oldAccount, { email: 'old-account@example.test' })).status, 201);
   const oldCharge = await persisted(oldAccount);
+  const oldUncertain = key();
+  loseReply = oldUncertain.id;
+  assert.equal((await place(oldUncertain, { email: 'old-uncertain@example.test' })).status, 202);
+  assert.equal((await app.storage.get('orders', oldUncertain.id)).chargeId, undefined);
+
+  const raceLink = key();
+  customerRaceOrder = raceLink.id;
+  const beforeLink = await fixtureCall('customers');
+  const beforeCharge = await fixtureCall('inspect');
+  assert.equal((await place(raceLink, { email: 'put-race@example.test', expected_account_ref: 'lab-alt' })).status, 202);
+  customerRaceOrder = undefined;
+  assert.deepEqual(customerRaceReply, { status: 409, code: 'account_mismatch' });
+  assert.equal(await orderState(raceLink), 'em_revisao');
+  await fixtureCall('bind', { alternate: false });
+  assert.equal((await (await place(raceLink, { email: 'put-race@example.test' })).json()).estado, 'em_revisao');
+  assert.deepEqual(customerRaceWrites, ['lab']);
+  assert.deepEqual(await fixtureCall('customers'), beforeLink);
+  assert.deepEqual(await fixtureCall('inspect'), beforeCharge);
+  assert.equal(submissions.some(entry => entry.id === raceLink.id), false);
+  assert.deepEqual(await grants('put-race@example.test'), {});
+  casePassed('CONTA-PUT', 'Troca no PUT retorna 409; sem cadastro local ou no simulador, POST ou concessão mesmo após restaurar o vínculo');
 
   switchBeforeIssue = swapped.id;
   const beforeSwap = await fixtureCall('inspect');
@@ -491,6 +528,9 @@ end
   assert.equal(submissions.some(entry => entry.id === wrongPreflight.id), false);
 
   const stillOld = await transition(oldAccount, 'RECEIVED');
+  await restart(true, { PAYMENTS_TOKEN: tokens.another });
+  assert.equal((await webhook(stillOld.deliveries[0].body)).status, 503);
+  assert.deepEqual(await grants('old-account@example.test'), {});
   const staleToken = tokens.labs;
   const nextToken = await fixtureCall('rotate_token');
   const readOldCharge = token => fetch(`${railsUrl}/v1/charges/${oldAccount.id}`, { headers: credentials(token) });
@@ -508,6 +548,13 @@ end
   assert.equal((await grants('old-account@example.test'))['kit-teste'].origem, oldAccount.id);
   assert.equal((await webhook(stillOld.deliveries[0].body, secrets.labsNext)).status, 204);
   assert.deepEqual(await effects(oldAccount), { mail: 1, conversion: 1 });
+  await transition(oldUncertain, 'RECEIVED');
+  assert.equal((await relay(oldUncertain, 1)).state, 'delivered');
+  assert.equal((await persisted(oldUncertain)).account, 'lab');
+  assert.equal((await grants('old-uncertain@example.test'))['kit-teste'].origem, oldUncertain.id);
+  assert.equal(submissions.filter(entry => entry.id === oldUncertain.id).length, 1);
+  const oldAttempt = submissions.find(entry => entry.id === oldUncertain.id);
+  assert.ok(proofCalls.some(entry => JSON.stringify(entry) === JSON.stringify(oldAttempt)));
 
   await fixtureCall('bind', { alternate: false });
   await restart(true, { PAYMENTS_TOKEN: nextToken, PAYMENTS_WEBHOOK_SECRET: secrets.labsNext });

@@ -36,4 +36,4 @@ export const publicOrder = order => ({
 });
 
 // O que a administração vê (sem segredo nem documento).
-export const adminOrder = ({ secretHash, cpfCnpj, pix, invoiceUrl, customerRef, paymentEventId, paymentIdentity, paymentAttempt, ...order }) => order;
+export const adminOrder = ({ secretHash, cpfCnpj, pix, invoiceUrl, customerRef, customerAccountRef, paymentEventId, paymentIdentity, paymentAttempt, ...order }) => order;

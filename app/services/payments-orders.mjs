@@ -23,6 +23,10 @@ function accountMatches(order, data) {
   return hasIdentity(order) && data?.account_ref === order.paymentIdentity.accountRef;
 }
 
+function scopeMatches(data, identity) {
+  return data?.product_ref === identity.productRef && data.environment === identity.environment;
+}
+
 function matches(order, data) {
   if (!data || order.id !== data.order_id || order.valor !== data.amount_cents || data.currency !== 'BRL' ||
     typeof data.charge_id !== 'string' || !chargeId.test(data.charge_id) ||
@@ -126,10 +130,18 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
     }));
   }
 
+  function clientMatches(identity) {
+    return client?.origin === identity.origin && client.identity?.productRef === identity.productRef &&
+      client.identity.environment === identity.environment;
+  }
+
   async function read(order, event) {
     const reject = async (reason, status = 503) => ({ order: await review(order, reason), status });
     if (!hasIdentity(order)) return reject('identidade_ausente');
-    if (!client || client.origin !== order.paymentIdentity.origin) return reject('origem_incompativel');
+    const expected = order.paymentIdentity;
+    if (!clientMatches(expected)) return reject('rota_incompativel');
+    const profile = await client.account();
+    if (profile.status !== 200 || !scopeMatches(profile.data, expected)) return reject('escopo_incompativel');
 
     let expectedId = order.chargeId;
     if (!expectedId) {
@@ -173,24 +185,32 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
         const found = await read(order);
         return { order: found.order, status: found.status === 200 && found.order.estado !== 'processando' ? 200 : 202 };
       }
-      if (!hasIdentity(order)) return { order: await review(order, 'identidade_ausente'), status: 202 };
+      if (order.paymentReview) return { order, status: 202 };
+      if (!hasIdentity(order) || order.paymentAttempt.body.customer_ref !== order.customerRef) {
+        return { order: await review(order, 'identidade_ausente'), status: 202 };
+      }
       const expected = order.paymentIdentity;
-      if (!client || client.origin !== expected.origin) return { order: await review(order, 'origem_incompativel'), status: 202 };
+      if (order.customerLinked && order.customerAccountRef !== expected.accountRef) {
+        return { order: await review(order, 'vinculo_cliente_sem_prova'), status: 202 };
+      }
+      if (!clientMatches(expected)) return { order: await review(order, 'rota_incompativel'), status: 202 };
       const account = await client.account();
       if (account.status !== 200 || account.data?.available !== true ||
-        account.data.account_ref !== expected.accountRef || account.data.product_ref !== expected.productRef ||
-        account.data.environment !== expected.environment) {
+        account.data.account_ref !== expected.accountRef || !scopeMatches(account.data, expected)) {
         return { order: await review(order, 'conta_indisponivel_ou_divergente'), status: 202 };
       }
       if (!order.customerLinked) {
-        const result = await client.customer(order.customerRef, buyer);
-        if (result.status === 202 && result.data?.customer_ref === order.customerRef && result.data.status === 'processing') {
-          return { order, status: 202 };
+        const { status, data } = await client.customer(order.customerRef, buyer, expected.accountRef);
+        if (status === 409 || !accountMatches(order, data) || data.customer_ref !== order.customerRef) {
+          const reason = data?.code === 'account_mismatch' || (data?.account_ref && data.account_ref !== expected.accountRef)
+            ? 'conta_incompativel' : 'vinculo_cliente';
+          return { order: await review(order, reason), status: 202 };
         }
-        if (![200, 201].includes(result.status) || result.data?.customer_ref !== order.customerRef || result.data.status !== 'linked') {
+        if (status === 202 && ['processing', 'reconciliation_required'].includes(data.status)) return { order, status: 202 };
+        if (![200, 201].includes(status) || data.status !== 'linked') {
           return { order: await review(order, 'vinculo_cliente'), status: 202 };
         }
-        order = await save({ ...order, customerLinked: true });
+        order = await save({ ...order, customerLinked: true, customerAccountRef: expected.accountRef });
       }
       order = await save({ ...order, chargeAttempted: true });
       const { status, data } = await client.issue(order.paymentAttempt);
@@ -249,7 +269,8 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
         await lock(order.id, async () => {
           let current = await store.get('orders', order.id);
           if (needsSuspension(current)) current = await save({ ...current, paymentSuspended: true, paymentEffect: 'revogar' });
-          await finish(current);
+          if (current.paymentEffect === 'revogar' || !hasIdentity(current)) await finish(current);
+          else if (current.paymentEffect && !current.paymentReview) await read(current);
         });
       }
     },

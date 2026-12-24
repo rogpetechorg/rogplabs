@@ -51,6 +51,9 @@ $stdin.each_line do |line|
     else
       { charges: product.charges.count, provider_rows: SimulatorResource.where(kind: "payments").count, replays: AuditEvent.where(action: "deliveries.replay").count }
     end
+  when "customers"
+    { mappings: CustomerMapping.where(product: product).group(:receiving_account_id).count,
+      simulator_customers: SimulatorResource.where(kind: "customers").group(:receiving_account_id).count }
   when "transition"
     Providers.for(charge.receiving_account).transition!(charge.external_id, input.fetch("status"), **input.fetch("attrs", {}))
     true

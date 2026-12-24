@@ -38,7 +38,12 @@ export function paymentsClient({ baseUrl, token, webhookSecret, productRef, envi
   return {
     origin, identity,
     account: () => call('/v1/account', 'GET'),
-    customer: (ref, buyer) => call(`/v1/customers/${ref}`, 'PUT', { name: buyer.nome, tax_id: buyer.cpfCnpj }),
+    customer(ref, buyer, expectedAccount) {
+      if (typeof ref !== 'string' || !reference.test(ref)) return { status: 0, data: null };
+      return call(`/v1/customers/${ref}`, 'PUT', {
+        name: buyer.nome, tax_id: buyer.cpfCnpj, expected_account_ref: expectedAccount,
+      });
+    },
     issue: ({ key, body }) => call('/v1/charges', 'POST', body, key),
     verify: ({ key, body }) => call(`/v1/charges/${body.order_id}/verify`, 'POST', body, key),
     charge: id => call(`/v1/charges/${id}`, 'GET'),

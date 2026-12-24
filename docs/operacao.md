@@ -47,20 +47,29 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 
 ## Piloto do Payments
 
-Mantenha `PAYMENTS_ENABLED=false` durante a preparação. Registre a conta
-recebedora aprovada no Payments e confirme `product_ref`, `environment`,
-`account_ref`, `available` e os escopos com `GET /v1/account` no
-ambiente autorizado. Configure os três valores esperados na tabela acima
-pelo canal de operação e entregue token e segredo por referência. Só
-ative a coorte aprovada depois da prova de compra, conciliação e retorno.
+Mantenha `PAYMENTS_ENABLED=false` durante a preparação. Atualize primeiro
+o Pay para `b1509e5` ou revisão compatível que confira
+`expected_account_ref` no PUT de cliente e no POST de cobrança e retorne
+`account_ref` nas respostas de vínculo. Com duas contas do simulador,
+confirme o 409 no PUT após trocar a conta entre consulta e gravação.
+Só então atualize o Labs com a integração desligada. Registre a conta
+recebedora aprovada no Payments e confira `product_ref`, `environment`,
+`account_ref`, `available` e os escopos via `GET /v1/account`. Configure
+os três valores esperados na tabela acima e entregue token e segredo por
+referência. Ative apenas a coorte aprovada depois da prova de compra,
+conciliação e retorno.
 
-O rogpLabs grava emissor, produto, ambiente, conta esperada, origem do
-Payments e a chave e o corpo do POST antes de emitir. Ele confere novamente
-a conta antes de vincular o cliente e envia `expected_account_ref` no POST.
-O servidor retorna o pedido à revisão se o vínculo mudar entre a leitura e
-a emissão. O cliente guarda o código de posse para consultar o pedido e
-acompanhá-lo após perda de resposta. O documento segue exclusivamente no
-PUT de vínculo e fica fora dos registros do rogpLabs.
+O rogpLabs grava emissor, origem, produto, ambiente, conta esperada,
+referência de cliente, chave e corpo do POST antes da primeira escrita
+no Pay. Consulta a conta e envia `expected_account_ref` no PUT de cliente
+e no POST de cobrança avulsa. O checkout do piloto usa cobranças avulsas.
+Antes do POST, o PUT deve confirmar vínculo com a referência de cliente
+e a conta gravadas. Um vínculo legado sem conta comprovada fica em
+revisão se a cobrança ainda não foi enviada. Um 202 concordante mantém
+apenas a repetição do PUT
+com posse e a mesma conta. Um 409, resposta divergente ou sem prova
+de vínculo mantém o pedido em revisão e bloqueia nova escrita. O
+documento segue exclusivamente no PUT e fica fora dos registros do Labs.
 
 Cadastre `/webhooks/payments` como destino autorizado do produto no Payments.
 Para reverter a coorte, defina `PAYMENTS_ENABLED=false` e reinicie o rogpLabs.
@@ -72,12 +81,16 @@ da operação original. Suspensão e estorno assinados de cobrança já
 identificada continuam aplicáveis. Pedidos históricos sem emissor
 seguem pelo Asaas. Gratuitos seguem direto para o acesso.
 
-Depois do marcador de envio, repetir o pedido apenas consulta. Sem ID
-comprovado, a consulta começa por `POST /v1/charges/{order_id}/verify`
-com a mesma chave idempotente e o corpo gravado. O GET deve concordar
-com a conta e com o ID da prova ou do vínculo local. Resposta ausente,
-divergente ou não conclusiva mantém o pedido em revisão. Uma notificação
-assinada sem conta só libera ou restaura após GET conciliado.
+Depois do marcador de envio, repetir o pedido só faz conferência. Consulte
+`/v1/account` com a credencial atual para validar produto e ambiente
+do pedido. A conta autorizada para novas compras pode ter mudado. Use
+a conta gravada no pedido para conferir as respostas da cobrança.
+Sem ID comprovado, a consulta começa por
+`POST /v1/charges/{order_id}/verify` com a chave idempotente e o corpo
+originais. O GET deve concordar com a conta e o ID da prova ou do vínculo
+local, além da identidade e do valor do pedido. Resposta ausente,
+divergente ou não conclusiva mantém o pedido em revisão. Notificações
+assinadas que concedem ou restauram acesso exigem GET conciliado.
 
 O webhook e a consulta usam a sequência da cobrança para aplicar a mesma
 transição. A confirmação inicial cria uma concessão, uma intenção de e-mail e
@@ -102,17 +115,19 @@ do Listmonk for inconclusiva, verifique a entrega antes de qualquer novo envio.
 O piloto conserva a tentativa para revisão, pois o endpoint transacional usado
 pela loja não oferece confirmação idempotente.
 
-Para executar LAB-01 a LAB-10 e a regressão de conta e rotação, indique o checkout do Payments e os diretórios
-dos executáveis PostgreSQL e Ruby com as gems do Payments já instaladas.
-O teste cria uma cópia temporária do serviço, um banco descartável e contas
-fictícias. Usa apenas loopback e registra as entregas de e-mail em memória.
+Para executar LAB-01 a LAB-10, LAB-CONTA e LAB-CONTA-PUT, indique o
+checkout do Pay e os diretórios dos executáveis PostgreSQL e Ruby com
+as gems do Pay instaladas. O teste extrai a revisão via Git, inicia
+PostgreSQL e Rails em portas dinâmicas, usa contas fictícias e registra
+as entregas em memória. Execute dentro do namespace de loopback da VPS.
 
 ```sh
 LAB_PAYMENTS_SOURCE=/caminho/rogp-payments \
-LAB_PAYMENTS_REVISION=4f31a53 \
+LAB_PAYMENTS_REVISION=b1509e5 \
 LAB_POSTGRES_BIN=/caminho/postgresql/bin \
 LAB_RUBY_BIN=/caminho/ruby/bin \
-node test/system/payments-pilot.mjs
+bwrap --unshare-all --die-with-parent --bind / / --proc /proc --dev /dev \
+  --cap-drop ALL --chdir "$PWD" node test/system/payments-pilot.mjs
 ```
 
 ## Lançamento

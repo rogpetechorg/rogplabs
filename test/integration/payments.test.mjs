@@ -47,7 +47,7 @@ test('Payments grava a rota antes do envio e consulta a mesma cobrança após pe
       const current = await lab.app.storage.get('orders', id);
       assert.equal(current.emissor, 'payments');
       assert.equal(current.valor, charge.amount_cents);
-      if (init.method === 'PUT') return Response.json({ customer_ref: current.customerRef, status: 'linked' }, { status: 201 });
+      if (init.method === 'PUT') return Response.json({ customer_ref: current.customerRef, account_ref: 'lab', status: 'linked' }, { status: 201 });
       if (url.endsWith('/v1/account')) return accountReply();
       if (url.endsWith('/verify')) {
         assert.equal(init.headers['idempotency-key'], current.paymentAttempt.key);
@@ -57,6 +57,7 @@ test('Payments grava a rota antes do envio e consulta a mesma cobrança após pe
       if (init.method === 'POST') {
         submissions++;
         assert.equal(current.chargeAttempted, true);
+        assert.equal(current.customerAccountRef, 'lab');
         assert.equal(init.headers['idempotency-key'], `rogplabs-${id}`);
         assert.equal(JSON.parse(init.body).amount_cents, charge.amount_cents);
         throw new Error('simulação de resposta perdida');
@@ -100,7 +101,7 @@ test('vínculo de cliente em processamento devolve posse e repete apenas com aut
       if (url.endsWith('/v1/account')) return accountReply();
       if (init.method === 'PUT') {
         const status = ++links === 1 ? 202 : 200;
-        return Response.json({ customer_ref: url.split('/').at(-1), status: status === 202 ? 'processing' : 'linked' }, { status });
+        return Response.json({ customer_ref: url.split('/').at(-1), account_ref: 'lab', status: status === 202 ? 'reconciliation_required' : 'linked' }, { status });
       }
       charges++;
       return Response.json({ charge_id: 'chg_pending', order_id: id, sequence: 0, status: 'pending', amount_cents: 3900, currency: 'BRL', account_ref: 'lab' }, { status: 201 });
@@ -146,6 +147,7 @@ test('contestação suspende só a compra afetada e exige GET atual para reativa
     env: payEnv,
     async handle(url) {
       if (!url.startsWith(`${payOrigin}/`)) return null;
+      if (url.endsWith('/v1/account')) return accountReply();
       return Response.json({ ...identity, account_ref: 'lab', ...upstream });
     },
   });
@@ -200,7 +202,7 @@ test('troca de vínculo entre leitura e POST mantém o pedido em revisão', asyn
         accountChecks++;
         return Response.json({ product_ref: 'labs', environment: 'development', account_ref: 'lab', available: true });
       }
-      if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), status: 'linked' }, { status: 201 });
+      if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), account_ref: 'lab', status: 'linked' }, { status: 201 });
       if (init.method === 'POST') {
         submitted = JSON.parse(init.body);
         if (submitted.expected_account_ref === 'lab') return Response.json({ code: 'account_mismatch' }, { status: 409 });
@@ -218,18 +220,101 @@ test('troca de vínculo entre leitura e POST mantém o pedido em revisão', asyn
   assert.deepEqual(await lab.app.storage.all('grants'), []);
 });
 
-test('prova com conta divergente e GET com outro ID mantêm a tentativa isolada', async t => {
-  const id = randomUUID(), secret = randomBytes(32).toString('hex'), key = `rogplabs-${id}`;
-  const charge = { charge_id: 'chg_verified', order_id: id, sequence: 1, status: 'received',
-    amount_cents: 3900, currency: 'BRL', account_ref: 'lab' };
-  let wrongProof = true, submits = 0, reads = 0;
+test('PUT fixa a conta já persistida e uma resposta incompatível bloqueia o replay de emissão', async t => {
+  const cases = [
+    [409, { code: 'account_mismatch' }],
+    [201, { account_ref: 'lab-alt', status: 'linked' }],
+    [200, { status: 'linked' }],
+    [202, { account_ref: 'lab-alt', status: 'processing' }],
+    [201, { account_ref: 'lab', customer_ref: 'outro-cliente', status: 'linked' }],
+  ];
+  let reply, lab;
+  const puts = [], charges = [];
+  let orderId;
+  lab = await setup({
+    env: { ...payEnv, PAYMENTS_ENABLED: 'true' },
+    async handle(url, init) {
+      if (!url.startsWith(`${payOrigin}/`)) return null;
+      if (url.endsWith('/v1/account')) return accountReply();
+      if (init.method === 'PUT') {
+        const persisted = await lab.app.storage.get('orders', orderId);
+        puts.push({ body: JSON.parse(init.body), persisted, path: new URL(url).pathname });
+        return Response.json({ customer_ref: persisted.customerRef, ...reply[1] }, { status: reply[0] });
+      }
+      charges.push(init.method);
+      return Response.json({}, { status: 409 });
+    },
+  });
+  t.after(lab.close);
+  for (const [status, payload] of cases) {
+    reply = [status, payload];
+    orderId = randomUUID();
+    const headers = { 'x-idempotency-key': orderId, 'x-pedido-segredo': randomBytes(32).toString('hex') };
+    const candidate = { ...buyer, expected_account_ref: 'lab-alt' };
+    const response = await post(lab.base, '/api/pedidos', candidate, headers);
+    assert.equal(response.status, 202);
+    assert.equal((await response.json()).estado, 'em_revisao');
+    const before = puts.length;
+    const replay = await post(lab.base, '/api/pedidos', candidate, headers);
+    assert.equal((await replay.json()).estado, 'em_revisao');
+    assert.equal(puts.length, before);
+    const sent = puts.at(-1), order = await lab.app.storage.get('orders', orderId);
+    assert.equal(sent.body.expected_account_ref, sent.persisted.paymentIdentity.accountRef);
+    assert.equal(sent.path, `/v1/customers/${order.customerRef}`);
+    assert.equal(order.paymentIdentity.accountRef, 'lab');
+    assert.equal(order.chargeAttempted, undefined);
+    assert.equal(order.customerLinked, undefined);
+    assert.equal(order.chargeId, undefined);
+  }
+  assert.equal(puts.length, cases.length);
+  assert.deepEqual(charges, []);
+  assert.deepEqual(await lab.app.storage.all('grants'), []);
+});
+
+test('vínculo de cliente anterior sem conta comprovada fica em revisão antes de cobrar', async t => {
+  const id = randomUUID();
+  let puts = 0, charges = 0;
   const lab = await setup({
     env: { ...payEnv, PAYMENTS_ENABLED: 'true' },
     async handle(url, init) {
       if (!url.startsWith(`${payOrigin}/`)) return null;
       if (url.endsWith('/v1/account')) return accountReply();
-      if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), status: 'linked' });
+      if (init.method === 'PUT') {
+        puts++;
+        return Response.json({ customer_ref: url.split('/').at(-1), account_ref: 'lab', status: 'processing' }, { status: 202 });
+      }
+      charges++;
+      return Response.json({}, { status: 409 });
+    },
+  });
+  t.after(lab.close);
+  const headers = { 'x-idempotency-key': id, 'x-pedido-segredo': randomBytes(32).toString('hex') };
+  assert.equal((await post(lab.base, '/api/pedidos', buyer, headers)).status, 202);
+  const saved = await lab.app.storage.get('orders', id);
+  await lab.app.storage.save('orders', { ...saved, customerLinked: true });
+  assert.equal((await (await post(lab.base, '/api/pedidos', buyer, headers)).json()).estado, 'em_revisao');
+  const reviewed = await lab.app.storage.get('orders', id);
+  assert.equal(reviewed.paymentIssue, 'vinculo_cliente_sem_prova');
+  assert.equal(reviewed.customerAccountRef, undefined);
+  assert.deepEqual(reviewed.paymentAttempt, saved.paymentAttempt);
+  assert.equal(puts, 1);
+  assert.equal(charges, 0);
+});
+
+test('prova com conta divergente e GET com outro ID mantêm a tentativa isolada', async t => {
+  const id = randomUUID(), secret = randomBytes(32).toString('hex'), key = `rogplabs-${id}`;
+  const charge = { charge_id: 'chg_verified', order_id: id, sequence: 1, status: 'received',
+    amount_cents: 3900, currency: 'BRL', account_ref: 'lab' };
+  let wrongScope = false, wrongProof = true, submits = 0, proofs = 0, reads = 0;
+  const lab = await setup({
+    env: { ...payEnv, PAYMENTS_ENABLED: 'true' },
+    async handle(url, init) {
+      if (!url.startsWith(`${payOrigin}/`)) return null;
+      if (url.endsWith('/v1/account')) return wrongScope
+        ? Response.json({ product_ref: 'outra-marca', account_ref: 'lab', environment: 'development' }) : accountReply();
+      if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), account_ref: 'lab', status: 'linked' });
       if (url.endsWith('/verify')) {
+        proofs++;
         assert.equal(init.headers['idempotency-key'], key);
         assert.equal(JSON.parse(init.body).expected_account_ref, 'lab');
         return Response.json({ ...charge, attempt_verified: true, account_ref: wrongProof ? 'lab-alt' : 'lab' });
@@ -245,6 +330,11 @@ test('prova com conta divergente e GET com outro ID mantêm a tentativa isolada'
   t.after(lab.close);
   const headers = { 'x-idempotency-key': id, 'x-pedido-segredo': secret };
   assert.equal((await post(lab.base, '/api/pedidos', buyer, headers)).status, 202);
+  wrongScope = true;
+  assert.equal((await (await post(lab.base, '/api/pedidos', buyer, headers)).json()).estado, 'em_revisao');
+  assert.equal(proofs, 0);
+  assert.equal(reads, 0);
+  wrongScope = false;
   assert.equal((await (await post(lab.base, '/api/pedidos', buyer, headers)).json()).estado, 'em_revisao');
   assert.equal(reads, 0);
   wrongProof = false;

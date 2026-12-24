@@ -17,3 +17,22 @@ Antes da ativação, verifique a referência da recebedora, a credencial e os
 escopos no ambiente autorizado. Reconcilie os pedidos do piloto antigo
 sem conta registrada por evidência do emissor original. O ambiente real,
 o transporte HTTPS e o Listmonk real exigem validação operacional própria.
+
+## Conferência no PUT de cliente
+
+Esta extensão parte de Labs `967f87d` e usa o Pay `b1509e5`. O piloto
+continua desligado. O [guia de operação](../../docs/operacao.md#piloto-do-payments)
+registra a dependência e a ordem de ativação.
+
+| Critério | Alteração e prova |
+| --- | --- |
+| Limites | O cliente HTTP serializa o PUT. O serviço de pedidos usa a conta persistida antes da escrita e valida o retorno. O piloto emite cobranças avulsas. |
+| Regressão | Na base, repetir o checkout com posse após 409 provocou outro PUT. O teste exige revisão sem nova escrita e cobre retornos de cliente sem conta, conta diferente e ID divergente. |
+| Segurança | A credencial confirma origem, produto e ambiente para novas operações e para leitura histórica. Recuperação exige a conta e a cobrança originais. A suíte cobre isolamento, rotação e ausência de concessão em divergência. |
+| Execução | O ensaio LAB-CONTA-PUT troca o vínculo antes de entregar o PUT e verifica zero cadastros no banco e no simulador, mesmo após restaurar o vínculo e repetir o pedido. |
+| Evolução | Preserve as chaves e registros do piloto, suspensão e revogação. A reversão desliga novas compras e mantém conciliação dos pedidos existentes. |
+| Verificação | Rode os testes de integração, LAB-01 a LAB-10 e as regressões de conta com cópia limpa do Pay em loopback, e `python3 .rogp-orca/tools/verify.py`. |
+
+Próximo aceite é confirmar a revisão compatível do Pay no ambiente
+autorizado e ativar somente após a conferência operacional da conta, da
+credencial e dos escopos da coorte.
