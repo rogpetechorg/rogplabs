@@ -12,7 +12,7 @@
     - bandit e gosec: cobrem uma linguagem só.
   - **Dependências:**
     - npm/pnpm audit, pip-audit e bundler-audit: um por ecossistema, todos exigem rede e alguns exigem o ambiente instalado.
-    - Trivy: duplica o que osv-scanner, hadolint e opengrep já cobrem, e mantém uma base própria grande.
+    - Trivy: duplica o que osv-scanner, hadolint e opengrep já cobrem, e mantém uma base própria grande. Ele entrou depois só para configuração de IaC e scan de imagem ([GATE-004](GATE-004-trivy-iac-e-imagem.md)); dependências continuam com o osv-scanner.
   - **IaC:**
     - Checkov: dezenas de dependências Python, difíceis de fixar com hash.
     - tfsec: incorporado ao Trivy.
@@ -24,8 +24,8 @@
   | Função | Ferramenta (versão no lock) | Por quê |
   |---|---|---|
   | Segredos | gitleaks 8.30.1 | binário único, offline, modos `--staged`, histórico e stdin |
-  | SAST | opengrep 2.1.0 + semgrep-rules em commit fixo | fork aberto do Semgrep (LGPL), binário único. As regras ficam em cache, só as de segurança, sem `audit`. O opengrep-rules foi descartado por estar parado desde janeiro de 2025 |
-  | IaC e Kubernetes/Compose | mesmas regras (terraform, yaml, dockerfile) | sem ferramenta extra |
+  | SAST | opengrep 2.1.0 + semgrep-rules em commit fixo | fork aberto do Semgrep (LGPL), binário único. As regras ficam em cache, só as de segurança, sem as de auditoria: fora as pastas `audit`, sai todo arquivo cujas regras têm `metadata.subcategory: audit`, como no conjunto padrão do registro (no commit fixado: 345 de 768 arquivos, com as 342 regras `vuln`). O opengrep-rules foi descartado por estar parado desde janeiro de 2025 |
+  | IaC e Kubernetes/Compose | mesmas regras (terraform, yaml, dockerfile) | sem ferramenta extra. Somam-se ao `trivy config` da [GATE-004](GATE-004-trivy-iac-e-imagem.md) |
   | Dependências | osv-scanner 2.7.1 | todos os lockfiles numa ferramenta, com base local por ecossistema (`--offline-vulnerabilities`) |
   | Dependências Go | govulncheck v1.11.0 | análise de alcance; `go install` com checksum do sumdb |
   | Dockerfile | hadolint 2.16.1 | padrão de mercado, binário único |
@@ -39,12 +39,12 @@
   - **Instalação:** fica em `~/.cache/rogp-gate`, por máquina. Um binário só fica executável depois de conferido o sha256. O venv instala só wheels, com `--no-deps` e `--require-hashes`.
   - **Regras do opengrep:** o semgrep-rules usa a Semgrep Rules License v1.0, que permite uso interno. O kit baixa as regras no setup e não as redistribui. O formato é o mesmo, e o opengrep carrega todas as regras de segurança do commit fixado sem erro.
   - **Base do osv-scanner:** é atualizada quando tem mais de 24 h e há rede. Sem rede, o portão usa o cache e avisa a idade.
-  - **Ferramentas do projeto primeiro:** ESLint, mypy, pyright, RuboCop e clippy vêm do projeto. O kit não instala linguagens (Go, Rust, Ruby, Node) nem dependências de terceiros no projeto.
+  - **Ferramentas do projeto primeiro:** ESLint, mypy, pyright, RuboCop e clippy vêm do projeto. O kit não instala linguagens (Go, Rust, Node) nem dependências de terceiros no projeto. A exceção é o Ruby, que o portão instala no próprio cache, nunca no projeto, só para o lint (GATE-003).
 
 - **Consequências:**
   - A primeira instalação baixa cerca de 500 MB por máquina. Depois, o portão roda sem rede, salvo a atualização diária da base do osv-scanner e o govulncheck, que avisa e segue quando está offline.
   - Plataformas fora do lock (Windows e Linux 32 bits) recebem pendência explícita.
-  - Ruby sem RuboCop no Gemfile gera pendência. Até lá, o portão confere só a sintaxe com `ruby -wc`.
+  - Ruby sem RuboCop no Gemfile, ou máquina sem Ruby, usa o Ruby e o RuboCop fixados pelo portão. Terraform sem binário no sistema usa o OpenTofu fixado ([GATE-003](GATE-003-ruby-gerenciado.md)).
 
 - **Condições para revisão:**
   - `lock_gate_tools.py --check` acusa versões novas elegíveis: revisar mensalmente.

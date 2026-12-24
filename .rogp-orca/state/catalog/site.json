@@ -4,7 +4,8 @@
     "publicar-alteracao-site": {
       "read": [
         "procedures/TASKS_SITE.md#publicar-alteracao-site",
-        "briefs/SITE_TEMPLATE.md"
+        "briefs/SITE_TEMPLATE.md",
+        "procedures/SOFTWARE_REVIEW.md"
       ],
       "index": [
         "decisions/",
@@ -14,7 +15,8 @@
     "revisar-seo-acessibilidade": {
       "read": [
         "procedures/TASKS_SITE.md#revisar-seo-acessibilidade",
-        "briefs/SITE_TEMPLATE.md"
+        "briefs/SITE_TEMPLATE.md",
+        "procedures/SOFTWARE_REVIEW.md"
       ],
       "index": [
         "decisions/",
@@ -24,7 +26,8 @@
     "medir-conversao": {
       "read": [
         "procedures/TASKS_SITE.md#medir-conversao",
-        "briefs/SITE_TEMPLATE.md"
+        "briefs/SITE_TEMPLATE.md",
+        "procedures/SOFTWARE_REVIEW.md"
       ],
       "index": [
         "decisions/",
@@ -34,7 +37,8 @@
     "criar-landing-page": {
       "read": [
         "procedures/LANDING_PAGE.md",
-        "briefs/SITE_TEMPLATE.md"
+        "briefs/SITE_TEMPLATE.md",
+        "procedures/SOFTWARE_REVIEW.md"
       ],
       "index": [
         "decisions/",

@@ -7,13 +7,10 @@ import os
 from pathlib import Path
 import subprocess
 
+from . import gitenv
+
 TOOLS = Path(__file__).resolve().parents[1]
 SUPPORT = TOOLS.parent
-
-
-def _toplevel(path: Path):
-    result = subprocess.run(["git", "-C", str(path), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
-    return Path(result.stdout.strip()) if result.returncode == 0 and result.stdout.strip() else None
 
 
 def project_root() -> Path:
@@ -21,13 +18,15 @@ def project_root() -> Path:
     override = os.environ.get("ROGP_GATE_ROOT")
     if override:
         return Path(override).resolve()
-    found = _toplevel(TOOLS)
+    found = gitenv.toplevel(TOOLS)
     if found:
         return found.resolve()
     return (SUPPORT.parent if SUPPORT.name == ".rogp-orca" else SUPPORT).resolve()
 
 
 ROOT = project_root()
+# Dentro de um hook, o GIT_DIR herdado prenderia todo git filho (inclusive gitleaks) ao repositório do hook.
+gitenv.settle(ROOT)
 
 
 def git(*args, cwd=None, input_text=None):
@@ -37,6 +36,16 @@ def git(*args, cwd=None, input_text=None):
 
 def is_git():
     return git("rev-parse", "--is-inside-work-tree").stdout.strip() == "true"
+
+
+def shallow():
+    """Clone raso (`--depth`): o histórico anterior ao commit raso não está no repositório."""
+    return git("rev-parse", "--is-shallow-repository").stdout.strip() == "true"
+
+
+SHALLOW = ("Repositório raso (clone com --depth): o histórico anterior ao commit raso não está aqui, e o gitleaks não "
+           "veria segredos em commits antigos. Rode `git fetch --unshallow` e o portão de novo "
+           "(procedures/LOCAL_GATE.md#repositório-raso).")
 
 
 def tools_rel() -> str:
@@ -81,6 +90,24 @@ def data_dir() -> Path:
         path = Path(result.stdout.strip()) if result.returncode == 0 else ROOT / ".rogp-orca/.cache/rogp-context"
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def scope():
+    """Escopo do kit no projeto: `local` (fora do Git, sem alterar arquivo rastreado) ou `project`."""
+    path = data_dir() / "client-scope"
+    value = path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+    return value if value in ("project", "local") else "project"
+
+
+def exclude_locally(names):
+    path = Path(git("rev-parse", "--path-format=absolute", "--git-path", "info/exclude").stdout.strip())
+    current = path.read_text(encoding="utf-8") if path.is_file() else ""
+    missing = [f"/{n}" for n in names if f"/{n}" not in current.splitlines()]
+    if missing:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as stream:
+            stream.write(("" if current.endswith("\n") or not current else "\n")
+                         + "# rogp-gate (escopo local)\n" + "\n".join(missing) + "\n")
 
 
 def excluded(path: str, patterns) -> bool:

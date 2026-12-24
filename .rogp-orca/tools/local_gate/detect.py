@@ -5,6 +5,7 @@ código do kit (`.rogp-orca/tools/`), que tem o próprio portão.
 """
 from __future__ import annotations
 
+import fnmatch
 import json
 from pathlib import Path, PurePosixPath
 import re
@@ -25,10 +26,14 @@ SHEBANG = re.compile(rb"^#!\s*(?:/usr/bin/env\s+)?(?:/\S*/)?(sh|bash|dash|ksh|zs
 JSONC = re.compile(r"(^|/)(tsconfig[^/]*\.json|jsconfig[^/]*\.json|\.vscode/[^/]+\.json|"
                    r"\.devcontainer/[^/]+\.json|devcontainer\.json|\.eslintrc\.json|biome\.jsonc?|"
                    r"turbo\.json|\.babelrc)$")
+# Linters que, chamados por um comando de lint do projeto, cobrem a linguagem. Casam como palavra inteira
+# (`standard` não casa `standardrb`; `xo` não casa `xorg`). `tsc` não está aqui: é checagem de tipos, não lint.
+JS_LINTERS = ("eslint", "biome lint", "biome check", "biome ci", "oxlint", "xo", "standard", "ts-standard",
+              "semistandard", "next lint", "ng lint", "vue-cli-service lint", "nuxi lint")
 LINT_TOOLS = {
     "python": ("ruff", "flake8", "pylint", "pyflakes"),
-    "javascript": ("eslint", "biome", "oxlint", "standard", "xo"),
-    "typescript": ("eslint", "biome", "oxlint", "tsc", "xo"),
+    "javascript": JS_LINTERS,
+    "typescript": JS_LINTERS,
     "go": ("golangci-lint", "go vet", "staticcheck", "gofmt"),
     "rust": ("clippy",),
     "ruby": ("rubocop", "standardrb"),
@@ -51,7 +56,7 @@ class Project:
                 self.languages.setdefault(language, []).append(name)
         self.package = self._package_json()
         self.scripts = (self.package or {}).get("scripts") or {}
-        self.make_targets, self.make_recipes = self._makefile()
+        self.make_targets, self.make_recipes, _ = self.makefile()
         self.pyproject = self._read("pyproject.toml")
         self.gemfile = self._read("Gemfile")
         if self.package is not None:
@@ -108,16 +113,30 @@ class Project:
             return {}
         return data if isinstance(data, dict) else {}
 
-    def package_manager(self):
-        declared = str((self.package or {}).get("packageManager") or "")
+    def package_manager(self, folder="."):
+        base = self.root / folder
+        try:
+            package = json.loads(self._read(f"{folder}/package.json") or "{}")
+        except ValueError:
+            package = {}
+        declared = str((package if isinstance(package, dict) else {}).get("packageManager") or "")
         for name in ("pnpm", "yarn", "bun", "npm"):
             if declared.startswith(name + "@"):
                 return name
         for lock, name in (("pnpm-lock.yaml", "pnpm"), ("yarn.lock", "yarn"), ("bun.lock", "bun"),
                            ("bun.lockb", "bun"), ("package-lock.json", "npm"), ("npm-shrinkwrap.json", "npm")):
-            if (self.root / lock).is_file():
+            if (base / lock).is_file():
                 return name
         return "npm"
+
+    def node_install(self, folder="."):
+        """argv que instala as dependências Node da pasta pelo lockfile congelado."""
+        manager = self.package_manager(folder)
+        if manager == "npm":
+            return ["npm", "ci"]
+        # O Yarn 2+ (que cria .yarnrc.yml) trocou --frozen-lockfile por --immutable.
+        berry = manager == "yarn" and (self.root / folder / ".yarnrc.yml").is_file()
+        return [manager, "install", "--immutable" if berry else "--frozen-lockfile"]
 
     def lockfile(self):
         for lock in ("pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "package-lock.json", "npm-shrinkwrap.json"):
@@ -134,14 +153,50 @@ class Project:
         return None
 
     def script_text(self, name, seen=None):
-        """Texto do script e dos scripts que ele chama (`pnpm lint:js`, `npm run x`)."""
-        seen = seen or set()
+        """Texto do script e dos scripts que ele chama (`pnpm lint:js`, `npm run x`, `run-s lint:*`)."""
+        seen = set() if seen is None else seen
         if name in seen or name not in self.scripts:
             return ""
         seen.add(name)
         body = str(self.scripts[name])
-        called = re.findall(r"(?:npm run|pnpm(?: run)?|yarn(?: run)?|bun run)\s+([\w:.-]+)", body)
-        return body + "\n" + "\n".join(self.script_text(c, seen) for c in called)
+        return body + "\n" + "\n".join(self.script_text(c, seen) for c in self.called_scripts(body))
+
+    def workspace_scripts(self, text):
+        """Texto dos scripts de pacotes do workspace que um comando chama: `pnpm --filter <pacote> lint`,
+        `pnpm -r lint`, `npm run lint --workspaces`, `yarn workspace <pacote> lint`, `turbo run lint`."""
+        packages = {}
+        for name in self.files:
+            if PurePosixPath(name).name == "package.json" and name != "package.json" and "node_modules" not in name:
+                try:
+                    data = json.loads(self._read(name) or "{}")
+                except ValueError:
+                    continue
+                if isinstance(data, dict) and isinstance(data.get("scripts"), dict):
+                    packages[name] = (str(data.get("name") or ""), data["scripts"])
+        if not packages:
+            return ""
+        calls = []  # (pacote ou None para todos, script)
+        for pkg, script in re.findall(r"pnpm\s+(?:--filter|-F)[=\s]+(\S+)\s+(?:run\s+)?([\w:.-]+)", text):
+            calls.append((pkg.strip("'\""), script))
+        calls += [(None, s) for s in re.findall(r"pnpm\s+(?:-r|--recursive)\s+(?:run\s+)?([\w:.-]+)", text)]
+        calls += [(None, s) for s in re.findall(r"npm\s+run\s+([\w:.-]+)\s+(?:--workspaces|-ws)\b", text)]
+        calls += [(None, s) for s in re.findall(r"(?:turbo|nx\s+run-many\s+(?:-t|--target))\s+(?:run\s+)?([\w:.-]+)",
+                                                 text)]
+        calls += re.findall(r"yarn\s+workspace\s+(\S+)\s+(?:run\s+)?([\w:.-]+)", text)
+        found = []
+        for pkg, script in calls:
+            for package_name, scripts in packages.values():
+                if (pkg is None or fnmatch.fnmatchcase(package_name, pkg)) and isinstance(scripts.get(script), str):
+                    found.append(scripts[script])
+        return "\n".join(found)
+
+    def called_scripts(self, text):
+        """Scripts do package.json que um comando chama, inclusive por npm-run-all/run-s/run-p com glob."""
+        names = re.findall(r"(?:npm run|pnpm(?: run)?|yarn(?: run)?|bun run)\s+([\w:.*-]+)", text)
+        for group in re.findall(r"(?:npm-run-all|run-s|run-p)((?:\s+[^\s&|;]+)+)", text):
+            names += [token for token in group.split() if not token.startswith("-")]
+        return [script for name in names for script in sorted(self.scripts)
+                if fnmatch.fnmatchcase(script, name.replace("**", "*"))]
 
     def run_script(self, name):
         manager = self.package_manager()
@@ -160,25 +215,37 @@ class Project:
     def biome_config(self):
         return self.exists("biome.json", "biome.jsonc")
 
+    def ts_decorators(self):
+        """Algum tsconfig do projeto (raiz ou pacote do workspace) liga os decorators legados do TypeScript."""
+        pattern = re.compile(r'"(experimentalDecorators|emitDecoratorMetadata)"\s*:\s*true')
+        return any(pattern.search(self._read(name)) for name in self.files
+                   if re.fullmatch(r"tsconfig[\w.-]*\.json", PurePosixPath(name).name))
+
     def js_lint_config(self):
-        return self.eslint_config() or self.biome_config() or bool(self.script("lint"))
+        lint = self.script("lint")
+        return self.eslint_config() or self.biome_config() or bool(
+            lint and self.lint_covers(self.script_text(lint)) & {"javascript", "typescript"})
 
     # -------------------------------------------------------------- Makefile
-    def _makefile(self):
+    def makefile(self, folder="."):
+        """(alvos, texto de cada alvo com o cabeçalho, variáveis simples) do Makefile da pasta."""
         for name in ("Makefile", "makefile", "GNUmakefile"):
-            text = self._read(name)
+            text = self._read(f"{folder}/{name}")
             if text:
-                targets, recipes, current = [], {}, None
+                targets, recipes, variables, current = [], {}, {"MAKE": "make"}, None
                 for line in text.splitlines():
                     match = re.match(r"^([A-Za-z0-9_.-]+)\s*:(?!=)", line)
+                    assigned = re.match(r"^(\w+)\s*[:?]?=\s*(.*?)\s*$", line)
                     if match:
                         current = match.group(1)
                         targets.append(current)
                         recipes[current] = line
+                    elif assigned:
+                        variables[assigned.group(1)] = assigned.group(2)
                     elif current and line.startswith("\t"):
                         recipes[current] += "\n" + line
-                return targets, recipes
-        return [], {}
+                return targets, recipes, variables
+        return [], {}, {}
 
     def make_target(self, *names):
         return next((n for n in names if n in self.make_targets), None)
@@ -228,6 +295,18 @@ class Project:
     def gem(self, name):
         return bool(re.search(rf"""gem\s+['"]{re.escape(name)}['"]""", self.gemfile))
 
+    def terraform_required_version(self):
+        """Valores de `required_version` dos blocos terraform {} do projeto."""
+        found = []
+        for name in self.files_of("terraform"):
+            text = self._read(name)
+            found += re.findall(r'(?m)^\s*required_version\s*=\s*"([^"]+)"', text)
+        return sorted(set(found))
+
+    def rubocop_config(self):
+        """Config do RuboCop, ou um linter no Gemfile: aí vale o padrão dele, não o do kit."""
+        return self.exists(".rubocop.yml", ".standard.yml") or self.gem("rubocop") or self.gem("standard")
+
     def yamllint_config(self):
         return self.exists(".yamllint", ".yamllint.yaml", ".yamllint.yml")
 
@@ -247,7 +326,20 @@ class Project:
             head = self._read(name)[:2000]
             if re.search(r"(?m)^apiVersion:", head) and re.search(r"(?m)^kind:", head):
                 kube.append(name)
-        return {"terraform": self.files_of("terraform"), "compose": compose, "kubernetes": kube}
+        charts = sorted({str(PurePosixPath(f).parent) for f in self.files if PurePosixPath(f).name == "Chart.yaml"})
+        helm = [f for f in self.files if any(f == c + "/Chart.yaml" or c == "." or f.startswith(c + "/") for c in charts)]
+        helm_set = set(helm)
+        compose = [f for f in compose if f not in helm_set]
+        kube = [f for f in kube if f not in helm_set]
+        terraform = [f for f in self.files if re.search(r"\.(tf|tfvars|tf\.json|tfvars\.json)$", f)]
+        return {"terraform": terraform, "compose": compose, "kubernetes": kube, "helm": helm}
+
+    def trivy_files(self):
+        """Arquivos que o `trivy config` analisa: Dockerfile, Compose, Kubernetes, Helm e Terraform."""
+        found = {kind: files for kind, files in self.iac().items() if files}
+        if self.dockerfiles():
+            found["docker"] = self.dockerfiles()
+        return found
 
     def workflows(self):
         folder = self.root / ".github/workflows"
@@ -265,8 +357,13 @@ class Project:
                 or re.search(r"(^|/)requirements[^/]*\.txt$", f)]
 
     def lint_covers(self, text):
-        """Linguagens que um comando de lint do projeto cobre, pelo nome das ferramentas no texto."""
-        return {language for language, names in LINT_TOOLS.items() if any(n in text for n in names)}
+        """Linguagens que um comando de lint do projeto cobre: só quando o texto chama um linter conhecido da
+        linguagem, como palavra inteira, inclusive pelos scripts do package.json que ele chama."""
+        text = text + "\n" + "\n".join(self.script_text(name) for name in self.called_scripts(text))
+        text += "\n" + self.workspace_scripts(text)
+        return {language for language, names in LINT_TOOLS.items()
+                if any(re.search(r"(?<![\w.-])" + r"\s+".join(map(re.escape, n.split())) + r"(?![\w-])", text)
+                       for n in names)}
 
     def summary(self):
         return {"root": str(self.root), "languages": {k: len(v) for k, v in sorted(self.languages.items())},
