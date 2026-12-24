@@ -37,7 +37,7 @@ export default ({ config, store, products, orders, grants, access, asaas, paymen
         current.produto !== input.produto || current.email !== buyer.email || current.nome !== buyer.nome || current.metodo !== buyer.metodo)) {
         return json(409, { error: 'pedido_existente' });
       }
-      if (emitter === 'payments' ? !paymentOrders.available : !asaas) return json(503, { error: 'pagamento_indisponivel' });
+      if (emitter === 'payments' ? (!current && !paymentOrders.available) : !asaas) return json(503, { error: 'pagamento_indisponivel' });
       const secret = emitter === 'payments' && possession.test(supplied) ? supplied : newSecret();
       const order = current || { id, emissor: emitter, produto: product.id, titulo: product.titulo, valor: product.preco, email: buyer.email, nome: buyer.nome, metodo: buyer.metodo, atribuicao: attribution(input.atribuicao), estado: 'criando', secretHash: hashSecret(secret), createdAt: new Date().toISOString() };
       if (emitter === 'payments') {
@@ -46,11 +46,11 @@ export default ({ config, store, products, orders, grants, access, asaas, paymen
             estado: 'processando', catalogVersion: product.versao, origin: config.publicOrigin,
             customerRef: `labs-${newSecret()}`, dueDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
           });
+          Object.assign(order, paymentOrders.intent(order));
           await store.create('orders', order);
         }
         const result = await paymentOrders.issue(order, buyer);
-        if (result.status === 502) return json(502, { error: 'pagamento_falhou' });
-        return json(result.status === 503 ? 202 : result.status, { ...publicOrder(result.order), segredo: secret });
+        return json(result.status, { ...publicOrder(result.order), segredo: secret });
       }
       await store.create('orders', order);
       try {

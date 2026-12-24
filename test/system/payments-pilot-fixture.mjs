@@ -7,6 +7,9 @@ actor = "lab-operator"
 account = ReceivingAccount.create!(slug: "lab", adapter: "simulator", environment: Rails.env,
                                    wallet_id: "lab-wallet", enabled: true, verified_at: Time.current,
                                    webhook_secret_refs: [ "PAYMENTS_SECRET_LAB_ASAAS" ])
+alt = ReceivingAccount.create!(slug: "lab-alt", adapter: "simulator", environment: Rails.env,
+                              wallet_id: "lab-alt-wallet", enabled: true, verified_at: Time.current,
+                              webhook_secret_refs: [ "PAYMENTS_SECRET_LAB_ASAAS_ALT" ])
 scopes = %w[customers:write charges:create charges:read]
 products = %w[labs another].to_h do |name|
   product = Product.create!(slug: name, enabled: true, allowed_methods: %w[pix credit_card],
@@ -31,6 +34,8 @@ oidc = JWT.encode({ sub: actor, iss: ENV.fetch("PAYMENTS_OIDC_ISSUER"), aud: ENV
 puts "LAB #{JSON.generate(tokens.merge("revoked" => revoked_token, "oidc" => oidc))}"
 
 $stdin.each_line do |line|
+  # Puma commits between fixture commands. Read current rows, including counts.
+  ActiveRecord::Base.connection_pool.clear_query_cache
   input = JSON.parse(line)
   product = products.fetch(input.fetch("product", "labs"))
   charge = product.charges.find_by(order_id: input["id"])
@@ -47,7 +52,7 @@ $stdin.each_line do |line|
       { charges: product.charges.count, provider_rows: SimulatorResource.where(kind: "payments").count, replays: AuditEvent.where(action: "deliveries.replay").count }
     end
   when "transition"
-    Providers.for(account).transition!(charge.external_id, input.fetch("status"), **input.fetch("attrs", {}))
+    Providers.for(charge.receiving_account).transition!(charge.external_id, input.fetch("status"), **input.fetch("attrs", {}))
     true
   when "incoming"
     event = IncomingEvent.find_by!(event_id: input.fetch("event"))
@@ -74,6 +79,24 @@ $stdin.each_line do |line|
     end
     DeliveryProcessing.call(delivery, transport: transport)
     { state: delivery.reload.state, attempts: delivery.attempts, issue: delivery.issue }
+  when "bind"
+    target = input.fetch("alternate") ? alt : account
+    IntegrationAdministration.authorize!(product: product, account: target, actor: actor, reason: "synthetic rotation")
+    target.slug
+  when "rotate_token"
+    IntegrationAdministration.issue!(product: product, scopes: scopes, expires_at: 1.hour.from_now, actor: actor).last
+  when "revoke_token"
+    previous = product.credentials.find_by!(digest: Digest::SHA256.hexdigest(tokens.fetch("labs")))
+    IntegrationAdministration.revoke!(product: product, id: previous.id, actor: actor, reason: "synthetic rotation")
+    true
+  when "rotate_inbound"
+    refs = [ "PAYMENTS_SECRET_LAB_ASAAS_NEXT" ]
+    refs.unshift("PAYMENTS_SECRET_LAB_ASAAS") if input.fetch("overlap")
+    account.update!(webhook_secret_refs: refs)
+    true
+  when "rotate_signing"
+    product.update!(signing_secret_ref: "PAYMENTS_SECRET_LAB_LABS_NEXT")
+    true
   when "private_destination"
     product.update!(destination_url: "https://127.0.0.1/webhooks/payments")
     true

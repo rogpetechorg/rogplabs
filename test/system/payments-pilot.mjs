@@ -20,7 +20,8 @@ const pg = process.env.LAB_POSTGRES_BIN;
 const ruby = process.env.LAB_RUBY_BIN;
 const timeoutId = randomUUID();
 const randomSecret = () => randomBytes(32).toString('hex');
-const secrets = { asaas: randomSecret(), labs: randomSecret(), another: randomSecret() };
+const secrets = { asaas: randomSecret(), alt: randomSecret(), asaasNext: randomSecret(),
+  labs: randomSecret(), labsNext: randomSecret(), another: randomSecret() };
 const log = [];
 let pgRunning = false, rails, runner, lab, app, base;
 
@@ -83,7 +84,9 @@ try {
     RAILS_ENV: 'development', LANG: 'C.UTF-8',
     PAYMENTS_DATABASE_URL: `postgresql://127.0.0.1:${pgPort}/payments_pilot`,
     PAYMENTS_TEST_DATABASE_URL: `postgresql://127.0.0.1:${pgPort}/payments_pilot_test`,
-    PAYMENTS_SECRET_LAB_ASAAS: secrets.asaas,
+    PAYMENTS_SECRET_LAB_ASAAS: secrets.asaas, PAYMENTS_SECRET_LAB_ASAAS_ALT: secrets.alt,
+    PAYMENTS_SECRET_LAB_ASAAS_NEXT: secrets.asaasNext, PAYMENTS_SECRET_LAB_LABS_NEXT: secrets.labsNext,
+    PAYMENTS_ENABLE_ASAAS_SANDBOX: '0', PAYMENTS_ENABLE_ASAAS_PRODUCTION: '0', PAYMENTS_ENABLE_REVERSAL_EXECUTION: '0',
     PAYMENTS_SECRET_LAB_LABS: secrets.labs, PAYMENTS_SECRET_LAB_ANOTHER: secrets.another,
     PAYMENTS_KEY_CUSTOMER_DIGEST: randomSecret(), PAYMENTS_REQUEST_LOGS: '1',
     PAYMENTS_OIDC_ISSUER: 'https://identity.example.test', PAYMENTS_OIDC_AUDIENCE: 'payments-pilot',
@@ -134,13 +137,33 @@ end
     return readFixture();
   }
 
-  let loseReply = '';
+  let loseReply = '', switchBeforeIssue = '', wrongRead = '', blindProof = '';
+  let switchReply;
+  const submissions = [], proofCalls = [];
   lab = await setup({
-    env: { PAYMENTS_ENABLED: 'true', PAYMENTS_BASE_URL: railsUrl, PAYMENTS_TOKEN: tokens.labs, PAYMENTS_WEBHOOK_SECRET: secrets.labs },
+    env: { PAYMENTS_ENABLED: 'true', PAYMENTS_BASE_URL: railsUrl, PAYMENTS_TOKEN: tokens.labs, PAYMENTS_WEBHOOK_SECRET: secrets.labs,
+      PAYMENTS_EXPECTED_PRODUCT_REF: 'labs', PAYMENTS_EXPECTED_ENVIRONMENT: 'development', PAYMENTS_EXPECTED_ACCOUNT_REF: 'lab' },
     async handle(url, init) {
       if (!url.startsWith(`${railsUrl}/`)) return null;
+      const path = new URL(url).pathname;
+      if (path.endsWith('/verify')) {
+        const payload = JSON.parse(init.body);
+        proofCalls.push({ id: payload.order_id, key: init.headers['idempotency-key'], body: init.body });
+        if (payload.order_id === blindProof) return new Response(null, { status: 404 });
+      }
+      if (init.method === 'POST' && path === '/v1/charges') {
+        const data = JSON.parse(init.body);
+        submissions.push({ id: data.order_id, key: init.headers['idempotency-key'], body: init.body });
+        if (data.order_id === switchBeforeIssue) await fixtureCall('bind', { alternate: true });
+        const response = await fetch(url, init);
+        if (data.order_id === switchBeforeIssue) switchReply = response.status;
+        if (data.order_id === loseReply) throw new Error('Resposta descartada pelo teste');
+        return response;
+      }
       const response = await fetch(url, init);
-      if (init.method === 'POST' && JSON.parse(init.body).order_id === loseReply) throw new Error('Resposta descartada pelo teste');
+      if (wrongRead && path === `/v1/charges/${wrongRead}` && response.ok) {
+        return Response.json({ ...await response.json(), account_ref: 'lab-alt' });
+      }
       return response;
     },
   });
@@ -167,16 +190,16 @@ end
     const info = await persisted(order);
     await fixtureCall('transition', { id: order.id, status, attrs });
     const event = randomUUID();
-    const reply = await post(railsUrl, '/webhooks/asaas/lab', {
+    const reply = await post(railsUrl, `/webhooks/asaas/${info.account}`, {
       id: event, event: `PAYMENT_${eventType}`, payment: { id: info.provider_id, externalReference: info.reference, value: 99 },
-    }, { 'asaas-access-token': secrets.asaas });
+    }, { 'asaas-access-token': info.account === 'lab-alt' ? secrets.alt : secrets.asaas });
     assert.equal(reply.status, 204);
     assert.equal((await fixtureCall('incoming', { event })).state, expected);
     return persisted(order);
   }
-  async function restart(enabled) {
+  async function restart(enabled, overrides = {}) {
     await new Promise(resolve => app.server.close(resolve));
-    app = await createApp({ root: lab.dir, dataDir: join(lab.dir, 'data'), config: { ...lab.config, PAYMENTS_ENABLED: String(enabled) }, request: lab.request });
+    app = await createApp({ root: lab.dir, dataDir: join(lab.dir, 'data'), config: { ...lab.config, PAYMENTS_ENABLED: String(enabled), ...overrides }, request: lab.request });
     await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve));
     base = `http://127.0.0.1:${app.server.address().port}`;
   }
@@ -229,7 +252,7 @@ end
   loseReply = parallel.id;
   const uncertain = await place(parallel, { email: 'timeout@example.test' });
   assert.equal(uncertain.status, 202);
-  assert.equal((await uncertain.json()).estado, 'processando');
+  assert.equal((await uncertain.json()).estado, 'em_revisao');
   const attempt = await persisted(parallel);
   assert.equal(attempt.status, 'reconciliation_required');
   assert.equal((await fixtureCall('reconcile', { id: parallel.id })).charge_id, attempt.charge);
@@ -262,11 +285,11 @@ end
   assert.equal(received.deliveries.length, 1);
   assert.equal(received.ledger.receipt, 1);
   await until(() => lab.asaas.mails.filter(m => m.subscriber_email === buyer.email).length === 1);
-  // Rails coalesces fulfillment. Exercise a separate received notification as a v1 fixture.
+  // Um evento adiantado precisa esperar a leitura alcançar sua sequência.
   const cardConfirmed = (await persisted(card)).deliveries[0].body;
   const secondNotification = { ...cardConfirmed, event_id: randomUUID(), sequence: 2, type: 'charge.received' };
   const [accepted] = await Promise.all([webhook(secondNotification), get(card)]);
-  assert.equal(accepted.status, 204);
+  assert.equal(accepted.status, 503);
   assert.deepEqual(await effects(card), { mail: 1, conversion: 1 });
   casePassed('04', 'Falha após gravar evento, restart, GET e webhook paralelo; uma concessão, intenção e conversão');
 
@@ -449,6 +472,78 @@ end
     assert.ok(!inspected.includes(marker), 'Dado sensível presente em evidência de operação');
   }
   casePassed('10', 'Gratuito fora do Payments e saídas operacionais sem documento, posse, credencial ou instruções Pix');
+  await restart(true);
+  const oldAccount = key(), swapped = key();
+  assert.equal((await place(oldAccount, { email: 'old-account@example.test' })).status, 201);
+  const oldCharge = await persisted(oldAccount);
+
+  switchBeforeIssue = swapped.id;
+  const beforeSwap = await fixtureCall('inspect');
+  assert.equal((await place(swapped, { email: 'swapped@example.test', expected_account_ref: 'lab-alt' })).status, 202);
+  assert.equal(switchReply, 409);
+  assert.equal(JSON.parse(submissions.find(entry => entry.id === swapped.id).body).expected_account_ref, 'lab');
+  assert.deepEqual(await fixtureCall('inspect'), beforeSwap);
+  assert.equal(await orderState(swapped), 'em_revisao');
+  assert.deepEqual(await grants('swapped@example.test'), {});
+  const wrongPreflight = key();
+  assert.equal((await place(wrongPreflight, { email: 'preflight@example.test' })).status, 202);
+  assert.equal(await orderState(wrongPreflight), 'em_revisao');
+  assert.equal(submissions.some(entry => entry.id === wrongPreflight.id), false);
+
+  const stillOld = await transition(oldAccount, 'RECEIVED');
+  const staleToken = tokens.labs;
+  const nextToken = await fixtureCall('rotate_token');
+  const readOldCharge = token => fetch(`${railsUrl}/v1/charges/${oldAccount.id}`, { headers: credentials(token) });
+  assert.equal((await readOldCharge(staleToken)).status, 200);
+  assert.equal((await readOldCharge(nextToken)).status, 200);
+  await restart(true, { PAYMENTS_TOKEN: nextToken, PAYMENTS_WEBHOOK_SECRET: secrets.labsNext, PAYMENTS_EXPECTED_ACCOUNT_REF: 'lab-alt' });
+  await fixtureCall('revoke_token');
+  assert.equal((await readOldCharge(staleToken)).status, 401);
+  assert.equal((await readOldCharge(nextToken)).status, 200);
+  assert.equal((await webhook(stillOld.deliveries[0].body)).status, 401);
+  await fixtureCall('rotate_signing');
+  assert.equal((await relay(oldAccount, 1)).state, 'delivered');
+  assert.equal((await persisted(oldAccount)).charge, oldCharge.charge);
+  assert.equal((await persisted(oldAccount)).account, 'lab');
+  assert.equal((await grants('old-account@example.test'))['kit-teste'].origem, oldAccount.id);
+  assert.equal((await webhook(stillOld.deliveries[0].body, secrets.labsNext)).status, 204);
+  assert.deepEqual(await effects(oldAccount), { mail: 1, conversion: 1 });
+
+  await fixtureCall('bind', { alternate: false });
+  await restart(true, { PAYMENTS_TOKEN: nextToken, PAYMENTS_WEBHOOK_SECRET: secrets.labsNext });
+  const uncertainAccount = key();
+  loseReply = uncertainAccount.id;
+  assert.equal((await place(uncertainAccount, { email: 'wrong-get@example.test' })).status, 202);
+  const wrongEvent = (await transition(uncertainAccount, 'RECEIVED')).deliveries[0].body;
+  blindProof = uncertainAccount.id;
+  assert.equal((await webhook(wrongEvent, secrets.labsNext)).status, 503);
+  assert.equal((await app.storage.get('orders', uncertainAccount.id)).chargeId, undefined);
+  assert.deepEqual(await grants('wrong-get@example.test'), {});
+  blindProof = '';
+  wrongRead = uncertainAccount.id;
+  assert.equal(await orderState(uncertainAccount), 'em_revisao');
+  assert.equal((await webhook(wrongEvent, secrets.labsNext)).status, 422);
+  assert.deepEqual(await grants('wrong-get@example.test'), {});
+  assert.equal((await app.storage.get('orders', uncertainAccount.id)).chargeId, undefined);
+  assert.equal(submissions.filter(entry => entry.id === uncertainAccount.id).length, 1);
+  const attemptBody = submissions.find(entry => entry.id === uncertainAccount.id);
+  assert.ok(proofCalls.some(entry => JSON.stringify(entry) === JSON.stringify(attemptBody)));
+  wrongRead = '';
+  assert.equal((await relay(uncertainAccount, 1)).state, 'delivered');
+  assert.equal((await grants('wrong-get@example.test'))['kit-teste'].origem, uncertainAccount.id);
+  assert.deepEqual(await effects(uncertainAccount), { mail: 1, conversion: 1 });
+  const providerNotice = token => post(railsUrl, '/webhooks/asaas/lab', {
+    id: randomUUID(), event: 'PAYMENT_RECEIVED',
+    payment: { id: oldCharge.provider_id, externalReference: oldCharge.reference, value: 99 },
+  }, { 'asaas-access-token': token });
+  await fixtureCall('rotate_inbound', { overlap: true });
+  assert.equal((await providerNotice(secrets.asaas)).status, 204);
+  assert.equal((await providerNotice(secrets.asaasNext)).status, 204);
+  await fixtureCall('rotate_inbound', { overlap: false });
+  assert.equal((await providerNotice(secrets.asaas)).status, 401);
+  assert.equal((await providerNotice(secrets.asaasNext)).status, 204);
+  casePassed('CONTA', 'Troca no POST, preflight, prova original e GET divergente bloqueados; rotações e pedido antigo preservados');
+
   process.stdout.write(`Payments revisão ${revision}, SHA-256 ${paymentsDigest}\nContagens Rails labs ${JSON.stringify(before)}\n`);
 } catch (error) {
   const redactedLog = log.join('\n').replace(/[a-f0-9]{64}/g, '[omitido]');

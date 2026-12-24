@@ -7,6 +7,20 @@ import { createLocks } from '../../lib/locks.mjs';
 import { setup, post } from '../support.mjs';
 
 const signing = randomBytes(32).toString('hex');
+const payOrigin = 'http://127.0.0.1:3100';
+const payIdentity = { origin: payOrigin, productRef: 'labs', environment: 'development', accountRef: 'lab' };
+const payEnv = {
+  PAYMENTS_BASE_URL: payOrigin, PAYMENTS_TOKEN: 'fixture', PAYMENTS_WEBHOOK_SECRET: signing,
+  PAYMENTS_EXPECTED_PRODUCT_REF: 'labs', PAYMENTS_EXPECTED_ENVIRONMENT: 'development', PAYMENTS_EXPECTED_ACCOUNT_REF: 'lab',
+};
+const accountReply = () => Response.json({ product_ref: 'labs', environment: 'development', account_ref: 'lab', available: true });
+function signedEvent(lab, fields) {
+  const raw = JSON.stringify({ ...fields, version: 1, event_id: randomUUID(), occurred_at: new Date().toISOString() });
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const signature = `v1=${createHmac('sha256', signing).update(`${timestamp}.`).update(raw).digest('hex')}`;
+  return fetch(`${lab.base}/webhooks/payments`, { method: 'POST', body: raw,
+    headers: { 'content-type': 'application/json', 'x-payments-timestamp': timestamp, 'x-payments-signature': signature } });
+}
 const buyer = { produto: 'kit-teste', nome: 'Comprador Fictício', email: 'piloto@example.test', cpfCnpj: '529.982.247-25', metodo: 'pix', aceite: true };
 
 test('assinatura Payments usa bytes originais e aceita os limites inclusivos da janela', () => {
@@ -24,16 +38,22 @@ test('Payments grava a rota antes do envio e consulta a mesma cobrança após pe
   const id = randomUUID();
   const secret = randomBytes(32).toString('hex');
   const headers = { 'x-idempotency-key': id, 'x-pedido-segredo': secret };
-  const charge = { charge_id: 'chg_local', order_id: id, sequence: 0, status: 'pending', amount_cents: 3900, currency: 'BRL' };
+  const charge = { charge_id: 'chg_local', order_id: id, sequence: 0, status: 'pending', amount_cents: 3900, currency: 'BRL', account_ref: 'lab' };
   let submissions = 0, lab;
   lab = await setup({
-    env: { PAYMENTS_ENABLED: 'true', PAYMENTS_BASE_URL: 'http://127.0.0.1:3100', PAYMENTS_TOKEN: 'fixture', PAYMENTS_WEBHOOK_SECRET: signing },
+    env: { ...payEnv, PAYMENTS_ENABLED: 'true' },
     async handle(url, init) {
-      if (!url.startsWith('http://127.0.0.1:3100/')) return null;
+      if (!url.startsWith(`${payOrigin}/`)) return null;
       const current = await lab.app.storage.get('orders', id);
       assert.equal(current.emissor, 'payments');
       assert.equal(current.valor, charge.amount_cents);
       if (init.method === 'PUT') return Response.json({ customer_ref: current.customerRef, status: 'linked' }, { status: 201 });
+      if (url.endsWith('/v1/account')) return accountReply();
+      if (url.endsWith('/verify')) {
+        assert.equal(init.headers['idempotency-key'], current.paymentAttempt.key);
+        assert.deepEqual(JSON.parse(init.body), current.paymentAttempt.body);
+        return Response.json({ attempt_verified: true, order_id: id, charge_id: charge.charge_id, account_ref: 'lab' });
+      }
       if (init.method === 'POST') {
         submissions++;
         assert.equal(current.chargeAttempted, true);
@@ -74,15 +94,16 @@ test('vínculo de cliente em processamento devolve posse e repete apenas com aut
   const id = randomUUID();
   let links = 0, charges = 0;
   const lab = await setup({
-    env: { PAYMENTS_ENABLED: 'true', PAYMENTS_BASE_URL: 'http://127.0.0.1:3100', PAYMENTS_TOKEN: 'fixture', PAYMENTS_WEBHOOK_SECRET: signing },
+    env: { ...payEnv, PAYMENTS_ENABLED: 'true' },
     async handle(url, init) {
-      if (!url.startsWith('http://127.0.0.1:3100/')) return null;
+      if (!url.startsWith(`${payOrigin}/`)) return null;
+      if (url.endsWith('/v1/account')) return accountReply();
       if (init.method === 'PUT') {
         const status = ++links === 1 ? 202 : 200;
         return Response.json({ customer_ref: url.split('/').at(-1), status: status === 202 ? 'processing' : 'linked' }, { status });
       }
       charges++;
-      return Response.json({ charge_id: 'chg_pending', order_id: id, sequence: 0, status: 'pending', amount_cents: 3900, currency: 'BRL' }, { status: 201 });
+      return Response.json({ charge_id: 'chg_pending', order_id: id, sequence: 0, status: 'pending', amount_cents: 3900, currency: 'BRL', account_ref: 'lab' }, { status: 201 });
     },
   });
   t.after(lab.close);
@@ -122,10 +143,10 @@ test('contestação suspende só a compra afetada e exige GET atual para reativa
   const identity = { charge_id: 'chg_dispute', order_id: id, amount_cents: 3900, currency: 'BRL' };
   let upstream;
   const lab = await setup({
-    env: { PAYMENTS_BASE_URL: 'http://127.0.0.1:3100', PAYMENTS_TOKEN: 'fixture', PAYMENTS_WEBHOOK_SECRET: signing },
+    env: payEnv,
     async handle(url) {
-      if (!url.startsWith('http://127.0.0.1:3100/')) return null;
-      return Response.json({ ...identity, ...upstream });
+      if (!url.startsWith(`${payOrigin}/`)) return null;
+      return Response.json({ ...identity, account_ref: 'lab', ...upstream });
     },
   });
   t.after(lab.close);
@@ -134,16 +155,12 @@ test('contestação suspende só a compra afetada e exige GET atual para reativa
   await grants.grant(buyer.email, buyer.produto, independent);
   await lab.app.storage.create('orders', {
     id, emissor: 'payments', estado: 'pago', valor: 3900, email: buyer.email, produto: buyer.produto, paidAt: new Date().toISOString(),
-    chargeId: identity.charge_id, paymentSequence: 1, paymentStatus: 'confirmed', refundedCents: 500,
+    chargeId: identity.charge_id, paymentSequence: 1, paymentStatus: 'confirmed', refundedCents: 500, chargeAttempted: true,
+    paymentIdentity: payIdentity, paymentAttempt: { key: `rogplabs-${id}`, body: { order_id: id, expected_account_ref: 'lab' } },
   });
-  const send = (status, sequence, total = 500) => {
-    const raw = JSON.stringify({ ...identity, version: 1, sequence, event_id: randomUUID(), type: `charge.${status}`,
-      refunded_amount_cents: total, occurred_at: new Date().toISOString() });
-    const timestamp = String(Math.floor(Date.now() / 1000));
-    const signature = `v1=${createHmac('sha256', signing).update(`${timestamp}.`).update(raw).digest('hex')}`;
-    return fetch(`${lab.base}/webhooks/payments`, { method: 'POST', body: raw,
-      headers: { 'content-type': 'application/json', 'x-payments-timestamp': timestamp, 'x-payments-signature': signature } });
-  };
+  const send = (status, sequence, total = 500) => signedEvent(lab, {
+    ...identity, sequence, type: `charge.${status}`, refunded_amount_cents: total,
+  });
   const purchase = () => lab.app.storage.get('orders', id);
   const entitlement = async () => (await grants.get(buyer.email)).produtos[buyer.produto];
   assert.equal((await send('disputed', 2)).status, 204);
@@ -169,4 +186,125 @@ test('contestação suspende só a compra afetada e exige GET atual para reativa
   assert.equal((await purchase()).estado, 'estornado');
   assert.equal((await entitlement()).origem, independent);
   assert.equal((await entitlement()).adicionais, undefined);
+});
+
+test('troca de vínculo entre leitura e POST mantém o pedido em revisão', async t => {
+  const id = randomUUID();
+  const secret = randomBytes(32).toString('hex');
+  let submitted, accountChecks = 0;
+  const lab = await setup({
+    env: { ...payEnv, PAYMENTS_ENABLED: 'true' },
+    async handle(url, init) {
+      if (!url.startsWith(`${payOrigin}/`)) return null;
+      if (url.endsWith('/v1/account')) {
+        accountChecks++;
+        return Response.json({ product_ref: 'labs', environment: 'development', account_ref: 'lab', available: true });
+      }
+      if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), status: 'linked' }, { status: 201 });
+      if (init.method === 'POST') {
+        submitted = JSON.parse(init.body);
+        if (submitted.expected_account_ref === 'lab') return Response.json({ code: 'account_mismatch' }, { status: 409 });
+      }
+      return Response.json({ charge_id: 'chg_unexpected', order_id: id, sequence: 1, status: 'received',
+        amount_cents: 3900, currency: 'BRL', account_ref: 'lab-alt' }, { status: 201 });
+    },
+  });
+  t.after(lab.close);
+  const response = await post(lab.base, '/api/pedidos', buyer, { 'x-idempotency-key': id, 'x-pedido-segredo': secret });
+  assert.equal(response.status, 202);
+  assert.equal((await response.json()).estado, 'em_revisao');
+  assert.equal(submitted.expected_account_ref, 'lab');
+  assert.equal(accountChecks, 1);
+  assert.deepEqual(await lab.app.storage.all('grants'), []);
+});
+
+test('prova com conta divergente e GET com outro ID mantêm a tentativa isolada', async t => {
+  const id = randomUUID(), secret = randomBytes(32).toString('hex'), key = `rogplabs-${id}`;
+  const charge = { charge_id: 'chg_verified', order_id: id, sequence: 1, status: 'received',
+    amount_cents: 3900, currency: 'BRL', account_ref: 'lab' };
+  let wrongProof = true, submits = 0, reads = 0;
+  const lab = await setup({
+    env: { ...payEnv, PAYMENTS_ENABLED: 'true' },
+    async handle(url, init) {
+      if (!url.startsWith(`${payOrigin}/`)) return null;
+      if (url.endsWith('/v1/account')) return accountReply();
+      if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), status: 'linked' });
+      if (url.endsWith('/verify')) {
+        assert.equal(init.headers['idempotency-key'], key);
+        assert.equal(JSON.parse(init.body).expected_account_ref, 'lab');
+        return Response.json({ ...charge, attempt_verified: true, account_ref: wrongProof ? 'lab-alt' : 'lab' });
+      }
+      if (init.method === 'POST') {
+        submits++;
+        throw new Error('resposta perdida');
+      }
+      reads++;
+      return Response.json({ ...charge, charge_id: 'chg_other' });
+    },
+  });
+  t.after(lab.close);
+  const headers = { 'x-idempotency-key': id, 'x-pedido-segredo': secret };
+  assert.equal((await post(lab.base, '/api/pedidos', buyer, headers)).status, 202);
+  assert.equal((await (await post(lab.base, '/api/pedidos', buyer, headers)).json()).estado, 'em_revisao');
+  assert.equal(reads, 0);
+  wrongProof = false;
+  assert.equal((await (await post(lab.base, '/api/pedidos', buyer, headers)).json()).estado, 'em_revisao');
+  assert.equal(reads, 1);
+  assert.equal(submits, 1);
+  assert.equal((await lab.app.storage.get('orders', id)).chargeId, undefined);
+  assert.deepEqual(await lab.app.storage.all('grants'), []);
+});
+
+test('pedido anterior sem vínculo comprovado suspende acesso e nunca adota a configuração atual', async t => {
+  const id = randomUUID();
+  const identity = { charge_id: 'chg_legacy', order_id: id, amount_cents: 3900, currency: 'BRL' };
+  let reads = 0;
+  const lab = await setup({
+    env: payEnv,
+    async handle(url) {
+      if (!url.startsWith(`${payOrigin}/`)) return null;
+      reads++;
+      return Response.json({ ...identity, account_ref: 'lab', status: 'received', sequence: 3 });
+    },
+  });
+  t.after(lab.close);
+  const grants = createGrants({ store: lab.app.storage, locked: createLocks() });
+  await grants.grant(buyer.email, buyer.produto, id);
+  await lab.app.storage.create('orders', {
+    id, emissor: 'payments', estado: 'pago', valor: 3900, email: buyer.email, produto: buyer.produto, paidAt: new Date().toISOString(),
+    chargeId: identity.charge_id, paymentSequence: 1, paymentStatus: 'confirmed',
+  });
+  assert.equal((await signedEvent(lab, { ...identity, sequence: 2, type: 'charge.disputed' })).status, 204);
+  assert.equal((await signedEvent(lab, { ...identity, sequence: 2, type: 'charge.disputed' })).status, 204);
+  assert.equal((await signedEvent(lab, { ...identity, sequence: 3, type: 'charge.received' })).status, 503);
+  assert.equal(reads, 0);
+  const order = await lab.app.storage.get('orders', id);
+  assert.equal(order.estado, 'em_revisao');
+  assert.equal(order.paymentIdentity, undefined);
+  assert.equal(order.chargeId, identity.charge_id);
+  assert.equal(await grants.has(buyer.email, buyer.produto), false);
+  assert.equal((await signedEvent(lab, { ...identity, sequence: 4, type: 'charge.refunded', refunded_amount_cents: 3900 })).status, 204);
+  assert.equal((await lab.app.storage.get('orders', id)).estado, 'estornado');
+});
+
+test('preflight falha fechado para produto, ambiente ou disponibilidade divergentes', async t => {
+  let profile, writes = 0;
+  const lab = await setup({
+    env: { ...payEnv, PAYMENTS_ENABLED: 'true' },
+    async handle(url) {
+      if (!url.startsWith(`${payOrigin}/`)) return null;
+      if (url.endsWith('/v1/account')) return Response.json(profile);
+      writes++;
+      return Response.json({}, { status: 422 });
+    },
+  });
+  t.after(lab.close);
+  for (const mismatch of [{ product_ref: 'outro' }, { environment: 'sandbox' }, { available: false }]) {
+    profile = { product_ref: 'labs', environment: 'development', account_ref: 'lab', available: true, ...mismatch };
+    const response = await post(lab.base, '/api/pedidos', buyer, { 'x-idempotency-key': randomUUID() });
+    assert.equal(response.status, 202);
+    assert.equal((await response.json()).estado, 'em_revisao');
+  }
+  assert.equal(writes, 0);
+  assert.deepEqual(await lab.app.storage.all('grants'), []);
 });

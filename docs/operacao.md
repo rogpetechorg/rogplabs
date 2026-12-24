@@ -35,6 +35,7 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 | `ASAAS_API_KEY`, `ASAAS_BASE_URL`, `ASAAS_WEBHOOK_TOKEN` | Pagamentos. Gravadas por `pnpm labs asaas conectar` |
 | `PAYMENTS_ENABLED` | Use `true` para encaminhar novos pedidos pagos ao rogp-payments. O padrão é desligado. |
 | `PAYMENTS_BASE_URL`, `PAYMENTS_TOKEN`, `PAYMENTS_WEBHOOK_SECRET` | Origem do Payments, credencial de produto com `customers:write`, `charges:create` e `charges:read`, e segredo exclusivo do webhook da marca e ambiente. Use HTTPS fora do loopback. |
+| `PAYMENTS_EXPECTED_PRODUCT_REF`, `PAYMENTS_EXPECTED_ENVIRONMENT`, `PAYMENTS_EXPECTED_ACCOUNT_REF` | Produto, ambiente e conta recebedora autorizados no Payments para a nova coorte. Defina no servidor depois do aceite da conta. |
 | `RECURSOS_RASCUNHOS` | `true` mostra e vende rascunhos (homologação). Fora da produção com Asaas sandbox já é o padrão |
 | `CRM_BASE_URL`, `CRM_API_KEY` | Twenty CRM de produção (contatos e fila). Ignoradas fora da produção |
 | `CRM_STAGE_BASE_URL`, `CRM_STAGE_API_KEY` | Twenty de homologação. Fora da produção, só estas valem; vazias, o CRM fica desligado |
@@ -46,19 +47,37 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 
 ## Piloto do Payments
 
-O rogpLabs reserva o pedido antes da emissão e grava o emissor junto com o valor,
-o método, a versão do catálogo, a origem e a referência opaca do cliente.
-O código de posse que o checkout guarda antes do POST também autentica a
-repetição da compra quando a resposta se perde. A consulta continua protegida
-pelo mesmo código. O documento é enviado apenas no PUT de vínculo e fica fora
-dos registros locais do rogpLabs.
+Mantenha `PAYMENTS_ENABLED=false` durante a preparação. Registre a conta
+recebedora aprovada no Payments e confirme `product_ref`, `environment`,
+`account_ref`, `available` e os escopos com `GET /v1/account` no
+ambiente autorizado. Configure os três valores esperados na tabela acima
+pelo canal de operação e entregue token e segredo por referência. Só
+ative a coorte aprovada depois da prova de compra, conciliação e retorno.
+
+O rogpLabs grava emissor, produto, ambiente, conta esperada, origem do
+Payments e a chave e o corpo do POST antes de emitir. Ele confere novamente
+a conta antes de vincular o cliente e envia `expected_account_ref` no POST.
+O servidor retorna o pedido à revisão se o vínculo mudar entre a leitura e
+a emissão. O cliente guarda o código de posse para consultar o pedido e
+acompanhá-lo após perda de resposta. O documento segue exclusivamente no
+PUT de vínculo e fica fora dos registros do rogpLabs.
 
 Cadastre `/webhooks/payments` como destino autorizado do produto no Payments.
 Para reverter a coorte, defina `PAYMENTS_ENABLED=false` e reinicie o rogpLabs.
 Mantenha os dois emissores configurados enquanto houver pedidos de ambos.
-Cada pedido mantém seu emissor para consultas, confirmações e estornos.
-Pedidos históricos sem o campo seguem pelo Asaas. Gratuitos seguem direto
-para o acesso.
+Cada pedido mantém emissor, origem e conta para consultas, confirmações
+e estornos, mesmo após troca de configuração ou credencial. Registros
+Payments anteriores sem essa identidade exigem revisão manual com a prova
+da operação original. Suspensão e estorno assinados de cobrança já
+identificada continuam aplicáveis. Pedidos históricos sem emissor
+seguem pelo Asaas. Gratuitos seguem direto para o acesso.
+
+Depois do marcador de envio, repetir o pedido apenas consulta. Sem ID
+comprovado, a consulta começa por `POST /v1/charges/{order_id}/verify`
+com a mesma chave idempotente e o corpo gravado. O GET deve concordar
+com a conta e com o ID da prova ou do vínculo local. Resposta ausente,
+divergente ou não conclusiva mantém o pedido em revisão. Uma notificação
+assinada sem conta só libera ou restaura após GET conciliado.
 
 O webhook e a consulta usam a sequência da cobrança para aplicar a mesma
 transição. A confirmação inicial cria uma concessão, uma intenção de e-mail e
@@ -83,14 +102,14 @@ do Listmonk for inconclusiva, verifique a entrega antes de qualquer novo envio.
 O piloto conserva a tentativa para revisão, pois o endpoint transacional usado
 pela loja não oferece confirmação idempotente.
 
-Para executar LAB-01 a LAB-10, indique o checkout do Payments e os diretórios
+Para executar LAB-01 a LAB-10 e a regressão de conta e rotação, indique o checkout do Payments e os diretórios
 dos executáveis PostgreSQL e Ruby com as gems do Payments já instaladas.
 O teste cria uma cópia temporária do serviço, um banco descartável e contas
 fictícias. Usa apenas loopback e registra as entregas de e-mail em memória.
 
 ```sh
 LAB_PAYMENTS_SOURCE=/caminho/rogp-payments \
-LAB_PAYMENTS_REVISION=a69200a \
+LAB_PAYMENTS_REVISION=4f31a53 \
 LAB_POSTGRES_BIN=/caminho/postgresql/bin \
 LAB_RUBY_BIN=/caminho/ruby/bin \
 node test/system/payments-pilot.mjs

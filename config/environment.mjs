@@ -41,6 +41,9 @@ export function loadConfig(env = process.env) {
       baseUrl: env.PAYMENTS_BASE_URL || '',
       token: env.PAYMENTS_TOKEN || '',
       webhookSecret: env.PAYMENTS_WEBHOOK_SECRET || '',
+      productRef: env.PAYMENTS_EXPECTED_PRODUCT_REF || '',
+      environment: env.PAYMENTS_EXPECTED_ENVIRONMENT || '',
+      accountRef: env.PAYMENTS_EXPECTED_ACCOUNT_REF || '',
     },
     mail: {
       baseUrl: (env.ACCESS_MAIL_BASE_URL || '').replace(/\/$/, ''),

@@ -10,6 +10,18 @@ const paid = new Set(['confirmed', 'received']);
 const held = new Set(['canceled', 'disputed']);
 const open = new Set(['pending', 'overdue']);
 const chargeId = /^chg_[A-Za-z0-9_-]{1,120}$/;
+const restrictive = new Set(['disputed', 'canceled', 'refunded']);
+
+function hasIdentity(order) {
+  const identity = order.paymentIdentity;
+  const attempt = order.paymentAttempt;
+  return Boolean(identity?.accountRef && identity.productRef && identity.environment && identity.origin &&
+    attempt?.key && attempt.body?.expected_account_ref === identity.accountRef && attempt.body.order_id === order.id);
+}
+
+function accountMatches(order, data) {
+  return hasIdentity(order) && data?.account_ref === order.paymentIdentity.accountRef;
+}
 
 function matches(order, data) {
   if (!data || order.id !== data.order_id || order.valor !== data.amount_cents || data.currency !== 'BRL' ||
@@ -56,6 +68,9 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
   // Estado, sequência e efeitos são um único registro. A reaplicação após falha usa as mesmas chaves.
   async function finish(order) {
     if (!order.paymentEffect) return order;
+    if (order.paymentEffect !== 'revogar' && (!hasIdentity(order) || !chargeId.test(order.chargeId ?? '') || order.paymentReview)) {
+      return hasIdentity(order) ? order : review(order, 'identidade_ausente');
+    }
     if (order.paymentEffect === 'restaurar') await grants.grant(order.email, order.produto, order.id);
     else if (order.paymentEffect === 'conceder') {
       await grants.grant(order.email, order.produto, order.id);
@@ -67,20 +82,21 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
     return save({ ...order, paymentEffect: undefined });
   }
 
-  async function flagReview(order, data) {
+  async function review(order, reason, binding = {}) {
+    await audit(order, reason);
     return save({
-      ...order, estado: order.paidAt ? order.estado : 'em_revisao', paymentReview: true, paymentIssue: 'conciliacao_pendente',
-      chargeId: order.chargeId ?? data.charge_id,
+      ...order, ...binding, estado: 'em_revisao', paymentReview: true, paymentIssue: reason,
       pix: undefined, invoiceUrl: undefined,
     });
   }
 
   async function apply(order, data, { event = false, reconciled = false } = {}) {
-    order = await finish(order);
     const { status, sequence } = data;
     if (sequence < (order.paymentSequence ?? 0) || order.paymentStatus === 'refunded') return order;
     if (event && sequence <= (order.paymentSequence ?? 0)) return order;
-    if (data.review_required && !held.has(status) && status !== 'refunded') return flagReview(order, data);
+    if (data.review_required && !restrictive.has(status)) {
+      return review(order, 'conciliacao_pendente', { chargeId: order.chargeId ?? data.charge_id });
+    }
     if (held.has(order.paymentStatus) && !held.has(status) && status !== 'refunded' &&
       (!reconciled || !paid.has(status) || sequence <= order.paymentSequence)) return order;
     if (order.paidAt && (open.has(status) || states.get(status) === 'processando' || status === 'failed')) return order;
@@ -88,8 +104,8 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
     const refunded = data.refunded_amount_cents ?? previousRefund;
     const refundConflict = refunded < previousRefund;
     if (refundConflict) {
+      if (!held.has(status)) return review(order, 'total_estornado_regressivo');
       await audit(order, 'total_estornado_regressivo');
-      if (!held.has(status)) return flagReview(order, data);
     }
     const now = new Date().toISOString();
     const activate = paid.has(status) && !order.paidAt;
@@ -110,58 +126,86 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
     }));
   }
 
-  async function read(order, expectedChargeId) {
-    if (!client) return { order, status: 0 };
+  async function read(order, event) {
+    const reject = async (reason, status = 503) => ({ order: await review(order, reason), status });
+    if (!hasIdentity(order)) return reject('identidade_ausente');
+    if (!client || client.origin !== order.paymentIdentity.origin) return reject('origem_incompativel');
+
+    let expectedId = order.chargeId;
+    if (!expectedId) {
+      if (!order.chargeAttempted) return reject('tentativa_ausente');
+      const proof = await client.verify(order.paymentAttempt);
+      if (proof.status !== 200) return reject('tentativa_nao_comprovada');
+      if (proof.data?.attempt_verified !== true || proof.data.order_id !== order.id ||
+        typeof proof.data.charge_id !== 'string' || !chargeId.test(proof.data.charge_id) ||
+        !accountMatches(order, proof.data)) return reject('prova_incompativel', 422);
+      expectedId = proof.data.charge_id;
+    }
+    if (event && event.charge_id !== expectedId) return reject('cobranca_incompativel', 422);
+
     const { status, data } = await client.charge(order.id);
-    if (status !== 200) {
-      if (status === 404 && order.chargeAttempted && !order.chargeId) {
-        order = await save({ ...order, paymentIssue: 'emissao_nao_encontrada' });
-      }
-      return { order, status };
-    }
-    if (!matches(order, data)) { await audit(order, 'consulta_incompativel'); return { order, status: 422 }; }
-    if (expectedChargeId && data.charge_id !== expectedChargeId) {
-      await audit(order, 'cobranca_incompativel');
-      return { order, status: 422 };
-    }
+    if (status !== 200) return reject('consulta_indisponivel');
+    if (!accountMatches(order, data)) return reject('conta_incompativel', 422);
+    if (!matches(order, data) || data.charge_id !== expectedId) return reject('consulta_incompativel', 422);
+    if (event && data.sequence < event.sequence) return reject('evento_nao_conciliado');
     return { order: await apply(order, data, { reconciled: true }), status };
   }
 
   return {
-    available: Boolean(client),
-    // O controller já tem o lock do pedido. A consulta nunca repete a emissão.
+    available: Boolean(client?.identity),
+    intent(order) {
+      return {
+        paymentIdentity: client.identity,
+        paymentAttempt: {
+          key: `rogplabs-${order.id}`,
+          body: {
+            order_id: order.id, amount_cents: order.valor, currency: 'BRL',
+            method: order.metodo === 'pix' ? 'pix' : 'credit_card', customer_ref: order.customerRef, due_date: order.dueDate,
+            expected_account_ref: client.identity.accountRef,
+          },
+        },
+      };
+    },
+
+    // O pedido e a identidade do POST já existem no armazenamento protegido pelo lock.
     async issue(order, buyer) {
-      if (!client) return { order, status: 503 };
-      if (order.estado === 'falhou') return { order, status: 502 };
-      if (order.chargeId && order.estado !== 'processando') return { order, status: 200 };
-      if (order.chargeAttempted) {
+      if (order.chargeAttempted || order.chargeId) {
         const found = await read(order);
-        if (found.status === 200) return { ...found, status: found.order.estado === 'processando' ? 202 : 200 };
-        if (found.status !== 404) return { order, status: 202 };
+        return { order: found.order, status: found.status === 200 && found.order.estado !== 'processando' ? 200 : 202 };
+      }
+      if (!hasIdentity(order)) return { order: await review(order, 'identidade_ausente'), status: 202 };
+      const expected = order.paymentIdentity;
+      if (!client || client.origin !== expected.origin) return { order: await review(order, 'origem_incompativel'), status: 202 };
+      const account = await client.account();
+      if (account.status !== 200 || account.data?.available !== true ||
+        account.data.account_ref !== expected.accountRef || account.data.product_ref !== expected.productRef ||
+        account.data.environment !== expected.environment) {
+        return { order: await review(order, 'conta_indisponivel_ou_divergente'), status: 202 };
       }
       if (!order.customerLinked) {
         const result = await client.customer(order.customerRef, buyer);
+        if (result.status === 202 && result.data?.customer_ref === order.customerRef && result.data.status === 'processing') {
+          return { order, status: 202 };
+        }
         if (![200, 201].includes(result.status) || result.data?.customer_ref !== order.customerRef || result.data.status !== 'linked') {
-          const rejected = [409, 422].includes(result.status);
-          order = await save({ ...order, paymentIssue: 'vinculo_cliente', ...(rejected && { estado: 'falhou' }) });
-          return { order, status: rejected ? 502 : 503 };
+          return { order: await review(order, 'vinculo_cliente'), status: 202 };
         }
         order = await save({ ...order, customerLinked: true });
       }
       order = await save({ ...order, chargeAttempted: true });
-      const { status, data } = await client.issue(order);
-      if ([200, 201, 202].includes(status) && matches(order, data)) return { order: await apply(order, data), status };
-      if ([409, 422].includes(status)) {
-        await audit(order, 'emissao_recusada');
-        return { order: await save({ ...order, estado: 'falhou', paymentIssue: 'emissao_recusada' }), status: 502 };
+      const { status, data } = await client.issue(order.paymentAttempt);
+      if ([200, 201, 202].includes(status) && matches(order, data) && accountMatches(order, data)) {
+        return { order: await apply(order, data), status };
       }
-      return { order: await save({ ...order, paymentIssue: 'emissao_incerta' }), status: 202 };
+      const reason = status === 409 && data?.code === 'account_mismatch' ? 'conta_incompativel' : 'emissao_incerta';
+      return { order: await review(order, reason), status: 202 };
     },
 
     async reconcile(id) {
       return lock(id, async () => {
-        let order = await finish(await store.get('orders', id));
-        if (!order.chargeAttempted || order.paymentStatus === 'refunded' ||
+        let order = await store.get('orders', id);
+        if (order.paymentEffect === 'revogar') order = await finish(order);
+        if ((!order.chargeAttempted && !order.chargeId) || order.paymentStatus === 'refunded' ||
           Date.now() - Date.parse(order.checkedAt || '') < 5000) return order;
         order = await save({ ...order, checkedAt: new Date().toISOString() });
         return (await read(order)).order;
@@ -170,7 +214,7 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
 
     async receive(id, input) {
       return lock(id, async () => {
-        let order = await store.get('orders', id);
+        const order = await store.get('orders', id);
         if (!owner(order)) {
           await audit({ id }, order ? 'emissor_incompativel' : 'pedido_desconhecido');
           return 422;
@@ -180,30 +224,22 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
         if (input.version !== 1 || typeof input.event_id !== 'string' || !input.event_id || input.event_id.length > 200 ||
           typeof input.occurred_at !== 'string' || !input.occurred_at.endsWith('Z') || !Number.isFinite(Date.parse(input.occurred_at)) ||
           !eventTypes.has(status) || input.type !== `charge.${status}` || input.sequence < 1 || !matches(order, data)) {
-          const reason = order.valor !== input.amount_cents || input.currency !== 'BRL' ? 'valor_ou_moeda_incompativel'
-            : order.chargeId && order.chargeId !== input.charge_id ? 'cobranca_incompativel' : 'evento_incompativel';
-          await audit(order, reason);
-          if (client) {
-            const found = await client.charge(id);
-            if (found.status === 200 && !matches(order, found.data)) await audit(order, 'consulta_incompativel');
-          }
+          await audit(order, 'evento_incompativel');
           return 422;
         }
-        order = await finish(order);
-        if (input.sequence <= (order.paymentSequence ?? 0) || input.event_id === order.paymentEventId ||
-          order.paymentStatus === 'refunded') return 204;
-        if (order.chargeId && status === 'disputed') {
+        if (input.account_ref !== undefined && !accountMatches(order, input)) {
+          await review(order, 'conta_incompativel');
+          return 422;
+        }
+        if (order.paymentStatus === 'refunded' || input.sequence < (order.paymentSequence ?? 0)) return 204;
+        if (input.sequence === order.paymentSequence && !order.paymentEffect) return 204;
+        if (order.chargeId && restrictive.has(status) && input.sequence > (order.paymentSequence ?? 0)) {
           await apply(order, data, { event: true });
           return 204;
         }
-        if (!order.chargeId || input.sequence > (order.paymentSequence ?? 0) + 1 ||
-          (held.has(order.paymentStatus) && (paid.has(status) || status === 'partially_refunded'))) {
-          const found = await read(order, input.charge_id);
-          if (found.status === 422) return 422;
-          return found.status === 200 && found.order.paymentSequence >= input.sequence ? 204 : 503;
-        }
-        await apply(order, data, { event: true });
-        return 204;
+        const found = await read(order, input);
+        if (found.status === 422) return 422;
+        return found.status === 200 && found.order.paymentSequence >= input.sequence ? 204 : 503;
       });
     },
 
