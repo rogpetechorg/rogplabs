@@ -72,13 +72,13 @@ Publicado rogpLabs com home editorial, portfólio, contato privado, SEO e índic
 
 Use o checkout descartável do SHA aprovado, com o ambiente de stage fornecido por arquivo 0600. Antes do POST, confirme que a instância de stage entrega somente no Mailpit e que o envio automático global segue desligado. O arquivo aceita exatamente `PUBLIC_ORIGIN` de stage, `NEWSLETTER_BASE_URL=https://stage.listmonk.rogpe.tech`, `NEWSLETTER_LIST_UUID=cad0f6ec-12eb-42d8-af6e-03eb96270a27`, `LISTMONK_LABS_STAGE_OPTIN_CREDENTIALS` da conta exclusiva da lista 4 e `LABS_MAILPIT_ADDRESS` com um endereço de teste inédito em `.test` ou `.invalid`.
 
-Após o deploy Games e sob o lock compartilhado, construa e valide a imagem no mesmo host. Os comandos guardam a referência da imagem no registro do build e o script de aceite usa seu ID imutável. Antes, defina `ROGP_HEAVY_LOCK` com o arquivo de lock que os outros builds e deploys do host já usam. Um arquivo diferente não protege contra execuções simultâneas.
+Após o deploy Games, construa e valide a imagem no mesmo host. Os comandos guardam a referência da imagem no registro do build e o script de aceite usa seu ID imutável. O `verify.py heavy` espera a vez na fila da máquina, a mesma do portão local. A fila é por usuário do sistema: rode com o mesmo usuário dos outros builds e deploys do host, porque outro usuário entra em outra fila e não protege contra execuções simultâneas.
 
 ```sh
-flock "$ROGP_HEAVY_LOCK" docker buildx build --load -t "rogplabs-release:$SHA" .
-flock "$ROGP_HEAVY_LOCK" sh bin/release/verify-newsletter.sh "$SHA" "$STAGE_ENV_FILE"
+python3 .rogp-orca/tools/verify.py heavy -- docker buildx build --load -t "rogplabs-release:$SHA" .
+python3 .rogp-orca/tools/verify.py heavy -- sh bin/release/verify-newsletter.sh "$SHA" "$STAGE_ENV_FILE"
 ```
 
 O aceite cria somente um contêiner sem publicação de portas e um volume novo. Confirme no Mailpit uma única mensagem para o endereço exclusivo após o POST e o replay. Abra o link no domínio de stage e confirme que a associação da lista 4 passou de pendente a confirmada. Registre SHA, ID da imagem, protocolo, ID da mensagem no Mailpit, horário e estado da associação. O recebimento de HTTP 202 registra o pedido e o replay. A entrega e o clique são provas separadas.
 
-Para a promoção, compare o ID da tag com o ID testado e use `flock "$ROGP_HEAVY_LOCK" sh bin/release/promote.sh "$SHA"` após todos os gates. A reversão para a imagem anterior verificada usa `flock "$ROGP_HEAVY_LOCK" sh bin/release/promote.sh 2d65950`. O script de promoção verifica o volume `rogplabs-production-data:/app/data` antes de atualizar a imagem e precisa ser seguido de conferência da convergência, do volume e de `/healthz`.
+Para a promoção, compare o ID da tag com o ID testado e use `python3 .rogp-orca/tools/verify.py heavy -- sh bin/release/promote.sh "$SHA"` após todos os gates. A reversão para a imagem anterior verificada usa `python3 .rogp-orca/tools/verify.py heavy -- sh bin/release/promote.sh 2d65950`. O script de promoção verifica o volume `rogplabs-production-data:/app/data` antes de atualizar a imagem e precisa ser seguido de conferência da convergência, do volume e de `/healthz`.
