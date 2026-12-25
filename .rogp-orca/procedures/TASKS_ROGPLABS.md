@@ -20,7 +20,7 @@ Quando usar: alterar `app/services/newsletter.mjs`, trocar de lista ou credencia
 
 1. Confira a lista do ambiente: produção usa a lista 6 (Caderno de protótipos) e stage usa a lista 4 com Mailpit. Stage recusa os UUIDs de produção (`docs/operacao.md`, "Newsletter").
 2. Rode `pnpm test`. Os contratos de newsletter cobrem lista ausente, efeito ambíguo, replay de recibo, credencial com escopo excessivo e DNS interno.
-3. Para a prova real em stage, siga `docs/medicao.md`, "Aceite do Caderno de protótipos no host": imagem construída e `bin/release/verify-newsletter.sh <sha> <env 0600>` executado com `python3 .rogp-orca/tools/verify.py heavy -- <comando>`, e uma única mensagem no Mailpit.
+3. Para a prova real em stage, siga `docs/medicao.md`, "Aceite do Caderno de protótipos no host": imagem construída e `bin/release/verify-newsletter.sh <sha> <env 0600>` executado com `rogp-gate heavy -- <comando>`, e uma única mensagem no Mailpit.
 4. Registre SHA, ID da imagem, protocolo, ID da mensagem, horário e estado da associação na matriz de aceite.
 
 Prova de aceite: associação na lista passou de pendente a confirmada, com a evidência acima registrada.
@@ -32,7 +32,7 @@ Quando usar: levar uma revisão revisada da `main` para produção, sempre com a
 
 1. Rode `pnpm run check:all` no commit revisado.
 2. No host de deploy, construa `rogplabs-release:<sha>` e valide-a no ambiente isolado (`docs/operacao.md`, "Publicação").
-3. Compare o ID da tag com o ID testado e rode `python3 .rogp-orca/tools/verify.py heavy -- sh bin/release/promote.sh <sha>`, como em `docs/medicao.md`.
+3. Compare o ID da tag com o ID testado e rode `rogp-gate heavy -- sh bin/release/promote.sh <sha>`, como em `docs/medicao.md`.
 4. Confira a convergência do serviço, o volume `rogplabs-production-data:/app/data`, `/healthz`, o contato e os eventos. Registre a imagem anterior para rollback (`docs/medicao.md`, "Runtime e reversão").
 
 Prova de aceite: serviço convergido na imagem testada, `/healthz` 200 e rollback documentado com a tag anterior.
