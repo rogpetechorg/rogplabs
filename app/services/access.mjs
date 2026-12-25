@@ -17,14 +17,14 @@ export function createAccess({ config, store, mailer }) {
   return {
     enabled: Boolean(tokens),
     canEmail: Boolean(tokens && mailer),
-    async sendLink(email, { para = 'conta', titulo } = {}) {
+    async sendLink(email, { para = 'conta', titulo, conservative = false } = {}) {
       if (!tokens || !mailer) return false;
       const token = tokens.sign({ k: `link-${para}`, e: email, n: crypto.randomUUID(), x: Date.now() + LINK_MINUTES * 60000 });
       return mailer.send(email, {
         link: `${config.publicOrigin}${linkPath[para]}?entrar=${encodeURIComponent(token)}`,
         titulo: titulo || (para === 'admin' ? 'a administração do rogpLabs' : 'seus recursos'),
         validade: `${LINK_MINUTES} minutos`,
-      });
+      }, { conservative });
     },
     // Consome o link (uma vez) e devolve o cabeçalho Set-Cookie da sessão.
     async redeem(token, para = 'conta') {

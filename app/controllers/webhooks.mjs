@@ -3,12 +3,27 @@
 // Chatwoot: assinado (HMAC do corpo com data), só mensagens recebidas na caixa configurada.
 import { createHmac } from 'node:crypto';
 import { UUID } from '../../public/measurement-contract.js';
-import { HttpError, readJson, readRaw } from '../../lib/http/respond.mjs';
+import { HttpError, readJson, readRaw, SECURITY_HEADERS } from '../../lib/http/respond.mjs';
 import { keyFor, safeEqual } from '../../lib/tokens.mjs';
+import { verifyPaymentEvent } from '../services/payments.mjs';
 
 const SIGNATURE_MINUTES = 5;
 
-export default ({ config, store, orders, waitlist, audit }) => ({
+export default ({ config, store, orders, paymentOrders, waitlist, audit }) => ({
+  async payments({ req, res, json }) {
+    const raw = await readRaw(req, 65536);
+    const timestamp = req.headers['x-payments-timestamp'];
+    const signature = req.headers['x-payments-signature'];
+    if (!verifyPaymentEvent(config.payments.webhookSecret, raw, timestamp, signature)) return json(401, { error: 'unauthorized' });
+    let input;
+    try { input = JSON.parse(raw.toString()); } catch { return json(422, { error: 'evento_invalido' }); }
+    if (typeof input?.order_id !== 'string' || !UUID.test(input.order_id)) return json(422, { error: 'evento_invalido' });
+    let status;
+    try { status = await paymentOrders.receive(input.order_id, input); } catch { status = 503; }
+    if (status === 204) { res.writeHead(204, SECURITY_HEADERS); return res.end(); }
+    return json(status, { error: status === 503 ? 'conciliacao_pendente' : 'evento_incompativel' });
+  },
+
   async asaas({ req, json }) {
     if (!config.asaas.webhookToken || !safeEqual(req.headers['asaas-access-token'] || '', config.asaas.webhookToken)) return json(401, { error: 'unauthorized' });
     const input = await readJson(req, 262144);
@@ -19,7 +34,7 @@ export default ({ config, store, orders, waitlist, audit }) => ({
     }
     if (UUID.test(orderId || '')) {
       const order = await store.get('orders', orderId);
-      if (order && order.asaasPaymentId === payment.id) await orders.settle(order, payment.status);
+      if (order && (!order.emissor || order.emissor === 'asaas') && order.asaasPaymentId === payment.id) await orders.settle(order, payment.status);
     }
     return json(200, { received: true });
   },
