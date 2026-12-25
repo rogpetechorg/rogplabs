@@ -14,10 +14,10 @@ const fromSeed = (): Produto[] => seeds.produtos.map((p) => ({
   aulas: p.conteudo.aulas.length, prompts: p.conteudo.prompts.length, arquivos: p.conteudo.arquivos.length,
 }));
 
-// pagamentos: falso quando o servidor não tem Asaas configurado. A página então não pede dados de compra.
+// metodos: formas de pagamento abertas agora. Vazio: a página não pede dados de compra.
 export function catalogo(locals: App.Locals) {
-  if (!locals.catalogo) return { produtos: fromSeed(), rascunhos: true, pagamentos: true };
-  return { produtos: locals.catalogo, rascunhos: Boolean(locals.rascunhos), pagamentos: Boolean(locals.pagamentos) };
+  if (!locals.catalogo) return { produtos: fromSeed(), rascunhos: true, metodos: ['pix', 'cartao'] };
+  return { produtos: locals.catalogo, rascunhos: Boolean(locals.rascunhos), metodos: locals.metodos ?? [] };
 }
 
 // Data de início da turma (AAAA-MM-DD) como dd/mm/aaaa.

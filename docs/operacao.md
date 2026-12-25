@@ -33,6 +33,9 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 | `ACCESS_SECRET` | 32+ caracteres; assina links e sessões. Trocar desconecta todos |
 | `ACCESS_MAIL_BASE_URL`, `ACCESS_MAIL_CREDENTIALS`, `ACCESS_MAIL_TEMPLATE_ID` | Listmonk transacional (link de acesso) |
 | `ASAAS_API_KEY`, `ASAAS_BASE_URL`, `ASAAS_WEBHOOK_TOKEN` | Pagamentos. Gravadas por `pnpm labs asaas conectar` |
+| `PAYMENTS_ENABLED` | Use `true` para encaminhar novos pedidos pagos ao rogp-payments. O padrão é desligado. |
+| `PAYMENTS_BASE_URL`, `PAYMENTS_TOKEN`, `PAYMENTS_WEBHOOK_SECRET` | Origem do Payments, credencial de produto com `customers:write`, `charges:create` e `charges:read`, e segredo exclusivo do webhook da marca e ambiente. Use HTTPS fora do loopback. |
+| `PAYMENTS_EXPECTED_PRODUCT_REF`, `PAYMENTS_EXPECTED_ENVIRONMENT`, `PAYMENTS_EXPECTED_ACCOUNT_REF` | Produto, ambiente e conta recebedora autorizados no Payments para a nova coorte. Defina no servidor depois do aceite da conta. |
 | `RECURSOS_RASCUNHOS` | `true` mostra e vende rascunhos (homologação). Fora da produção com Asaas sandbox já é o padrão |
 | `CRM_BASE_URL`, `CRM_API_KEY` | Twenty CRM de produção (contatos e fila). Ignoradas fora da produção |
 | `CRM_STAGE_BASE_URL`, `CRM_STAGE_API_KEY` | Twenty de homologação. Fora da produção, só estas valem; vazias, o CRM fica desligado |
@@ -41,6 +44,105 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 | `FILA_BONUS_INDICACAO` | Posições que cada indicação confirmada adianta. Padrão em `config/lancamento.json` |
 | `EVENT_GATEWAY_URL`, `EVENT_GATEWAY_SOURCE`, `EVENT_GATEWAY_KEY` | Gateway de eventos (medição) |
 | `NEWSLETTER_*`, `LISTMONK_LABS_*` | Newsletter, ver abaixo |
+
+## Piloto do Payments
+
+Mantenha `PAYMENTS_ENABLED=false` durante a preparação. Atualize primeiro
+o Pay para `b1509e5` ou revisão compatível que confira
+`expected_account_ref` no PUT de cliente e no POST de cobrança e retorne
+`account_ref` nas respostas de vínculo. Com duas contas do simulador,
+confirme o 409 no PUT após trocar a conta entre consulta e gravação.
+Só então atualize o Labs com a integração desligada. Registre a conta
+recebedora aprovada no Payments e confira `product_ref`, `environment`,
+`account_ref`, `available` e os escopos via `GET /v1/account`. Configure
+os três valores esperados na tabela acima e entregue token e segredo por
+referência. Ative apenas a coorte aprovada depois da prova de compra,
+conciliação e retorno.
+
+O rogpLabs grava emissor, origem, produto, ambiente, conta esperada,
+referência de cliente, chave e corpo do POST antes da primeira escrita
+no Pay. Consulta a conta e envia `expected_account_ref` no PUT de cliente
+e no POST de cobrança avulsa. O checkout do piloto usa cobranças avulsas.
+Antes do POST, o PUT deve confirmar vínculo com a referência de cliente
+e a conta gravadas. Um vínculo legado sem conta comprovada fica em
+revisão se a cobrança ainda não foi enviada. Um 202 concordante mantém
+apenas a repetição do PUT
+com posse e a mesma conta. Um 409, resposta divergente ou sem prova
+de vínculo mantém o pedido em revisão e bloqueia nova escrita. O
+documento segue exclusivamente no PUT e fica fora dos registros do Labs.
+
+Para ligar, carregue o arquivo protegido da credencial no ambiente e rode o comando. Ele confere produto,
+ambiente, conta e permissões antes de gravar, e não mostra valores:
+
+```sh
+set -a; . /caminho/rogp-pay-stage.env; set +a
+pnpm labs pay conferir --app homologacao
+pnpm labs pay conectar --app homologacao --deploy
+```
+
+A loja consulta `GET /v1/account` a cada minuto. A compra só abre com a conta esperada disponível, e a página
+mostra apenas os métodos de `allowed_methods` que a loja conhece (Pix e cartão). Conta divergente ou fechada
+esconde o formulário e leva à fila. Uma queda do Pay mantém a última resposta boa por cinco minutos.
+`GET /healthz` mostra `recursos.emissor` e `recursos.metodos`.
+
+Cadastre `/webhooks/payments` como destino autorizado do produto no Payments.
+Para reverter a coorte, rode `pnpm labs pay desligar --app <app> --deploy` (grava `PAYMENTS_ENABLED=false`).
+Mantenha os dois emissores configurados enquanto houver pedidos de ambos.
+Cada pedido mantém emissor, origem e conta para consultas, confirmações
+e estornos, mesmo após troca de configuração ou credencial. Registros
+Payments anteriores sem essa identidade exigem revisão manual com a prova
+da operação original. Suspensão e estorno assinados de cobrança já
+identificada continuam aplicáveis. Pedidos históricos sem emissor
+seguem pelo Asaas. Gratuitos seguem direto para o acesso.
+
+Depois do marcador de envio, repetir o pedido só faz conferência. Consulte
+`/v1/account` com a credencial atual para validar produto e ambiente
+do pedido. A conta autorizada para novas compras pode ter mudado. Use
+a conta gravada no pedido para conferir as respostas da cobrança.
+Sem ID comprovado, a consulta começa por
+`POST /v1/charges/{order_id}/verify` com a chave idempotente e o corpo
+originais. O GET deve concordar com a conta e o ID da prova ou do vínculo
+local, além da identidade e do valor do pedido. Resposta ausente,
+divergente ou não conclusiva mantém o pedido em revisão. Notificações
+assinadas que concedem ou restauram acesso exigem GET conciliado.
+
+O webhook e a consulta usam a sequência da cobrança para aplicar a mesma
+transição. A confirmação inicial cria uma concessão, uma intenção de e-mail e
+uma conversão. Para um recurso único, o parcial ajusta o valor e conserva a
+concessão ativa. O Payments soma somente estornos efetivados distintos. O
+integral acumulado revoga a concessão do pedido em definitivo. Quando a
+primeira observação já é parcial, o caso fica em revisão antes de qualquer
+concessão.
+
+Contestação pedida, em disputa ou aguardando reversão suspende a concessão do
+pedido, inclusive em sessões já abertas. Outras compras e benefícios seguem
+válidos. A reativação exige consulta atual ao Payments com confirmação ou
+recebimento reconciliado, sequência maior e vitória comprovada pelo provedor.
+O callback de resolução dispara essa consulta. Respostas ambíguas ficam em
+revisão e a reativação da mesma concessão conserva a conversão e a intenção
+de e-mail originais. [Eventos de cobrança do Asaas](https://docs.asaas.com/docs/payment-events)
+
+Em caso de falha no callback, consulte a cobrança no Payments e use o reenvio
+administrativo com motivo. A consulta autenticada do comprador também recupera
+o estado. No rogpLabs, a outbox `payments.entrega` registra o envio. Se a resposta
+do Listmonk for inconclusiva, verifique a entrega antes de qualquer novo envio.
+O piloto conserva a tentativa para revisão, pois o endpoint transacional usado
+pela loja não oferece confirmação idempotente.
+
+Para executar LAB-01 a LAB-10, LAB-CONTA e LAB-CONTA-PUT, indique o
+checkout do Pay e os diretórios dos executáveis PostgreSQL e Ruby com
+as gems do Pay instaladas. O teste extrai a revisão via Git, inicia
+PostgreSQL e Rails em portas dinâmicas, usa contas fictícias e registra
+as entregas em memória. Execute dentro do namespace de loopback da VPS.
+
+```sh
+LAB_PAYMENTS_SOURCE=/caminho/rogp-payments \
+LAB_PAYMENTS_REVISION=b1509e5 \
+LAB_POSTGRES_BIN=/caminho/postgresql/bin \
+LAB_RUBY_BIN=/caminho/ruby/bin \
+bwrap --unshare-all --die-with-parent --bind / / --proc /proc --dev /dev \
+  --cap-drop ALL --chdir "$PWD" node test/system/payments-pilot.mjs
+```
 
 ## Lançamento
 
@@ -102,6 +204,24 @@ O formulário exige autorização para o briefing. O candidato de produção usa
 Para o fluxo de produção, injete `LISTMONK_LABS_OPTIN_CREDENTIALS` pelo cofre no formato usuário:token. A conta de API deve ter leitura e gestão de assinantes exclusivamente na lista 6. No Swarm, se o domínio público estiver inacessível pela rede interna, use o mesmo endereço HTTP DNS de serviço Listmonk em `NEWSLETTER_BASE_URL` e `LISTMONK_LABS_OPTIN_INTERNAL_ORIGIN`. A segunda variável autoriza explicitamente a credencial nesse endereço da rede privada `dokploy-network`. Antes de registrar, o backend compara o catálogo público e as listas que a conta enxerga, incluindo identidade, visibilidade e duplo opt-in. Mantenha desligado o envio automático global no Listmonk compartilhado. O backend usa o endpoint de confirmação do provedor uma única vez após obter o recibo de criação de um assinante pendente na lista 6. Um endereço já conhecido pelo provedor fica para reconciliação, sem reenvio automático.
 
 O recibo local `LABS-N-…` registra o resultado da solicitação. Uma resposta incerta mantém o recibo para conferência antes de outro envio. Recibos locais sem e-mail expiram após 30 dias. Para comprovar o mesmo adaptador em homologação com Mailpit, configure `LISTMONK_LABS_STAGE_OPTIN_CREDENTIALS` com uma conta exclusiva da lista 4 e `NEWSLETTER_BASE_URL=https://stage.listmonk.rogpe.tech`. Use o UUID de homologação `cad0f6ec-12eb-42d8-af6e-03eb96270a27`. Se o teste exigir DNS interno, autorize esse endereço em `LISTMONK_LABS_STAGE_OPTIN_INTERNAL_ORIGIN`, junto da mesma URL em `NEWSLETTER_BASE_URL`. O fluxo público continua disponível em homologação sem a credencial de stage e cobre apenas a associação quando o envio global está desligado. [API oficial do Listmonk](https://listmonk.app/docs/apis/subscribers/)
+
+Na fila, o vínculo do assinante e o estado `enviando` ficam gravados antes do
+POST de confirmação. Uma recusa explícita de autenticação, permissão, recurso
+ausente ou limite permite nova tentativa, após revalidar a lista e o assinante.
+Timeout, resposta sem aceite ou 5xx levam a `revisao` e à consulta da
+inscrição. Um reinício com `enviando` segue o mesmo caminho. A consulta
+distingue confirmação pelo usuário de uma inscrição ainda pendente, mas a
+inscrição pendente pode ter recebido o e-mail. Em caso de dúvida, confira
+o registro de envio com o operador do Listmonk antes de pedir um novo
+disparo. A mesma limitação se aplica ao recibo pendente do briefing.
+
+A saída detectada na consulta revoga somente o consentimento de e-mail da
+fila. Repetir o formulário conserva o descadastro conhecido. A consulta
+encerra após confirmação ou saída, de modo que o Listmonk segue como fonte
+de descadastros posteriores. A recuperação da criação da fila usa a referência
+opaca da tentativa associada ao assinante. Se a resposta da associação de um
+assinante preexistente se perder, confira a inscrição antes de qualquer
+novo envio.
 
 ## CRM e mensuração
 
