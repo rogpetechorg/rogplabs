@@ -39,7 +39,7 @@ Onde está cada coisa. Caminhos relativos à raiz do repositório. Este mapa apo
 
 | Comando | Onde está definido |
 |---|---|
-| `python3 .rogp-orca/tools/verify.py` | Portão local obrigatório (testes, lint, tipos e segurança); hooks `pre-commit` e `pre-push`. Configuração em `.rogp-orca/gate.json`, manual em `.rogp-orca/procedures/LOCAL_GATE.md` |
+| `rogp-gate` (ou o lançador `python3 .rogp-orca/tools/verify.py`) | Portão local obrigatório (testes, lint, tipos e segurança); hooks `pre-commit` e `pre-push`. Configuração em `.rogp-orca/gate.json`, manual em `.rogp-orca/procedures/LOCAL_GATE.md` |
 | `pnpm test` | `package.json` → `test/**/*.test.mjs` |
 | `pnpm run check:all` | `package.json`: contratos, `astro check`, build e `test/system/site.mjs` |
 | `node test/system/journey.mjs` | Jornada no Chromium, usada na matriz de aceite |
@@ -54,7 +54,7 @@ O projeto não usa GitHub Actions (regra do Rodolfo de 20/12/2026, [GATE-001](..
 
 | Etapa | Onde roda | Comando |
 |---|---|---|
-| Verificar a revisão | máquina local | `python3 .rogp-orca/tools/verify.py` (o `pre-push` repete o portão) |
+| Verificar a revisão | máquina local | `rogp-gate` (o `pre-push` repete o portão) |
 | Conferir o build do site | máquina local | `pnpm run build && pnpm run check:site` (ou `pnpm run check:all`) |
 | Publicar a revisão | GitHub | `git push origin main`, depois do merge revisado |
 | Construir no Dokploy | Dokploy, a partir da `main` | `pnpm run deploy:production` (pede o build pela API; exige autorização) |

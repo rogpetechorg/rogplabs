@@ -6,7 +6,7 @@ Laboratório público da ROGPE: testa tecnologias, registra decisões no radar e
 
 ## Rodar
 
-Node.js 22.23.4+ (mínimo do Astro 7) e pnpm 11. Antes de entregar, rode o portão local: `python3 .rogp-orca/tools/verify.py`.
+Node.js 22.23.4+ (mínimo do Astro 7) e pnpm 11. Antes de entregar, rode o portão local: `rogp-gate`, ou `python3 .rogp-orca/tools/verify.py` se o comando não estiver no PATH.
 
 ```bash
 pnpm install --frozen-lockfile

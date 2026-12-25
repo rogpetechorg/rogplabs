@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run through `verify.py heavy` on the Dokploy host (docs/medicao.md). The email lands in stage Mailpit.
+# Run through `rogp-gate heavy` on the Dokploy host (docs/medicao.md). The email lands in stage Mailpit.
 set -eu
 
 revision=${1:?Pass the tested hexadecimal Git revision}
