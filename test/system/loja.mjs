@@ -16,10 +16,10 @@ await mkdir(output, { recursive: true });
 
 const freePort = () => new Promise(done => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
 
-async function abrir(t, { viewport = { width: 1440, height: 900 }, env = {} } = {}) {
+async function abrir(t, { viewport = { width: 1440, height: 900 }, env = {}, handle } = {}) {
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
-  const ctx = await setup({ root: resolve('dist'), port, env: { PUBLIC_ORIGIN: origin, ...env } });
+  const ctx = await setup({ root: resolve('dist'), port, handle, env: { PUBLIC_ORIGIN: origin, ...env } });
   t.after(ctx.close);
   const { produtos } = JSON.parse(await readFile('db/seeds/produtos.json', 'utf8'));
   const { prevenda } = JSON.parse(await readFile('config/lancamento.json', 'utf8'));
@@ -137,6 +137,40 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     const [arquivo] = await Promise.all([page.waitForEvent('download'), page.locator('.arquivo-list a').first().click()]);
     assert.equal(await readFile(await arquivo.path(), 'utf8'), 'ZIPDATA');
     await semEstouro(page); await foto('area-kit-390');
+    assert.deepEqual(errors, []);
+  });
+
+  it('pelo ROGP Pay: só o Pix liberado aparece, paga uma vez e libera o curso', async t => {
+    const conta = { product_ref: 'rogplabs', environment: 'sandbox', account_ref: 'conta-teste' };
+    const pay = { origem: 'http://127.0.0.1:3100', emissoes: 0, estado: 'pending', sequencia: 0 };
+    const cobranca = () => ({ charge_id: 'chg_e2e', order_id: pay.pedido, account_ref: conta.account_ref, amount_cents: 9990, currency: 'BRL', status: pay.estado, sequence: pay.sequencia,
+      pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: '2030-01-01T00:00:00Z' } });
+    const { origin, page, errors, asaas, foto } = await abrir(t, {
+      viewport: { width: 390, height: 844 },
+      env: {
+        ASAAS_API_KEY: '', PAYMENTS_ENABLED: 'true', PAYMENTS_BASE_URL: pay.origem, PAYMENTS_TOKEN: 'fixture', PAYMENTS_WEBHOOK_SECRET: 'p'.repeat(40),
+        PAYMENTS_EXPECTED_PRODUCT_REF: conta.product_ref, PAYMENTS_EXPECTED_ENVIRONMENT: conta.environment, PAYMENTS_EXPECTED_ACCOUNT_REF: conta.account_ref,
+      },
+      async handle(url, init) {
+        if (!url.startsWith(`${pay.origem}/`)) return null;
+        if (url.endsWith('/v1/account')) return Response.json({ ...conta, available: true, allowed_methods: ['pix'] });
+        if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), account_ref: conta.account_ref, status: 'linked' }, { status: 201 });
+        if (init.method === 'POST') { pay.emissoes++; pay.pedido = JSON.parse(init.body).order_id; return Response.json(cobranca(), { status: 201 }); }
+        return Response.json(cobranca());
+      },
+    });
+    await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);
+    assert.deepEqual(await page.locator('[name=metodo]').evaluateAll(els => els.map(el => el.value)), ['pix']);
+    await comprar(page); await semEstouro(page); await foto('curso-pay-pix-390');
+    await page.reload();
+    await page.locator('[data-pix]:not([hidden])').waitFor();
+    pay.estado = 'received'; pay.sequencia = 1;
+    await page.locator('[data-paid]:not([hidden])').waitFor({ timeout: 30000 });
+    await page.getByRole('link', { name: 'Abrir na área do cliente' }).click();
+    await page.locator('[data-state=lista]:not([hidden])').waitFor();
+    assert.match(await page.locator('[data-state=lista]').textContent(), /IA para devs/i);
+    assert.equal(pay.emissoes, 1);
+    assert.equal(asaas.charges, 0);
     assert.deepEqual(errors, []);
   });
 

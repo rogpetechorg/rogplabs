@@ -48,7 +48,7 @@ export function createWaitlist({ config, store, locked, outbox, funnel }) {
   async function confirm(entryId, canal) {
     return locked('fila', async () => {
       const entry = await store.get('waitlist', entryId);
-      if (!entry || entry.confirmadoEm) return entry;
+      if (!entry || entry.confirmadoEm || (canal === 'email' && (!entry.consentimentos.email || entry.listmonkOptin === 'descadastrado'))) return entry;
       Object.assign(entry, { confirmadoEm: now(), canalConfirmacao: canal, atualizadoEm: now() });
       await store.save('waitlist', entry);
       if (entry.indicadoPor) {
@@ -63,7 +63,7 @@ export function createWaitlist({ config, store, locked, outbox, funnel }) {
   async function revoke(entry, canal, origem) {
     await locked('fila', async () => {
       const fresh = await store.get('waitlist', entry.id);
-      if (!fresh.consentimentos[canal]) return;
+      if (!fresh?.consentimentos[canal]) return;
       fresh.consentimentos[canal] = false;
       if (canal === 'whatsapp') fresh.whatsappSaidaEm = now();
       fresh.atualizadoEm = now();
@@ -83,7 +83,8 @@ export function createWaitlist({ config, store, locked, outbox, funnel }) {
         const existing = await lookup(signup.email, signup.telefone);
         if (existing) {
           // Novo consentimento entra; um canal já autorizado não é retirado por um formulário repetido.
-          const granted = ['email', 'whatsapp'].filter(canal => signup.consentimentos[canal] && !existing.consentimentos[canal]);
+          const granted = ['email', 'whatsapp'].filter(canal => signup.consentimentos[canal] && !existing.consentimentos[canal]
+            && (canal !== 'email' || !existing.listmonkId));
           if (granted.includes('whatsapp') && !existing.telefone && signup.telefone && !await store.get('waitlistKeys', indexKey('telefone', signup.telefone))) {
             existing.telefone = signup.telefone;
             await store.create('waitlistKeys', { id: indexKey('telefone', signup.telefone), entry: existing.id });
@@ -131,8 +132,14 @@ export function createWaitlist({ config, store, locked, outbox, funnel }) {
 
     confirm,
     revoke,
-    async linkListmonk(entryId, listmonkId) {
-      await locked('fila', async () => { await store.save('waitlist', { ...await store.get('waitlist', entryId), listmonkId }); });
+    async linkListmonk(entryId, listmonkId, listmonkScope, listmonkOptin) {
+      return locked('fila', async () => {
+        const entry = await store.get('waitlist', entryId);
+        if (!entry?.consentimentos.email || entry.listmonkOptin === 'descadastrado') return null;
+        const updated = { ...entry, listmonkId, listmonkScope, listmonkOptin };
+        await store.save('waitlist', updated);
+        return updated;
+      });
     },
 
     // Mensagem recebida no WhatsApp (webhook do Chatwoot, operador ou agente): SAIR/PARAR retira o consentimento;

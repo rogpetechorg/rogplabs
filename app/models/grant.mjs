@@ -10,7 +10,12 @@ export function createGrants({ store, locked }) {
       const id = idFor(email);
       return locked(id, async () => {
         const record = await store.get('grants', id) || { id, email, produtos: {}, createdAt: new Date().toISOString() };
-        if (!record.produtos[produto]) record.produtos[produto] = { origem, desde: new Date().toISOString() };
+        const grant = { origem, desde: new Date().toISOString() };
+        const current = record.produtos[produto];
+        if (!current) record.produtos[produto] = grant;
+        else if (current.origem !== origem && !current.adicionais?.some(item => item.origem === origem)) {
+          current.adicionais = [...(current.adicionais || []), grant];
+        }
         await store.save('grants', record); return record;
       });
     },
@@ -19,8 +24,20 @@ export function createGrants({ store, locked }) {
       const id = idFor(email);
       return locked(id, async () => {
         const record = await store.get('grants', id);
-        if (!record?.produtos[produto] || (origem !== undefined && record.produtos[produto].origem !== origem)) return false;
-        delete record.produtos[produto]; await store.save('grants', record); return true;
+        const current = record?.produtos[produto];
+        if (!current) return false;
+        if (origem === undefined) delete record.produtos[produto];
+        else {
+          const remaining = [current, ...(current.adicionais || [])].filter(item => item.origem !== origem);
+          if (remaining.length === 1 + (current.adicionais?.length || 0)) return false;
+          if (!remaining.length) delete record.produtos[produto];
+          else {
+            const [{ origem: first, desde }, ...adicionais] = remaining;
+            record.produtos[produto] = { origem: first, desde, ...(adicionais.length && { adicionais }) };
+          }
+        }
+        await store.save('grants', record);
+        return true;
       });
     },
     async has(email, produto) { return Boolean((await api.get(email))?.produtos[produto]); },

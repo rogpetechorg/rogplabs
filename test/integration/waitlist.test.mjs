@@ -11,23 +11,43 @@ import { loadConfig } from '../../config/environment.mjs';
 const interests = [{ id: 'kits', rotulo: 'Kits' }];
 
 function listmonkMock() {
-  const state = { down: false, subscribers: new Map(), optins: 0, next: 1 };
+  const state = { down: false, subscribers: new Map(), optins: 0, optinRequests: 0, createRequests: 0, next: 1 };
+  const list = { ...stageNewsletter, type: 'public', optin: 'double', status: 'active' };
   const handle = async (url, init = {}) => {
     if (!url.startsWith('https://stage.listmonk.rogpe.tech')) return null;
     const path = url.slice('https://stage.listmonk.rogpe.tech'.length);
     if (path === '/api/public/lists') return Response.json([{ uuid: stageNewsletter.uuid }]);
+    if (path.startsWith('/api/lists?')) return Response.json({ data: { total: 1, results: [list] } });
     if (state.down) return new Response('{}', { status: 503 });
     if (path === '/api/subscribers' && init.method === 'POST') {
+      state.createRequests++;
       const body = JSON.parse(init.body);
       if ([...state.subscribers.values()].some(s => s.email === body.email)) return new Response('{}', { status: 409 });
-      const sub = { id: state.next++, email: body.email, lists: [{ id: stageNewsletter.id, subscription_status: 'unconfirmed' }] };
+      if (state.createFault === 'before') { state.createFault = ''; return new Response('{}', { status: 503 }); }
+      const sub = { id: state.next++, email: body.email, attribs: body.attribs, status: 'enabled', lists: [{ id: stageNewsletter.id, subscription_status: 'unconfirmed' }] };
       state.subscribers.set(sub.id, sub);
+      if (state.createFault === 'after') { state.createFault = ''; throw new Error('resposta perdida após cadastro'); }
       return Response.json({ data: sub });
     }
+    if (path.startsWith('/api/subscribers?')) return Response.json({ data: { results: [...state.subscribers.values()] } });
     const optin = path.match(/^\/api\/subscribers\/(\d+)\/optin$/);
-    if (optin) { state.optins++; return Response.json({ data: true }); }
+    if (optin) {
+      state.optinRequests++;
+      const fault = state.optinFault;
+      state.optinFault = '';
+      if (fault === 'refused') return new Response('{}', { status: 429 });
+      if (fault === 'before') throw new Error('conexão perdida antes do efeito');
+      state.optins++;
+      if (fault === 'after') throw new Error('resposta perdida após o efeito');
+      if (fault === 'after_503') return new Response('{}', { status: 503 });
+      return Response.json({ data: true });
+    }
     const one = path.match(/^\/api\/subscribers\/(\d+)$/);
-    if (one) return Response.json({ data: state.subscribers.get(Number(one[1])) });
+    if (one) {
+      const sub = state.subscribers.get(Number(one[1]));
+      if (state.unsubscribeOnRead) sub.lists[0].subscription_status = 'unsubscribed';
+      return Response.json({ data: sub });
+    }
     return new Response('{}', { status: 404 });
   };
   const confirm = id => { state.subscribers.get(id).lists[0].subscription_status = 'confirmed'; };
@@ -42,6 +62,112 @@ const join = (base, body) => post(base, '/api/fila', body, headers);
 async function settle(app, topic) {
   for (const job of await app.storage.all('outbox')) if (!topic || job.topic === topic) { await app.outbox.retry(job.id); await app.outbox.process(job.id); }
 }
+
+test('Listmonk mantém a posse do cadastro e repete apenas a recusa comprovada antes do opt-in', async t => {
+  for (const createFault of ['before', 'after']) {
+    await t.test(createFault, async t => {
+      const mock = listmonkMock();
+      mock.state.createFault = createFault;
+      mock.state.optinFault = 'refused';
+      const lab = await setup({ env: stageEnv, handle: mock.handle });
+      t.after(lab.close);
+      assert.equal((await join(lab.base, person(1))).status, 201);
+      await settle(lab.app, 'listmonk.inscrever');
+      assert.equal(mock.state.optins, 0);
+      const job = (await lab.app.storage.all('outbox')).find(job => job.topic === 'listmonk.inscrever');
+      assert.match(job.lastError, /listmonk_optin_recusado_429/);
+      await settle(lab.app, 'listmonk.inscrever');
+      await settle(lab.app, 'listmonk.inscrever');
+      assert.equal(mock.state.subscribers.size, 1);
+      assert.equal(mock.state.createRequests, 2);
+      assert.equal(mock.state.optins, 1);
+      assert.equal(mock.state.optinRequests, 2);
+    });
+  }
+});
+
+test('fila distingue efeito comprovado pelo usuário de tentativa ambígua e respeita descadastro', async t => {
+  for (const fault of ['before', 'after', 'after_503']) {
+    await t.test(fault, async t => {
+      const mock = listmonkMock();
+      mock.state.optinFault = fault;
+      const lab = await setup({ env: stageEnv, handle: mock.handle });
+      t.after(lab.close);
+      await join(lab.base, person(1, { telefone: '+5521999990001', consentimentoWhatsapp: true }));
+      await settle(lab.app, 'listmonk.inscrever');
+      const [entry] = await lab.app.storage.all('waitlist');
+      assert.equal(entry.listmonkOptin, 'revisao');
+      assert.equal(mock.state.optinRequests, 1);
+      assert.equal(mock.state.optins, fault === 'before' ? 0 : 1);
+      await settle(lab.app, 'listmonk.confirmacao');
+      assert.equal((await lab.app.storage.get('waitlist', entry.id)).confirmadoEm, undefined);
+      if (fault === 'before') mock.state.unsubscribeOnRead = true;
+      else mock.confirm(entry.listmonkId);
+      await settle(lab.app, 'listmonk.confirmacao');
+      if (fault === 'before') await join(lab.base, person(1));
+      await settle(lab.app, 'listmonk.inscrever');
+      const final = await lab.app.storage.get('waitlist', entry.id);
+      assert.equal(final.consentimentos.whatsapp, true);
+      assert.equal(final.consentimentos.email, fault !== 'before');
+      assert.equal(Boolean(final.confirmadoEm), fault !== 'before');
+      assert.equal(mock.state.optinRequests, 1);
+      const confirmed = (await lab.app.storage.all('events')).filter(e => e.name === 'doi_confirmed');
+      assert.equal(confirmed.length, fault === 'before' ? 0 : 1);
+      const revocations = (await lab.app.storage.all('consents')).filter(e => e.acao === 'revogado');
+      assert.equal(revocations.length, fault === 'before' ? 1 : 0);
+    });
+  }
+});
+
+test('estado persistido antes do opt-in impede reenvio após falhar a gravação do resultado', async t => {
+  const mock = listmonkMock();
+  const lab = await setup({ env: stageEnv, handle: mock.handle });
+  t.after(lab.close);
+  const save = lab.app.storage.save.bind(lab.app.storage);
+  let interrupted = false;
+  lab.app.storage.save = async (kind, record) => {
+    if (kind === 'waitlist' && record.listmonkOptin === 'solicitado' && !interrupted) {
+      interrupted = true;
+      throw new Error('falha simulada após o efeito');
+    }
+    return save(kind, record);
+  };
+  await join(lab.base, person(1));
+  await settle(lab.app, 'listmonk.inscrever');
+  const [entry] = await lab.app.storage.all('waitlist');
+  assert.equal(entry.listmonkOptin, 'revisao');
+  assert.equal(mock.state.optinRequests, 1);
+  assert.equal(mock.state.optins, 1);
+  mock.confirm(entry.listmonkId);
+  await settle(lab.app, 'listmonk.confirmacao');
+  assert.equal((await lab.app.storage.get('waitlist', entry.id)).canalConfirmacao, 'email');
+  assert.equal((await lab.app.storage.all('events')).filter(event => event.name === 'doi_confirmed').length, 1);
+});
+
+test('briefing mantém o recibo ambíguo mesmo com novo UUID ou depois de repetir a solicitação', async t => {
+  for (const fault of ['before', 'after']) {
+    await t.test(fault, async t => {
+      const mock = listmonkMock();
+      mock.state.optinFault = fault;
+      const lab = await setup({ env: stageEnv, handle: mock.handle });
+      t.after(lab.close);
+      const firstId = crypto.randomUUID();
+      const submit = (id, granted = true) => post(lab.base, '/api/newsletter/subscribe',
+        { email: 'briefing@example.test', emailConsent: granted }, { 'x-idempotency-key': id });
+      assert.equal((await submit(firstId, false)).status, 422);
+      const first = await submit(firstId);
+      assert.equal(first.status, 409);
+      assert.deepEqual(await (await submit(firstId)).json(), await first.json());
+      assert.equal((await submit(crypto.randomUUID())).status, 409);
+      assert.equal(mock.state.subscribers.size, 1);
+      assert.equal(mock.state.optinRequests, 1);
+      assert.equal(mock.state.optins, fault === 'before' ? 0 : 1);
+      const receipt = await lab.app.storage.get('newsletter', firstId);
+      assert.equal(receipt.state, 'pending');
+      assert.ok(!JSON.stringify(receipt).includes('briefing@example.test'));
+    });
+  }
+});
 
 test('modelo: telefone E.164, validação com mensagens, posição com bônus e mensagens do WhatsApp', () => {
   assert.equal(toE164('(21) 99999-0001'), '+5521999990001');

@@ -7,13 +7,14 @@ import { capturaDoProduto } from '../../../helpers/captures';
 import { recommendationLabels, whatsappUrl } from '../../../helpers/content';
 
 export const prerender = false;
-const { produtos, pagamentos } = catalogo(Astro.locals);
+const { produtos, metodos } = catalogo(Astro.locals);
 const item = produtos.find((p) => p.id === Astro.params.id);
 if (!item) return new Response(null, { status: 404 });
 const captura = capturaDoProduto(item);
 const radar = (await getCollection('radar')).filter((entry) => item.radar.includes(entry.id));
 const gratuito = item.preco === 0;
-const vendaAberta = gratuito || pagamentos;
+const vendaAberta = gratuito || metodos.length > 0;
+const opcoes = [{ id: 'pix', nome: 'Pix' }, { id: 'cartao', nome: 'Cartão' }].filter((m) => metodos.includes(m.id));
 ---
 <BaseLayout title={item.titulo} description={item.resumo} noindex={item.estado !== 'publicado'}>
   <article class="section-pad recurso-detail">
@@ -47,7 +48,7 @@ const vendaAberta = gratuito || pagamentos;
 
       <aside class="decision-panel checkout-panel" aria-labelledby="checkout-title">
         <section>
-          <span id="checkout-title">{gratuito ? 'Receber por e-mail' : vendaAberta ? 'Acesso na área do cliente · Pix ou cartão' : 'Compra ainda não aberta'}</span>
+          <span id="checkout-title">{gratuito ? 'Receber por e-mail' : vendaAberta ? `Acesso na área do cliente · ${opcoes.map((m) => m.nome).join(' ou ')}` : 'Compra ainda não aberta'}</span>
           <strong class="checkout-price">{formatPreco(item.preco)}</strong>
           {item.prevenda?.inicio && <p class="checkout-hint">Pré-venda. A primeira aula é liberada na área do cliente em {formatDia(item.prevenda.inicio)}.</p>}
           {item.estado === 'rascunho' && <p class="checkout-hint">Rascunho em homologação: preço ainda não publicado</p>}
@@ -72,15 +73,14 @@ const vendaAberta = gratuito || pagamentos;
               <>
                 <div class="field">
                   <label for="ck-doc">CPF ou CNPJ</label>
-                  <p class="field-hint" id="ck-doc-dica">Exigido pelo Asaas para emitir a cobrança</p>
+                  <p class="field-hint" id="ck-doc-dica">Exigido para emitir a cobrança</p>
                   <input id="ck-doc" name="cpfCnpj" inputmode="numeric" autocomplete="off" required aria-describedby="ck-doc-dica ck-doc-erro" />
                   <p class="field-error" id="ck-doc-erro" data-error="cpfCnpj" hidden></p>
                 </div>
                 <fieldset class="field" aria-describedby="ck-metodo-erro">
                   <legend>Forma de pagamento</legend>
                   <div class="choice-row">
-                    <label><input type="radio" name="metodo" value="pix" checked /> Pix</label>
-                    <label><input type="radio" name="metodo" value="cartao" /> Cartão</label>
+                    {opcoes.map((m, i) => <label><input type="radio" name="metodo" value={m.id} checked={i === 0} /> {m.nome}</label>)}
                   </div>
                   <p class="field-error" id="ck-metodo-erro" data-error="metodo" hidden></p>
                 </fieldset>
@@ -105,7 +105,7 @@ const vendaAberta = gratuito || pagamentos;
             <p class="checkout-hint" data-pix-expira></p>
           </div>
           <div class="pix-box" data-card hidden>
-            <p role="status">Abrimos a página segura do Asaas em outra aba. Volte aqui depois de pagar.</p>
+            <p role="status">Pague na página segura da cobrança. Volte aqui depois de pagar.</p>
             <a class="button button-secondary" data-card-link target="_blank" rel="noopener">Abrir a página de pagamento</a>
             <p class="pix-status" data-card-status aria-live="polite">Aguardando a confirmação do cartão</p>
           </div>
