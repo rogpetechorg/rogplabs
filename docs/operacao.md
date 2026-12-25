@@ -236,3 +236,17 @@ As amostras de performance são observações consentidas, não uma certificaç�
 A retenção local elimina apenas cópias já entregues: contatos e jobs da outbox concluídos após 30 dias e eventos após 90 dias. Registros ainda na fila permanecem para recuperação. A retenção central do CRM/gateway segue sua própria administração. Consulte [medicao.md](medicao.md) para evidências e limites da publicação.
 
 No Swarm de produção, os backends usam os nomes internos dos serviços na rede `dokploy-network`. O teste de staging deve usar essa mesma rede: o retorno pelo IP público do host não responde a partir desse contêiner. Não substitua por IPs de contêiner nem reutilize aliases genéricos de staging.
+
+## Publicação de 25/12/2026
+
+- **Versão:** `main` em `0b4720e` (PR #33), com a integração do ROGP Pay (PR #32). Volta: publicar `5c72d69`.
+- **Cobrança:** desligada em produção (`PAYMENTS_ENABLED` ausente). A página do curso mostra o preço e leva à fila.
+- **Homologação:** ligada ao ROGP Pay no simulador, marca `rogplabs`. O Asaas de teste continua configurado para
+  conciliar pedidos antigos.
+- **Aceite em homologação:** Pix em 390 px e cartão em 1440 px, do formulário à área do cliente, com um pedido e um
+  acesso cada. Evento repetido não muda nada, assinatura inválida recebe 401 e valor adulterado recebe 422. O QR do
+  simulador é uma imagem de teste.
+- **Para cobrar de verdade:** liberação da marca no Pay de produção e autorização do Rodolfo por método. Depois,
+  `pnpm labs pay conectar --app producao --deploy` com a credencial de produção.
+- **WhatsApp da fila:** desligado em produção. A caixa ligada à homologação é de teste. A caixa real é compartilhada
+  com outras marcas, e o webhook receberia as mensagens de todas. Depende de decisão do Rodolfo.
