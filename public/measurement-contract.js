@@ -7,7 +7,7 @@ export const SERVER_EVENTS = new Set(['form_submit_success', 'doi_confirmed', 'p
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const enums = {
   form: ['contact', 'newsletter', 'request', 'waitlist', 'checkout'], field: ['name', 'email', 'company', 'interest', 'context', 'consent', 'whatsapp', 'emailConsent', 'whatsappConsent', 'topic', 'format', 'interests'],
-  channel: ['email', 'whatsapp'],
+  channel: ['email', 'whatsapp'], version: ['1', '2'],
   source: ['direct', 'google', 'bing', 'instagram', 'facebook', 'youtube', 'linkedin', 'newsletter', 'referral', 'other'],
   medium: ['organic', 'social', 'email', 'cpc', 'paid_social', 'referral', 'none', 'other'],
   destination: ['internal', 'github', 'youtube', 'email', 'external'],

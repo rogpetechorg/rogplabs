@@ -34,6 +34,7 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 | `ACCESS_MAIL_BASE_URL`, `ACCESS_MAIL_CREDENTIALS`, `ACCESS_MAIL_TEMPLATE_ID` | Listmonk transacional (link de acesso) |
 | `ASAAS_API_KEY`, `ASAAS_BASE_URL`, `ASAAS_WEBHOOK_TOKEN` | Pagamentos. Gravadas por `pnpm labs asaas conectar` |
 | `PAYMENTS_ENABLED` | Use `true` para encaminhar novos pedidos pagos ao rogp-payments. O padrão é desligado. |
+| `PAYMENTS_METHODS` | Formas que a loja vende pelo Pay: `pix`, `cartao` ou as duas, separadas por vírgula. Sem a variável, produção vende só por Pix e homologação aceita as duas. O cartão só entra em produção com autorização do Rodolfo. |
 | `PAYMENTS_BASE_URL`, `PAYMENTS_TOKEN`, `PAYMENTS_WEBHOOK_SECRET` | Origem do Payments, credencial de produto com `customers:write`, `charges:create` e `charges:read`, e segredo exclusivo do webhook da marca e ambiente. Use HTTPS fora do loopback. |
 | `PAYMENTS_EXPECTED_PRODUCT_REF`, `PAYMENTS_EXPECTED_ENVIRONMENT`, `PAYMENTS_EXPECTED_ACCOUNT_REF` | Produto, ambiente e conta recebedora autorizados no Payments para a nova coorte. Defina no servidor depois do aceite da conta. |
 | `RECURSOS_RASCUNHOS` | `true` mostra e vende rascunhos (homologação). Fora da produção com Asaas sandbox já é o padrão |
@@ -86,6 +87,10 @@ esconde o formulário e leva à fila. Uma queda do Pay mantém a última respost
 `GET /healthz` mostra `recursos.emissor` e `recursos.metodos`.
 
 Cadastre `/webhooks/payments` como destino autorizado do produto no Payments.
+Se `ASAAS_API_KEY` estiver preenchida, `pay desligar` não fecha a compra: a loja passa a vender direto pelo Asaas. É o caso
+de homologação hoje. Para pausar a compra, grave em `PAYMENTS_EXPECTED_ACCOUNT_REF` uma conta diferente da que o Pay
+responde, publique e confira `recursos.metodos` vazio em `/healthz`. Pedidos já feitos continuam conciliados.
+
 Para reverter a coorte, rode `pnpm labs pay desligar --app <app> --deploy` (grava `PAYMENTS_ENABLED=false`).
 Mantenha os dois emissores configurados enquanto houver pedidos de ambos.
 Cada pedido mantém emissor, origem e conta para consultas, confirmações
@@ -160,10 +165,32 @@ As três primeiras turmas começam em 11/01/2027, data oficial confirmada por Ro
 - **WhatsApp comercial:** os botões de conversa (projetos, contato e página do recurso) abrem o +55 11 99461-1588 com
   mensagem genérica e o assunto. Número e mensagem ficam em `app/helpers/content.ts`. É outro número: não use em
   `WHATSAPP_NUMERO`, porque a confirmação da fila depende da caixa ligada ao Chatwoot.
-- **Acompanhar:** `pnpm labs fila listar`, `pnpm labs outbox listar --estado falhou`.
+- **Acompanhar:** `pnpm labs fila listar`, `pnpm labs outbox listar --estado falhou`. Link de acesso que não saiu aparece na auditoria como
+  `acesso.link_falhou`, com o id da ficha de acesso e sem o e-mail.
 - **Eventos do funil:** `landing_view`, `cta_click`, `form_start`, `form_submit_success`, `doi_confirmed`,
   `queue_link_copied`, `checkout_started`, `payment_confirmed`. Os três de sucesso, confirmação e pagamento saem só do
   servidor. UTM e `ref` da primeira visita ficam no navegador por 90 dias e seguem com a inscrição e com o pedido.
+
+## Página inicial em duas versões
+
+Em `/admin/`, a aba **Página inicial** mostra visitas, inscrições, taxa, confirmadas e vendas de cada versão, diz qual vai melhor ou quanto
+falta para saber, e tem os botões **Dividir o público**, **Usar só a versão 1** e **Usar só a versão 2**. A escolha vale na próxima página
+aberta, sem deploy, e fica na auditoria (`versoes.usar`). Ver exige `versoes:ler` (todos os papéis); escolher exige
+`versoes:escrever` (`admin` e `editor`).
+
+```bash
+pnpm labs versoes                  # o mesmo quadro
+pnpm labs versoes usar 1|2|ambas   # escolhe a versão no ar
+```
+
+Pela API, com chave: `GET /api/admin/versoes` e `PUT /api/admin/versoes` com `{ "usar": "1" }`, `"2"` ou `"ambas"`.
+
+- **Arquivos:** a versão 1 é `/index.html` e a 2 é `/inicio/2/index.html` no build, cada uma com `<html data-v="1|2">` e canônico em `/`.
+  Sem a versão 2 no build, todos veem a 1. `/inicio/2/` aberto direto volta para `/`.
+- **Conferir sem contar:** `/?versao=1` e `/?versao=2`. A aba fica em conferência até ser fechada.
+- **Escolha definitiva:** robôs sempre recebem a versão 1. Se a 2 vencer, torne-a o `/index.html` no código, para a busca mostrar a
+  mesma página que as pessoas veem.
+- Contagem e regra da vencedora: [medicao.md](medicao.md#página-inicial-em-duas-versões).
 
 ## Antes de vender em produção
 
@@ -236,3 +263,17 @@ As amostras de performance são observações consentidas, não uma certificaç�
 A retenção local elimina apenas cópias já entregues: contatos e jobs da outbox concluídos após 30 dias e eventos após 90 dias. Registros ainda na fila permanecem para recuperação. A retenção central do CRM/gateway segue sua própria administração. Consulte [medicao.md](medicao.md) para evidências e limites da publicação.
 
 No Swarm de produção, os backends usam os nomes internos dos serviços na rede `dokploy-network`. O teste de staging deve usar essa mesma rede: o retorno pelo IP público do host não responde a partir desse contêiner. Não substitua por IPs de contêiner nem reutilize aliases genéricos de staging.
+
+## Publicação de 25/12/2026
+
+- **Versão:** `main` em `0b4720e` (PR #33), com a integração do ROGP Pay (PR #32). Volta: publicar `5c72d69`.
+- **Cobrança:** desligada em produção (`PAYMENTS_ENABLED` ausente). A página do curso mostra o preço e leva à fila.
+- **Homologação:** ligada ao ROGP Pay no simulador, marca `rogplabs`. O Asaas de teste continua configurado para
+  conciliar pedidos antigos.
+- **Aceite em homologação:** Pix em 390 px e cartão em 1440 px, do formulário à área do cliente, com um pedido e um
+  acesso cada. Evento repetido não muda nada, assinatura inválida recebe 401 e valor adulterado recebe 422. O QR do
+  simulador é uma imagem de teste.
+- **Para cobrar de verdade:** liberação da marca no Pay de produção e autorização do Rodolfo por método. Depois,
+  `pnpm labs pay conectar --app producao --deploy` com a credencial de produção.
+- **WhatsApp da fila:** desligado em produção. A caixa ligada à homologação é de teste. A caixa real é compartilhada
+  com outras marcas, e o webhook receberia as mensagens de todas. Depende de decisão do Rodolfo.

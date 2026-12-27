@@ -37,7 +37,8 @@ async function abrir(t, { viewport = { width: 1440, height: 900 }, env = {}, han
   return { ...ctx, origin, browser, page, errors, foto };
 }
 
-const semMedicao = page => page.getByRole('button', { name: 'Recusar', exact: true }).click();
+// O exemplo de negócios também tem um botão Recusar; aqui vale o do aviso de medição.
+const semMedicao = page => page.locator('.measurement-notice').getByRole('button', { name: 'Recusar', exact: true }).click();
 const semEstouro = async page => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `estouro horizontal em ${page.url()}`);
 
 // Contraste do texto com o fundo do próprio botão (WCAG AA). Pega cor herdada que apaga o rótulo.
@@ -69,7 +70,7 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     const { origin, page, errors, foto } = await abrir(t);
     await page.goto(origin); await semMedicao(page);
     const menu = page.getByRole('navigation', { name: 'Principal' });
-    for (const [nome, caminho] of [['Radar', '/radar/'], ['Registro', '/registro/'], ['Projetos', '/projetos/'], ['Recursos', '/recursos/']]) {
+    for (const [nome, caminho] of [['Radar', '/radar/'], ['Registro', '/registro/'], ['Projetos', '/projetos/'], ['Como funciona', '/como-funciona/'], ['Recursos', '/recursos/']]) {
       await menu.getByRole('link', { name: nome, exact: true }).click();
       await page.waitForURL(origin + caminho);
       assert.equal(await page.locator('h1').count(), 1);
@@ -97,7 +98,6 @@ describe('loja no navegador', { concurrency: 4 }, () => {
   it('curso em pré-venda: da home ao Pix pago e à área do cliente', async t => {
     const { origin, page, errors, asaas, foto, browser } = await abrir(t);
     await page.goto(origin); await semMedicao(page);
-    await page.getByRole('tab', { name: /IA para negócios/ }).click();
     await page.locator('main a[href="/recursos/curso-ia-para-negocios/"]:visible').first().click();
     await page.waitForURL('**/recursos/curso-ia-para-negocios/');
     assert.match(await page.locator('.checkout-price').textContent(), /99,90/);
@@ -187,6 +187,107 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     const fila = page.locator('[data-waitlist-form]');
     assert.ok(await fila.isVisible());
     assert.equal(await fila.locator('input[type=checkbox][name*=onsent]:checked').count(), 0);
+    assert.deepEqual(errors, []);
+  });
+
+  it('na outra página inicial, as abas trocam de curso pelo teclado e levam à página do curso', async t => {
+    const { origin, page, errors, foto } = await abrir(t);
+    await page.goto(`${origin}/?versao=2`); await semMedicao(page);
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.v), '2');
+    await page.getByRole('tab', { name: /IA para devs/ }).focus();
+    await page.keyboard.press('ArrowRight');
+    const aba = page.getByRole('tab', { name: /IA para negócios/ });
+    assert.equal(await aba.getAttribute('aria-selected'), 'true');
+    await semEstouro(page); await foto('inicio-2');
+    await page.locator('main a[href="/recursos/curso-ia-para-negocios/"]:visible').first().click();
+    await page.waitForURL('**/recursos/curso-ia-para-negocios/');
+    assert.deepEqual(errors, []);
+  });
+
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    it(`lista em ${viewport.width}px: o link vindo de outra página para no título e o resultado fica à vista`, async t => {
+      const { origin, page, errors, foto } = await abrir(t, { viewport });
+      await page.goto(`${origin}/contato/`); await semMedicao(page);
+      await page.locator('main a[href="/#fila"]').click();
+      await page.waitForURL(`${origin}/#fila`);
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(800);
+      const titulo = await page.locator('#fila-title').boundingBox();
+      assert.ok(titulo.y >= 0 && titulo.y < viewport.height / 3, `título da lista em y=${titulo.y}`);
+
+      const fila = page.locator('[data-waitlist-form]');
+      await fila.getByRole('button', { name: 'Entrar na lista' }).click();
+      await page.locator('#fila-nome-erro').waitFor();
+      await fila.getByLabel('Nome').fill('Pessoa de Teste');
+      await fila.getByLabel('E-mail', { exact: true }).fill('fila@example.com');
+      await fila.locator('[name=consentimentoEmail]').check();
+      await fila.getByRole('button', { name: 'Entrar na lista' }).click();
+      const resultado = page.locator('[data-waitlist-result]');
+      await resultado.waitFor();
+      await page.waitForTimeout(400);
+      assert.ok(await resultado.evaluate(el => el === document.activeElement), 'foco fora do resultado');
+      for (const parte of ['[data-fila-posicao]', '[data-fila-confirmacao]']) {
+        const caixa = await resultado.locator(parte).boundingBox();
+        assert.ok(caixa.y >= 0 && caixa.y + caixa.height <= viewport.height, `${parte} fora da tela em y=${caixa.y}`);
+      }
+      assert.match(await resultado.locator('[data-fila-confirmacao]').textContent(), /abra o e-mail/);
+      await semEstouro(page); await foto(`lista-${viewport.width}`);
+      assert.deepEqual(errors, []);
+    });
+  }
+
+  it('menu do celular fecha com Esc e com toque fora, e o tema escolhido continua na página seguinte', async t => {
+    const { origin, page, errors } = await abrir(t, { viewport: { width: 390, height: 844 } });
+    await page.goto(origin); await semMedicao(page);
+    const botao = page.getByLabel('Abrir menu'), menu = page.getByRole('navigation', { name: 'Menu móvel' });
+    const focado = () => botao.evaluate(el => el === document.activeElement);
+    for (const fechar of [() => page.keyboard.press('Escape'), () => page.mouse.click(40, 700)]) {
+      await botao.click(); await menu.waitFor();
+      await fechar();
+      await menu.waitFor({ state: 'hidden' });
+      assert.ok(await focado(), 'o foco não voltou ao botão do menu');
+    }
+    const fundo = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const claro = await fundo();
+    await page.getByRole('button', { name: /Trocar entre tema/ }).click();
+    const escuro = await fundo();
+    assert.notEqual(escuro, claro);
+    await page.goto(`${origin}/radar/`);
+    assert.equal(await fundo(), escuro);
+    assert.deepEqual(errors, []);
+  });
+
+  it('como funciona: os oito passos avançam e voltam', async t => {
+    const { origin, page, errors } = await abrir(t);
+    await page.goto(`${origin}/como-funciona/`); await semMedicao(page);
+    const palco = page.locator('.passos-palco'), visivel = () => palco.locator('section:visible h3').textContent();
+    const vistos = new Set([await visivel()]);
+    for (let i = 1; i < 8; i++) { await page.getByRole('button', { name: 'Próximo passo' }).click(); vistos.add(await visivel()); }
+    assert.equal(vistos.size, 8);
+    await page.getByRole('button', { name: 'Voltar' }).click();
+    assert.equal(await palco.locator('section:visible').count(), 1);
+    assert.deepEqual(errors, []);
+  });
+
+  it('contato: aceita o WhatsApp com DDD e parênteses e mostra o erro ao lado do campo', async t => {
+    const { origin, page, errors } = await abrir(t, { viewport: { width: 390, height: 844 } });
+    await page.goto(`${origin}/contato/`); await semMedicao(page);
+    const form = page.locator('[data-contact-form]'), telefone = form.locator('[name=whatsapp]'), enviar = form.getByRole('button', { name: 'Enviar contexto' });
+    assert.deepEqual(await form.locator('.field').evaluateAll(els => els.map(el => getComputedStyle(el).borderLeftWidth).filter(w => w !== '0px')), [], 'campo marcado com erro antes do uso');
+    await form.getByLabel('Nome').fill('Pessoa de Teste');
+    await form.getByLabel('E-mail', { exact: true }).fill('contato@example.com');
+    await telefone.fill('9000');
+    await form.locator('[name=interest]').selectOption('partnership');
+    await form.locator('[name=context]').fill('Quero entender como testar um agente.');
+    await form.locator('[name=whatsappConsent]').check();
+    await enviar.click();
+    await page.locator('#contact-whatsapp-erro').waitFor();
+    assert.ok(await telefone.evaluate(el => el === document.activeElement));
+    await telefone.fill('(11) 90000-0000');
+    await page.locator('#contact-whatsapp-erro').waitFor({ state: 'hidden' });
+    const [pedido] = await Promise.all([page.waitForRequest('**/api/leads'), enviar.click()]);
+    assert.equal(pedido.postDataJSON().whatsapp, '(11) 90000-0000');
+    await semEstouro(page);
     assert.deepEqual(errors, []);
   });
 

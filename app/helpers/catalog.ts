@@ -1,5 +1,6 @@
 // Catálogo da loja nas páginas renderizadas no servidor. Os produtos vêm da administração
 // (app/models/product.mjs) via Astro.locals. Em `astro dev`, sem o servidor, usa db/seeds/produtos.json.
+import launch from '../../config/lancamento.json';
 import seeds from '../../db/seeds/produtos.json';
 
 export type Produto = {
@@ -19,6 +20,9 @@ export function catalogo(locals: App.Locals) {
   if (!locals.catalogo) return { produtos: fromSeed(), rascunhos: true, metodos: ['pix', 'cartao'] };
   return { produtos: locals.catalogo, rascunhos: Boolean(locals.rascunhos), metodos: locals.metodos ?? [] };
 }
+
+// Os cursos anunciados na home, na ordem do catálogo.
+export const cursosDoLancamento = () => fromSeed().filter((p) => launch.prevenda.includes(p.id));
 
 // Data de início da turma (AAAA-MM-DD) como dd/mm/aaaa.
 export function formatDia(dia: string) {

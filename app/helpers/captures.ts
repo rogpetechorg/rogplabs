@@ -11,8 +11,10 @@ const capturas = {
   checkpoint: captura('checkpoint', 'Arquivo de checkpoint com etapa, verificação e próxima ação.', 'Captura real: checkpoint de uma sessão de agente neste repositório'),
   permissoes: captura('permissoes', 'Código com as permissões e os papéis da administração.', 'Captura real: app/models/role.mjs'),
   decisao: captura('decisao', 'Quadro do radar com o estado, o resumo e a data de revisão de cada decisão.', 'Captura real: decisões publicadas no radar'),
-  testes: captura('testes', 'Saída dos testes automatizados do servidor.', 'Captura real: testes do servidor do rogpLabs'),
   rotas: captura('rotas', 'Código das rotas administrativas com a permissão que cada uma exige.', 'Captura real: config/routes.mjs'),
+  exemploDevs: captura('exemplo-devs', 'Exemplo do curso: a mudança proposta pelo agente e o teste que passou.', 'Tela do exemplo na página do curso'),
+  exemploNegocios: captura('exemplo-negocios', 'Exemplo do curso: notas fiscais fictícias comparadas com o pedido de compra.', 'Tela do exemplo na página do curso, com dados fictícios'),
+  exemploConta: captura('exemplo-programacao', 'Exemplo do curso: conta dividida por um programa pequeno.', 'Tela do exemplo na página do curso'),
   roteiro: captura('roteiro', 'Roteiro usado para passar uma tarefa de um agente para outro.', 'Captura real: roteiro de passagem de sessão'),
 };
 
@@ -25,8 +27,9 @@ const porRadar: Record<string, Captura> = {
 };
 
 const porProduto: Record<string, Captura> = {
-  'curso-ia-para-negocios': capturas.decisao,
-  'curso-programacao-com-ia': capturas.testes,
+  'curso-ia-para-devs': capturas.exemploDevs,
+  'curso-ia-para-negocios': capturas.exemploNegocios,
+  'curso-programacao-com-ia': capturas.exemploConta,
   'kit-prompts-operacionais': capturas.roteiro,
   'arquitetura-de-agentes': capturas.rotas,
 };

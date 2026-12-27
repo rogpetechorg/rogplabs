@@ -4,6 +4,53 @@
 
 O usuário corrigiu o alvo: esta tarefa é exclusivamente do rogpLabs. Preservar o pedido original de mockup antes das telas, CRM na empresa correta, métricas de jornada para Metabase, conteúdo público verificável, SEO, descoberta por IA e publicação funcional. Não alterar o repositório nem o serviço rogpe.tech.
 
+## Página inicial em duas versões
+
+A página inicial tem as versões 1 e 2. `GET /` mostra uma delas; os nomes de trabalho das direções nunca saem em página,
+cookie, evento ou API. Regras em `app/models/home-version.mjs`, distribuição e contagem em `app/services/home-versions.mjs`.
+Como operar: [operacao.md](operacao.md#página-inicial-em-duas-versões).
+
+**Quem vê o quê.** O público dividido recebe 1 ou 2 por sorteio meio a meio, guardado por 30 dias no cookie
+`rogplabs_versao` (só o número). Robô de busca e de prévia de link recebe a 1 em `/` e não conta. `/?versao=1` e
+`/?versao=2` são para conferência: não gravam cookie e a aba toda deixa de medir até ser fechada. A marca segue na inscrição e no
+pedido feitos nessa aba. A inscrição e o pedido são gravados normalmente, sem o número da versão.
+
+**Quem entra na conta.** Só quem aceitou a medição e teve a visita contada. O site pede licença para medir, então contar visitas
+de todos e inscrições de todos ignoraria a recusa; contar visitas só de quem aceitou e inscrições de todos aumentaria a
+taxa. O servidor grava o cookie `rogplabs_medida` na resposta que conta a visita, e só uma inscrição ou um pedido com esse
+cookie leva `versaoPagina`. Por isso visitas, inscrições, confirmadas e vendas são das mesmas pessoas, e os números são menores que
+o total da fila e dos pedidos. Quem aceita e depois recusa fica nas visitas, mas o que fizer depois não conta, igual nas duas versões.
+Com uma versão só no ar, ou sem a versão 2 no build, a contagem para nas duas.
+
+| Número | De onde vem | Por que não conta duas vezes |
+| --- | --- | --- |
+| Visitas | Contador em `counters/pagina-inicial`, com escrita em fila | Um evento repetido não é gravado de novo; navegador com `rogplabs_medida` não soma |
+| Inscrições | Registros da fila com `versaoPagina` | E-mail ou telefone repetido devolve a inscrição existente |
+| Confirmadas | As mesmas inscrições com `confirmadoEm` | É um campo do registro, não um contador |
+| Vendas | Pedidos com `versaoPagina` e estado `pago` | Webhook repetido não muda o estado; estorno integral deixa de ser venda |
+
+**Regra da vencedora.** Compara a taxa de inscrição por visita. Só aponta vencedora quando:
+
+1. cada versão tem ao menos 200 visitas e as duas somam ao menos 20 inscrições;
+2. as visitas estão equilibradas (até 4 desvios-padrão de diferença). O sorteio é meio a meio: um desvio maior indica que uma página
+   mede mais gente que a outra, e aí as taxas não se comparam;
+3. a evidência chega a 20 no teste sequencial mSPRT (razão de verossimilhança com mistura normal, escala de 3 pontos
+   percentuais).
+
+O teste comum de 95% supõe uma única olhada. Olhando todo dia e parando na primeira diferença "significativa", ele erra muito
+mais que 5%. O teste sequencial vale para qualquer número de olhadas: com páginas iguais, a chance de um dia apontar uma
+vencedora falsa é de no máximo cerca de 5%. `test/helpers/home-version.test.mjs` simula 100 olhadas: a regra fica abaixo de
+5% e o teste comum passa de 15%. Em simulação de 26/12/2026 (10 mil visitas por versão, olhada a cada 100), a regra errou de 1% a 2,3%.
+Visitas por versão até decidir, na mediana: 1.100 para taxas de 5% contra 8%, 600 para 5% contra 10%, 3.600 para 10% contra 12%.
+
+**Limites.** O resultado vale para quem aceita a medição. Outro navegador, outro aparelho ou cookie apagado conta como outra pessoa, e
+duas inscrições com e-mails diferentes no mesmo navegador contam como duas. Os contadores não zeram: se uma das páginas mudar
+muito, os números antigos se misturam aos novos. Confirmadas e vendas aparecem para leitura, mas não decidem a vencedora.
+
+**Eventos.** Os eventos da página inicial levam `properties.version` (`1` ou `2`), e `form_submit_success`, `doi_confirmed` e
+`payment_confirmed` levam a versão quando a pessoa entrou na conta. `db/metabase/home_versions.sql` mostra o caminho por versão. Ele
+conta sessões, não navegadores; o número oficial é o da administração.
+
 ## Descoberta
 
 Astro estático, conteúdo em coleções, Nginx e proxy de newsletter Listmonk. O formulário de comunidade abre uma issue para revisão no GitHub; não armazena lead. Há alterações locais anteriores na home, estilos, conteúdo, layout, páginas e verificações. Preservar e validar o conjunto para publicação. Commit inicial: 256147f.

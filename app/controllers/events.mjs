@@ -2,11 +2,12 @@
 import { event } from '../models/event.mjs';
 import { readJson } from '../../lib/http/respond.mjs';
 
-export default ({ funnel, knownPath }) => ({
+export default ({ funnel, homeVersions, knownPath }) => ({
   async create({ req, json }) {
     const record = event(await readJson(req), { has: knownPath });
     if (!record) return json(422, { error: 'invalid_input' });
-    await funnel.track(record).catch(() => {});
-    return json(202, { accepted: true });
+    // A visita só conta com o evento gravado. Uma falha aqui não atrapalha quem navega: a próxima visita conta.
+    const cookies = await funnel.track(record).then(fresh => homeVersions.visit(req, record, fresh)).catch(() => null);
+    return json(202, { accepted: true }, cookies ? { 'set-cookie': cookies } : {});
   },
 });

@@ -5,7 +5,7 @@ summary: Definimos fonte, limite e próxima ação como os três elementos míni
 kind: decisão
 radarSlugs:
   - interfaces-que-explicam-ia
-nextDecision: Preparar duas versões do mesmo fluxo para um teste de compreensão.
+nextDecision: Escolher uma tarefa curta e preparar duas versões equivalentes do fluxo para um teste de compreensão.
 draft: false
 ---
 
@@ -16,7 +16,3 @@ Explicações técnicas extensas não garantem que uma pessoa entenda o resultad
 ## Decisão
 
 O primeiro protótipo vai tratar esses três pontos como requisitos separados. A comparação não medirá preferência visual; medirá se a pessoa consegue revisar a decisão sem ajuda da equipe.
-
-## Próxima decisão
-
-Escolher uma tarefa curta e preparar duas versões equivalentes do fluxo.

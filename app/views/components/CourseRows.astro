@@ -1,0 +1,19 @@
+---
+// Os cursos em sequência: texto de um lado, exemplo do outro.
+import Exemplo from './Exemplo.astro';
+import { formatDia, formatPreco, type Produto } from '../../helpers/catalog';
+import { apresentacao } from '../../helpers/exemplos';
+interface Props { cursos: Produto[] }
+const { cursos } = Astro.props;
+---
+{cursos.map((curso) => (
+  <article class="curso">
+    <div>
+      <h3>{curso.titulo}</h3>
+      <p class="curso-texto">{apresentacao[curso.id]?.publico} {apresentacao[curso.id]?.exemplo}</p>
+      <p class="curso-preco">{formatPreco(curso.preco)}{curso.prevenda && `, com início em ${formatDia(curso.prevenda.inicio)}`}</p>
+      <a class="text-link" href={`/recursos/${curso.id}/`}>Ver o curso {curso.titulo}</a>
+    </div>
+    <Exemplo curso={curso.id} />
+  </article>
+))}

@@ -30,19 +30,47 @@ const explain = (error: unknown) => {
 
 function show(view: 'entrar' | 'painel') { for (const el of document.querySelectorAll<HTMLElement>('[data-view]')) el.hidden = el.dataset.view !== view; }
 
+function mostrarVersoes({ noAr, disponiveis, situacao, versoes, conclusao }: Json) {
+  $('[data-versoes-conclusao]').textContent = conclusao.texto;
+  $('[data-versoes-situacao]').textContent = situacao;
+  const body = $<HTMLTableSectionElement>('[data-versoes]'); body.replaceChildren();
+  const taxa = (value: number) => value.toLocaleString('pt-BR', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  for (const v of versoes) { const row = body.insertRow(); for (const value of [`Versão ${v.versao}`, v.visitas, v.inscricoes, taxa(v.taxa), v.confirmadas, v.vendas]) cell(row, typeof value === 'number' ? value.toLocaleString('pt-BR') : value); }
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-usar]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.usar === noAr));
+    button.disabled = button.dataset.usar !== '1' && !disponiveis.includes('2');
+  }
+}
+async function versoes() { mostrarVersoes(await api('GET', '/versoes')); }
+for (const button of document.querySelectorAll<HTMLButtonElement>('[data-usar]')) button.addEventListener('click', () => {
+  const usar = button.dataset.usar;
+  if (!confirm(usar === 'ambas' ? 'Dividir o público: metade vê a versão 1 e metade vê a versão 2. Confirma?' : `Todo mundo passa a ver a versão ${usar} agora. Confirma?`)) return;
+  api('PUT', '/versoes', { usar }).then((r) => { mostrarVersoes(r); say('Pronto. Já está valendo.'); }).catch(explain);
+});
+
 async function produtos() {
-  const { produtos } = await api('GET', '/produtos');
-  const body = $('[data-produtos]'); body.replaceChildren();
-  for (const p of produtos) {
+  const { produtos: itens } = await api('GET', '/produtos');
+  const body = $<HTMLTableSectionElement>('[data-produtos]'); body.replaceChildren();
+  for (const p of itens) {
     const row = body.insertRow();
     for (const v of [p.id, p.titulo, p.tipo, brl(p.preco), p.estado, p.versao]) cell(row, v);
     const actions = cell(row, '');
-    const add = (label: string, run: () => Promise<unknown>) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => run().then(() => { say(`${label}: ${p.id}`); return produtos(); }).catch(explain); actions.append(b, ' '); };
-    if (permissions.has('produtos:escrever')) add('Editar', async () => { const full = await api('GET', `/produtos/${p.id}`); const { versao, criadoEm, atualizadoEm, publicadoEm, estado, arquivosEnviados, ...editable } = full; $<HTMLTextAreaElement>('[data-editor]').value = JSON.stringify(editable, null, 2); $<HTMLTextAreaElement>('[data-editor]').dataset.versao = versao; say(`Editando ${p.id} (versão ${versao}). Arquivos enviados: ${arquivosEnviados.join(', ') || 'nenhum'}`); });
-    if (permissions.has('produtos:publicar') && p.estado !== 'publicado') add('Publicar', () => api('POST', `/produtos/${p.id}/publicar`));
-    if (permissions.has('produtos:publicar') && p.estado === 'publicado') add('Despublicar', () => api('POST', `/produtos/${p.id}/despublicar`));
-    if (permissions.has('produtos:publicar') && p.estado !== 'arquivado') add('Arquivar', () => api('POST', `/produtos/${p.id}/arquivar`));
-    if (permissions.has('produtos:escrever') && p.estado === 'rascunho') add('Apagar', async () => { if (confirm(`Apagar ${p.id}?`)) await api('DELETE', `/produtos/${p.id}`); });
+    const button = (label: string, run: () => Promise<unknown>) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => run().catch(explain); actions.append(b, ' '); };
+    // Ação que muda o produto: atualiza a tabela e avisa o que foi feito.
+    const change = (label: string, done: string, run: () => Promise<unknown>) => button(label, async () => { await run(); await produtos(); say(`${done}: ${p.id}`); });
+    if (permissions.has('produtos:escrever')) button('Editar', async () => {
+      const full = await api('GET', `/produtos/${p.id}`); const { versao, criadoEm, atualizadoEm, publicadoEm, estado, arquivosEnviados, ...editable } = full;
+      const editor = $<HTMLTextAreaElement>('[data-editor]'); editor.value = JSON.stringify(editable, null, 2); editor.dataset.versao = versao; editor.dataset.id = p.id;
+      say(`Editando ${p.id} (versão ${versao}). Arquivos enviados: ${arquivosEnviados.join(', ') || 'nenhum'}`);
+    });
+    if (permissions.has('produtos:publicar')) {
+      if (p.estado !== 'publicado') change('Publicar', 'Publicado', () => api('POST', `/produtos/${p.id}/publicar`));
+      if (p.estado !== 'rascunho') change('Despublicar', 'Voltou a rascunho', () => api('POST', `/produtos/${p.id}/despublicar`));
+      if (p.estado !== 'arquivado') change('Arquivar', 'Arquivado', () => api('POST', `/produtos/${p.id}/arquivar`));
+    }
+    if (permissions.has('produtos:escrever') && p.estado === 'rascunho') {
+      button('Apagar', async () => { if (!confirm(`Apagar ${p.id}?`)) return; await api('DELETE', `/produtos/${p.id}`); await produtos(); say(`Apagado: ${p.id}`); });
+    }
   }
 }
 
@@ -52,11 +80,11 @@ async function pedidos() {
   for (const o of pedidos) { const row = body.insertRow(); for (const v of [new Date(o.createdAt).toLocaleString('pt-BR'), o.produto, o.email, o.metodo, brl(o.valor), o.estado]) cell(row, v); }
 }
 async function chaves() {
-  const { chaves } = await api('GET', '/chaves');
+  const { chaves: itens } = await api('GET', '/chaves');
   const body = $('[data-chaves]'); body.replaceChildren();
-  for (const k of chaves) {
+  for (const k of itens) {
     const row = body.insertRow(); for (const v of [k.nome, k.papel, k.ultimoUso ? new Date(k.ultimoUso).toLocaleString('pt-BR') : 'nunca', k.revogadaEm ? 'revogada' : 'ativa']) cell(row, v);
-    const td = cell(row, ''); if (!k.revogadaEm) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Revogar'; b.onclick = () => api('DELETE', `/chaves/${k.id}`).then(chaves).catch(explain); td.append(b); }
+    const td = cell(row, ''); if (!k.revogadaEm) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Revogar'; b.onclick = () => api('DELETE', `/chaves/${k.id}`).then(chaves).then(() => say(`Chave revogada: ${k.nome}`)).catch(explain); td.append(b); }
   }
 }
 async function auditoria() {
@@ -64,7 +92,7 @@ async function auditoria() {
   const body = $('[data-auditoria]'); body.replaceChildren();
   for (const r of registros) { const row = body.insertRow(); for (const v of [new Date(r.em).toLocaleString('pt-BR'), r.quem, r.acao, r.alvo]) cell(row, v); }
 }
-const loaders: Record<string, () => Promise<void>> = { produtos, pedidos, chaves, auditoria };
+const loaders: Record<string, () => Promise<void>> = { versoes, produtos, pedidos, chaves, auditoria };
 
 for (const tab of document.querySelectorAll<HTMLButtonElement>('[data-tab]')) tab.addEventListener('click', () => {
   for (const t of document.querySelectorAll<HTMLButtonElement>('[data-tab]')) t.setAttribute('aria-current', String(t === tab));
@@ -75,11 +103,15 @@ for (const tab of document.querySelectorAll<HTMLButtonElement>('[data-tab]')) ta
 $('[data-salvar]').addEventListener('click', async () => {
   const editor = $<HTMLTextAreaElement>('[data-editor]');
   let product: Json; try { product = JSON.parse(editor.value); } catch { return say('JSON inválido no editor', true); }
+  // A versão só vale para o produto aberto em Editar. Trocar o id cria outro produto: 0 pede que ele ainda não exista.
+  const renamed = Boolean(editor.dataset.versao) && editor.dataset.id !== product.id;
+  const expected = renamed ? '0' : editor.dataset.versao;
   try {
-    const response = await fetch(`/api/admin/produtos/${encodeURIComponent(product.id)}`, { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(editor.dataset.versao ? { 'if-match': editor.dataset.versao } : {}) }, body: JSON.stringify(product) });
+    const response = await fetch(`/api/admin/produtos/${encodeURIComponent(product.id)}`, { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(expected ? { 'if-match': expected } : {}) }, body: JSON.stringify(product) });
     const data = await response.json();
+    if (renamed && response.status === 409) return say(`Já existe um produto com o id ${product.id}. Abra-o em Editar para alterar`, true);
     if (!response.ok) throw new ApiError(data.error, data);
-    editor.dataset.versao = data.versao; say(`Salvo: ${data.id}, versão ${data.versao}`); await produtos();
+    editor.dataset.versao = data.versao; editor.dataset.id = data.id; await produtos(); say(`Salvo: ${data.id}, versão ${data.versao}`);
   } catch (error) { explain(error); }
 });
 $<HTMLInputElement>('[data-upload]').addEventListener('change', async (event) => {
@@ -106,7 +138,7 @@ $<HTMLFormElement>('[data-acesso-form]').addEventListener('submit', (event) => {
 });
 $<HTMLFormElement>('[data-chave-form]').addEventListener('submit', (event) => {
   event.preventDefault();
-  api('POST', '/chaves', Object.fromEntries(new FormData(event.target as HTMLFormElement))).then((r) => { const pre = $('[data-chave-nova]'); pre.hidden = false; pre.textContent = `Guarde agora, ela não aparece de novo:\n${r.chave}`; return chaves(); }).catch(explain);
+  api('POST', '/chaves', Object.fromEntries(new FormData(event.target as HTMLFormElement))).then((r) => { const pre = $('[data-chave-nova]'); pre.hidden = false; pre.textContent = `Guarde agora, ela não aparece de novo:\n${r.chave}`; return chaves(); }).then(() => say('Chave criada')).catch(explain);
 });
 $<HTMLFormElement>('[data-link-form]').addEventListener('submit', (event) => {
   event.preventDefault();
@@ -133,7 +165,7 @@ async function start() {
     }
     const needs: Record<string, string> = { pedidos: 'pedidos:ler', chaves: 'chaves:gerir', auditoria: 'auditoria:ler' };
     for (const t of document.querySelectorAll<HTMLButtonElement>('[data-tab]')) { const need = needs[t.dataset.tab ?? '']; if (need && !me.permissoes.includes(need)) t.hidden = true; }
-    show('painel'); say(''); await produtos();
+    show('painel'); say(''); await versoes();
   } catch { show('entrar'); say(''); }
 }
 void start();

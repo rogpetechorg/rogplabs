@@ -1,0 +1,14 @@
+{
+  "name": "rogpLabs",
+  "short_name": "rogpLabs",
+  "description": "Laboratório aberto da ROGPE para testar tecnologia e registrar decisões.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#ffffff",
+  "theme_color": "#5a35c8",
+  "icons": [
+    { "src": "/icones/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icones/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

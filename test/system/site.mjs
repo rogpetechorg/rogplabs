@@ -5,6 +5,8 @@ import { extname, join, resolve } from 'node:path';
 const dist = resolve('dist/client');
 const requiredRoutes = [
   'index.html',
+  'inicio/2/index.html',
+  'como-funciona/index.html',
   '404.html',
   'radar/index.html',
   'registro/index.html',
@@ -16,6 +18,10 @@ const requiredRoutes = [
   'acesso/index.html',
   'llms.txt',
   'robots.txt',
+  'manifest.json',
+  'icones/favicon-48.png',
+  'icones/apple-180.png',
+  'icones/app-512.png',
 ];
 
 for (const route of requiredRoutes) {
@@ -55,13 +61,33 @@ for (const file of htmlFiles) {
   }
 }
 
-const homeHtml = readFileSync(join(dist, 'index.html'), 'utf8');
-// Scripts compartilhados entre páginas saem em arquivos /_astro/. A verificação inclui os scripts que a home carrega.
-const homeScripts = [...homeHtml.matchAll(/src="(\/_astro\/[^"]+\.js)"/g)].map((m) => readFileSync(join(dist, m[1]), 'utf8'));
-const home = [homeHtml, ...homeScripts].join('\n');
-if (!home.includes('href="https://www.instagram.com/rogplabs/"')) throw new Error('Canal oficial do Instagram ausente da home.');
-for (const expected of ['Tecnologia que a gente testa junto', 'data-course-tabs', 'data-request-form', 'data-waitlist-form', '/api/fila']) {
-  if (!home.includes(expected)) throw new Error(`Conteúdo essencial ausente da home: ${expected}`);
+// As duas páginas iniciais. A segunda é servida em / para parte das visitas; por isso o endereço canônico é a raiz.
+for (const [arquivo, v, proprios] of [['index.html', '1', ['data-etapas']], ['inicio/2/index.html', '2', ['data-course-tabs', 'noindex']]]) {
+  const homeHtml = readFileSync(join(dist, arquivo), 'utf8');
+  // Scripts compartilhados entre páginas saem em arquivos /_astro/. A verificação inclui os scripts que a home carrega.
+  const homeScripts = [...homeHtml.matchAll(/src="(\/_astro\/[^"]+\.js)"/g)].map((m) => readFileSync(join(dist, m[1]), 'utf8'));
+  const home = [homeHtml, ...homeScripts].join('\n');
+  if (!home.includes('href="https://www.instagram.com/rogplabs/"')) throw new Error(`${arquivo}: canal oficial do Instagram ausente.`);
+  for (const expected of [`data-v="${v}"`, 'rel="canonical" href="https://rogplabs.rogpe.tech/"', 'Tecnologia que a gente testa junto', 'id="cursos"', 'id="fila"', 'data-exemplo="codigo"', 'data-exemplo="negocios"', 'data-exemplo="conta"', 'data-request-form', 'data-waitlist-form', '/api/fila', ...proprios]) {
+    if (!home.includes(expected)) throw new Error(`${arquivo}: conteúdo essencial ausente (${expected}).`);
+  }
+  for (const [, endereco] of homeHtml.matchAll(/(?:href|src)="([^"]+)"/g)) {
+    if (!/^(\/|#|https?:|mailto:)/.test(endereco)) throw new Error(`${arquivo}: endereço relativo (${endereco}). A página é servida em mais de um caminho.`);
+  }
+}
+
+// Os nomes de trabalho das propostas de layout não aparecem em nada que o público recebe, nem data de abertura de venda.
+const nomesInternos = /linha de teste|mecanismo|cartaz|bancada|caderno de evid[eê]ncias|pr[eé]via\b/i;
+const letras = /(?:[Vv]ers[aã]o|[Dd]ire[cç][aã]o|[Ll]ayout)[ _-][ABC]\b/;
+const dataDeVenda = /(?:venda|compra)[^.<]{0,60}\babrem? (?:em|dia|no dia)\b|27\/12\/2026/i;
+const servidos = [...walk(dist), ...walk(resolve('dist/server'))].filter((file) => /\.(?:html|css|m?js|json|svg|txt|xml|map)$/.test(file));
+for (const file of servidos) {
+  const nome = file.slice(resolve('dist').length + 1);
+  const texto = readFileSync(file, 'utf8');
+  for (const regra of [nomesInternos, letras, ...(file.startsWith(dist) ? [dataDeVenda] : [])]) {
+    const achado = nome.match(regra) ?? texto.match(regra);
+    if (achado) throw new Error(`${nome}: texto interno ou data de venda no site ("${achado[0]}").`);
+  }
 }
 
 if (!existsSync(resolve('dist/server/entry.mjs'))) throw new Error('Build não gerou o handler do servidor (dist/server/entry.mjs).');

@@ -45,7 +45,9 @@ Campos desconhecidos são recusados, com a lista do que corrigir.
 - **Publicar** exige conteúdo (ao menos uma aula, prompt ou arquivo) e todos os arquivos listados já enviados. Em **pré-venda**, exige a data de início no lugar do conteúdo.
 - Edição usa `versao`: envie `If-Match: <versao>` (ou `--versao N` na CLI) para não sobrescrever a edição de outra pessoa.
 - **Apagar** só vale para rascunho sem pedidos. Produto vendido é **arquivado**: sai da loja e quem comprou mantém o acesso.
-- A importação valida o arquivo inteiro antes de gravar qualquer item. `--simular` mostra o que seria criado ou atualizado.
+- **Despublicar** devolve a rascunho um produto publicado ou arquivado.
+- A importação confere o arquivo inteiro, inclusive se um produto já publicado continua publicável, e grava tudo ou nada. `--simular` faz
+  a mesma conferência e mostra o que seria criado ou atualizado.
 
 ## Três jeitos de cadastrar
 

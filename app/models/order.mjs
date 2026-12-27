@@ -21,7 +21,7 @@ export function validateBuyer(input, { free }) {
   const cpfCnpj = validCpfCnpj(input?.cpfCnpj);
   const metodo = ['pix', 'cartao'].includes(input?.metodo) ? input.metodo : '';
   if (nome.length < 3) errors.nome = 'Informe seu nome completo';
-  if (!cpfCnpj) errors.cpfCnpj = 'Confira o CPF ou CNPJ. O Asaas exige esse dado para emitir a cobrança';
+  if (!cpfCnpj) errors.cpfCnpj = 'Confira o número. Precisamos do CPF ou CNPJ para emitir a cobrança';
   if (!metodo) errors.metodo = 'Escolha Pix ou cartão';
   if (input?.aceite !== true) errors.aceite = 'Confirme que leu os termos de compra';
   return { buyer: { email, nome, cpfCnpj, metodo }, errors };

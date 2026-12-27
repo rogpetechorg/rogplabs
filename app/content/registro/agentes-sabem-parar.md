@@ -6,7 +6,7 @@ kind: experimento
 radarSlugs:
   - agentes-memoria-verificavel
   - coding-com-gates
-nextDecision: Comparar o fluxo com uma automação sem regra de parada usando as mesmas tarefas.
+nextDecision: Executar as mesmas tarefas com uma automação sem regra de parada e comparar tentativas, duração e qualidade do pedido de ajuda.
 draft: false
 ---
 
@@ -21,7 +21,3 @@ O fluxo recebeu três limites visíveis: contexto mínimo obrigatório, ações 
 ## O que aprendemos
 
 A regra de parada tornou a revisão mais simples porque separou falha técnica de falta de acesso. Ainda não temos uma comparação suficiente para afirmar ganho de tempo ou custo.
-
-## Próxima decisão
-
-Executar as mesmas tarefas com uma automação sem regra de parada e comparar tentativas, duração e qualidade do pedido de ajuda.
