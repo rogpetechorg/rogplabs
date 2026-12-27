@@ -81,6 +81,9 @@ pnpm labs pay conferir --app homologacao
 pnpm labs pay conectar --app homologacao --deploy
 ```
 
+A cobrança vence no dia seguinte ao pedido, e a tela do Pix mostra essa data. O QR Code do Asaas pode valer até um
+ano, mas a loja não mostra essa validade. Um Pix pago depois do vencimento libera o acesso normalmente.
+
 A loja consulta `GET /v1/account` a cada minuto. A compra só abre com a conta esperada disponível, e a página
 mostra apenas os métodos de `allowed_methods` que a loja conhece (Pix e cartão). Conta divergente ou fechada
 esconde o formulário e leva à fila. Uma queda do Pay mantém a última resposta boa por cinco minutos.

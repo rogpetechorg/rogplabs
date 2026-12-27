@@ -27,10 +27,13 @@ export function validateBuyer(input, { free }) {
   return { buyer: { email, nome, cpfCnpj, metodo }, errors };
 }
 
+// O QR Code pode valer por meses além da cobrança. O comprador vê o vencimento do pedido, nunca a validade do código.
+const publicPix = ({ pix, dueDate }) => pix && { copiaECola: pix.copiaECola, imagem: pix.imagem, vence: dueDate };
+
 // O que o navegador do comprador pode ver do pedido.
 export const publicOrder = order => ({
   pedido: order.id, produto: order.produto, estado: order.estado, metodo: order.metodo, valor: order.valor,
-  invoiceUrl: order.invoiceUrl, pix: order.estado === 'aguardando' ? order.pix : undefined,
+  invoiceUrl: order.invoiceUrl, pix: order.estado === 'aguardando' ? publicPix(order) : undefined,
   ...(order.emissor === 'payments' && order.estado === 'processando' &&
     !order.chargeAttempted && { repetir: true }),
 });

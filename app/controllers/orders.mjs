@@ -44,12 +44,12 @@ export default ({ config, store, products, orders, grants, access, asaas, paymen
       }
       if (emitter === 'payments' ? (!current && !paymentOrders.available) : !asaas) return json(503, { error: 'pagamento_indisponivel' });
       const secret = emitter === 'payments' && possession.test(supplied) ? supplied : newSecret();
-      const order = current || { id, emissor: emitter, produto: product.id, titulo: product.titulo, valor: product.preco, email: buyer.email, nome: buyer.nome, metodo: buyer.metodo, atribuicao: attribution(input.atribuicao), versaoPagina: await homeVersions.converted(req, input), estado: 'criando', secretHash: hashSecret(secret), createdAt: new Date().toISOString() };
+      const order = current || { id, emissor: emitter, produto: product.id, titulo: product.titulo, valor: product.preco, email: buyer.email, nome: buyer.nome, metodo: buyer.metodo, atribuicao: attribution(input.atribuicao), versaoPagina: await homeVersions.converted(req, input), estado: 'criando', secretHash: hashSecret(secret), createdAt: new Date().toISOString(), dueDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10) };
       if (emitter === 'payments') {
         if (!current) {
           Object.assign(order, {
             estado: 'processando', catalogVersion: product.versao, origin: config.publicOrigin,
-            customerRef: `labs-${newSecret()}`, dueDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+            customerRef: `labs-${newSecret()}`,
           });
           Object.assign(order, paymentOrders.intent(order));
           await store.create('orders', order);
@@ -60,9 +60,9 @@ export default ({ config, store, products, orders, grants, access, asaas, paymen
       await store.create('orders', order);
       try {
         const customer = await asaas.customer({ name: buyer.nome, email: buyer.email, cpfCnpj: buyer.cpfCnpj });
-        const payment = await asaas.charge({ customer, metodo: buyer.metodo, centavos: product.preco, descricao: `rogpLabs · ${product.titulo}`, pedido: id });
+        const payment = await asaas.charge({ customer, metodo: buyer.metodo, centavos: product.preco, descricao: `rogpLabs · ${product.titulo}`, pedido: id, vencimento: order.dueDate });
         Object.assign(order, { asaasPaymentId: payment.id, invoiceUrl: payment.invoiceUrl, estado: 'aguardando' });
-        if (buyer.metodo === 'pix') { const pix = await asaas.pix(payment.id); order.pix = { copiaECola: pix.payload, imagem: pix.encodedImage, expira: pix.expirationDate }; }
+        if (buyer.metodo === 'pix') { const pix = await asaas.pix(payment.id); order.pix = { copiaECola: pix.payload, imagem: pix.encodedImage }; }
         await store.save('orders', order);
         return json(201, { ...publicOrder(order), segredo: secret });
       } catch (error) {
