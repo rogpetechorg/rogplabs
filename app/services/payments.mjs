@@ -2,6 +2,9 @@ import { createHmac } from 'node:crypto';
 import { safeEqual } from '../../lib/tokens.mjs';
 
 const reference = /^[A-Za-z0-9_-]{1,128}$/;
+// Criar cliente e cobrança depende do Asaas e pode demorar. Consultas leem só o banco do Pay.
+export const WRITE_TIMEOUT_MS = 35000;
+const READ_TIMEOUT_MS = 8000;
 const environments = new Set(['development', 'test', 'sandbox', 'production']);
 
 export function verifyPaymentEvent(secret, raw, timestamp, signature, now = Math.floor(Date.now() / 1000)) {
@@ -22,11 +25,11 @@ export function paymentsClient({ baseUrl, token, webhookSecret, productRef, envi
   let pausedUntil = 0;
   const refused = () => ({ status: 429, data: null, limited: true, retryAfter: Math.max(1, Math.ceil((pausedUntil - Date.now()) / 1000)) });
 
-  async function call(path, method, body, key) {
+  async function call(path, method, { body, key, timeout = READ_TIMEOUT_MS } = {}) {
     if (Date.now() < pausedUntil) return refused();
     try {
       const response = await request(new URL(path, base).href, {
-        method, redirect: 'error', signal: AbortSignal.timeout(8000),
+        method, redirect: 'error', signal: AbortSignal.timeout(timeout),
         headers: {
           authorization: `Bearer ${token}`,
           ...(body && { 'content-type': 'application/json' }),
@@ -52,12 +55,12 @@ export function paymentsClient({ baseUrl, token, webhookSecret, productRef, envi
     account: () => call('/v1/account', 'GET'),
     customer(ref, buyer, expectedAccount) {
       if (typeof ref !== 'string' || !reference.test(ref)) return { status: 0, data: null };
-      return call(`/v1/customers/${ref}`, 'PUT', {
+      return call(`/v1/customers/${ref}`, 'PUT', { timeout: WRITE_TIMEOUT_MS, body: {
         name: buyer.nome, tax_id: buyer.cpfCnpj, expected_account_ref: expectedAccount,
-      });
+      } });
     },
-    issue: ({ key, body }) => call('/v1/charges', 'POST', body, key),
-    verify: ({ key, body }) => call(`/v1/charges/${body.order_id}/verify`, 'POST', body, key),
+    issue: ({ key, body }) => call('/v1/charges', 'POST', { body, key, timeout: WRITE_TIMEOUT_MS }),
+    verify: ({ key, body }) => call(`/v1/charges/${body.order_id}/verify`, 'POST', { body, key }),
     charge: id => call(`/v1/charges/${id}`, 'GET'),
   };
 }

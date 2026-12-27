@@ -1,4 +1,5 @@
 import { keyFor } from '../../lib/tokens.mjs';
+import { WRITE_TIMEOUT_MS } from './payments.mjs';
 
 const states = new Map([
   ['processing', 'processando'], ['reconciliation_required', 'processando'], ['pending', 'aguardando'],
@@ -13,6 +14,13 @@ const chargeId = /^chg_[A-Za-z0-9_-]{1,120}$/;
 const storeMethods = new Map([['pix', 'pix'], ['credit_card', 'cartao']]);
 const SALES_FRESH_MS = 60000, SALES_STALE_MS = 300000;
 const restrictive = new Set(['disputed', 'canceled', 'refunded']);
+
+// Emissões simultâneas que o Pay aceita sem atrasar os avisos do Asaas, somando todos os processos da loja.
+// O prazo da vaga passa do tempo de espera de uma chamada e é renovado antes de cada uma.
+export const EMISSIONS = { max: 10, leaseMs: WRITE_TIMEOUT_MS + 10000 };
+const SLOT_WAIT_MS = 20000, RETRY_SECONDS = 5;
+// Sem resposta conclusiva: a mesma chamada pode ser repetida.
+const temporary = status => status === 0 || status === 429 || status >= 500;
 
 // O Pay recusa cobrança nova com vencimento anterior a hoje em São Paulo.
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(Date.now());
@@ -63,7 +71,7 @@ function instructions(data, order) {
   return result;
 }
 
-export function createPaymentsOrders({ client, store, grants, outbox, locked, funnel }) {
+export function createPaymentsOrders({ client, store, grants, outbox, locked, funnel, slots }) {
   const owner = order => order?.emissor === 'payments';
   const needsSuspension = order => order.paymentStatus === 'disputed' && !order.paymentSuspended;
   const lock = (id, fn) => locked(`order:${id}`, fn);
@@ -140,8 +148,11 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
   // Nenhuma cobrança existe para este pedido. A compra recomeça com outro.
   const expire = order => save({ ...order, estado: 'vencido', paymentIssue: 'prazo_sem_cobranca', updatedAt: new Date().toISOString() });
 
-  // Recusa por limite: o pedido fica como estava e a mesma chamada pode ser repetida depois.
-  const later = (order, reply) => ({ order, status: 202, wait: reply.retryAfter });
+  // Falha temporária ou falta de vaga: o pedido fica como estava e o navegador reenvia depois de `wait` segundos.
+  const later = (order, wait = RETRY_SECONDS) => ({ order, status: 202, wait });
+
+  // O Pay não conhece a tentativa: repetir a mesma chave e o mesmo corpo não cria uma segunda cobrança.
+  const release = ({ chargeAttempted, paymentReview, paymentIssue, ...order }) => save({ ...order, estado: 'processando' });
 
   function clientMatches(identity) {
     return client?.origin === identity.origin && client.identity?.productRef === identity.productRef &&
@@ -162,6 +173,7 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
       if (!order.chargeAttempted) return reject('tentativa_ausente');
       const proof = await client.verify(order.paymentAttempt);
       if (proof.limited) return { order, status: 429 };
+      if (proof.status === 404 && proof.data?.code === 'not_found' && !event && !order.chargeRefused) return { order: await release(order), status: 404 };
       if (proof.status !== 200) return reject('tentativa_nao_comprovada');
       if (proof.data?.attempt_verified !== true || proof.data.order_id !== order.id ||
         typeof proof.data.charge_id !== 'string' || !chargeId.test(proof.data.charge_id) ||
@@ -179,6 +191,41 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
     return { order: await apply(order, data, { reconciled: true }), status };
   }
 
+  // Uma vaga cobre do cadastro do cliente até a resposta da cobrança.
+  async function emit(order, buyer, slot) {
+    const expected = order.paymentIdentity;
+    if (!order.customerLinked) {
+      const link = await client.customer(order.customerRef, buyer, expected.accountRef);
+      if (temporary(link.status)) return { ...later(order, link.retryAfter), busy: link.status === 0 };
+      const { status, data } = link;
+      if (status === 409 || !accountMatches(order, data) || data.customer_ref !== order.customerRef) {
+        const reason = data?.code === 'account_mismatch' || (data?.account_ref && data.account_ref !== expected.accountRef)
+          ? 'conta_incompativel' : 'vinculo_cliente';
+        return { order: await review(order, reason), status: 202 };
+      }
+      if (status === 202 && ['processing', 'reconciliation_required'].includes(data.status)) return later(order);
+      if (![200, 201].includes(status) || data.status !== 'linked') {
+        return { order: await review(order, 'vinculo_cliente'), status: 202 };
+      }
+      order = await save({ ...order, customerLinked: true, customerAccountRef: expected.accountRef });
+    }
+    slot.renew();
+    order = await save({ ...order, chargeAttempted: true });
+    const reply = await client.issue(order.paymentAttempt);
+    // Nada foi gravado no Pay: desfaz a marca de envio para repetir a mesma chave e o mesmo corpo.
+    if (reply.limited) return later(await save({ ...order, chargeAttempted: undefined }), reply.retryAfter);
+    const { status, data } = reply;
+    // O dia virou entre a conferência e o envio. O Pay valida o vencimento antes de gravar.
+    const refusedDate = { ...order, chargeAttempted: undefined };
+    if (status === 422 && data?.code === 'invalid_request' && expired(refusedDate)) return { order: await expire(refusedDate), status: 202 };
+    if ([200, 201, 202].includes(status) && matches(order, data) && accountMatches(order, data)) {
+      return { order: await apply(order, data), status };
+    }
+    const reason = status === 409 && data?.code === 'account_mismatch' ? 'conta_incompativel' : 'emissao_incerta';
+    // Recusa definitiva não volta a ser enviada. Sem resposta conclusiva, a próxima consulta passa por /verify.
+    return { order: await review(order, reason, { chargeRefused: !temporary(status) }), status: 202, busy: status === 0 };
+  }
+
   // Métodos que a conta esperada aceita agora. Vazio fecha a compra na loja.
   // Só a primeira consulta espera a rede. As outras respondem com o último resultado e atualizam em segundo plano.
   // Queda do Pay mantém a última resposta boa por cinco minutos.
@@ -186,7 +233,7 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
   async function refresh() {
     const { status, data } = await client.account();
     const checkedAt = Date.now();
-    if (status === 0 || status === 429 || status >= 500) { sales = { ...sales, checkedAt }; return; }
+    if (temporary(status)) { sales = { ...sales, checkedAt }; return; }
     const open = status === 200 && data?.available === true && data.account_ref === client.identity.accountRef && scopeMatches(data, client.identity);
     const allowed = open && Array.isArray(data.allowed_methods) ? data.allowed_methods : [];
     sales = { methods: [...storeMethods].filter(([ref]) => allowed.includes(ref)).map(([, name]) => name), checkedAt, okAt: checkedAt };
@@ -221,6 +268,7 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
     async issue(order, buyer) {
       if (order.chargeAttempted || order.chargeId) {
         const found = await read(order);
+        if (found.status === 404) return later(found.order);
         return { order: found.order, status: found.status === 200 && found.order.estado !== 'processando' ? 200 : 202 };
       }
       if (order.paymentReview || order.estado === 'vencido') return { order, status: 202 };
@@ -234,39 +282,16 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
       }
       if (!clientMatches(expected)) return { order: await review(order, 'rota_incompativel'), status: 202 };
       const account = await client.account();
-      if (account.limited) return later(order, account);
+      if (temporary(account.status)) return later(order, account.retryAfter);
       if (account.status !== 200 || account.data?.available !== true ||
         account.data.account_ref !== expected.accountRef || !scopeMatches(account.data, expected)) {
         return { order: await review(order, 'conta_indisponivel_ou_divergente'), status: 202 };
       }
-      if (!order.customerLinked) {
-        const link = await client.customer(order.customerRef, buyer, expected.accountRef);
-        if (link.limited) return later(order, link);
-        const { status, data } = link;
-        if (status === 409 || !accountMatches(order, data) || data.customer_ref !== order.customerRef) {
-          const reason = data?.code === 'account_mismatch' || (data?.account_ref && data.account_ref !== expected.accountRef)
-            ? 'conta_incompativel' : 'vinculo_cliente';
-          return { order: await review(order, reason), status: 202 };
-        }
-        if (status === 202 && ['processing', 'reconciliation_required'].includes(data.status)) return { order, status: 202 };
-        if (![200, 201].includes(status) || data.status !== 'linked') {
-          return { order: await review(order, 'vinculo_cliente'), status: 202 };
-        }
-        order = await save({ ...order, customerLinked: true, customerAccountRef: expected.accountRef });
-      }
-      order = await save({ ...order, chargeAttempted: true });
-      const reply = await client.issue(order.paymentAttempt);
-      // Nada foi gravado no Pay: desfaz a marca de envio para repetir a mesma chave e o mesmo corpo.
-      if (reply.limited) return later(await save({ ...order, chargeAttempted: undefined }), reply);
-      const { status, data } = reply;
-      // O dia virou entre a conferência e o envio. O Pay valida o vencimento antes de gravar.
-      const refusedDate = { ...order, chargeAttempted: undefined };
-      if (status === 422 && data?.code === 'invalid_request' && expired(refusedDate)) return { order: await expire(refusedDate), status: 202 };
-      if ([200, 201, 202].includes(status) && matches(order, data) && accountMatches(order, data)) {
-        return { order: await apply(order, data), status };
-      }
-      const reason = status === 409 && data?.code === 'account_mismatch' ? 'conta_incompativel' : 'emissao_incerta';
-      return { order: await review(order, reason), status: 202 };
+      const slot = await slots.acquire(order.id, SLOT_WAIT_MS);
+      if (!slot) return later(order);
+      // Sem resposta, o Pay ainda pode estar trabalhando nesta compra: a vaga só se libera no fim do prazo.
+      let result;
+      try { result = await emit(order, buyer, slot); return result; } finally { if (!result?.busy) slot.release(); }
     },
 
     async reconcile(id) {

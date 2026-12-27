@@ -1,7 +1,7 @@
 // Monta a aplicação: ambiente → persistência → modelos → serviços → jobs → controllers → rotas.
 // Modelos e serviços têm ordem de dependência e ficam explícitos aqui. Jobs e controllers são carregados pelo nome do arquivo.
 import { createServer } from 'node:http';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { loadConfig } from './environment.mjs';
 import { routes } from './routes.mjs';
 import { createRouter } from '../lib/http/router.mjs';
@@ -10,6 +10,7 @@ import { json, HttpError } from '../lib/http/respond.mjs';
 import { instantiate } from '../lib/autoload.mjs';
 import { Store } from '../lib/store.mjs';
 import { createLocks } from '../lib/locks.mjs';
+import { createSlots } from '../lib/slots.mjs';
 import { createProducts, publicView } from '../app/models/product.mjs';
 import { createGrants } from '../app/models/grant.mjs';
 import { createApiKeys } from '../app/models/api-key.mjs';
@@ -20,7 +21,7 @@ import { createAccess } from '../app/services/access.mjs';
 import { createAuth } from '../app/services/auth.mjs';
 import { createOrders } from '../app/services/orders.mjs';
 import { paymentsClient } from '../app/services/payments.mjs';
-import { createPaymentsOrders } from '../app/services/payments-orders.mjs';
+import { createPaymentsOrders, EMISSIONS } from '../app/services/payments-orders.mjs';
 import { createNewsletter } from '../app/services/newsletter.mjs';
 import { createOutbox } from '../lib/outbox.mjs';
 import { createFunnel } from '../app/services/funnel.mjs';
@@ -42,7 +43,8 @@ export async function createApp({ root = resolve('dist'), ssrEntry, dataDir, con
   const outbox = createOutbox({ store, locked });
   const funnel = createFunnel({ store, outbox });
   const orderService = createOrders({ store, grants, access: accessService, asaas, locked, funnel });
-  const paymentOrders = createPaymentsOrders({ client: paymentsClient(config.payments, request), store, grants, outbox, locked, funnel });
+  const slots = createSlots(join(store.root, 'emissoes.sqlite'), EMISSIONS);
+  const paymentOrders = createPaymentsOrders({ client: paymentsClient(config.payments, request), store, grants, outbox, locked, funnel, slots });
   // Formas de pagamento abertas agora, pelo emissor das compras novas. Lista vazia: a loja mostra o preço e leva à fila.
   const paymentMethods = async () => config.payments.enabled
     ? (await paymentOrders.methods()).filter(method => config.payments.methods.includes(method)) : asaas ? ['pix', 'cartao'] : [];
@@ -86,6 +88,6 @@ export async function createApp({ root = resolve('dist'), ssrEntry, dataDir, con
   await paymentOrders.recover();
   const retry = setInterval(() => run().catch(() => {}), 30000); retry.unref();
   const retention = setInterval(() => store.purge().catch(() => {}), 86400000); retention.unref();
-  server.on('close', () => { clearInterval(retry); clearInterval(retention); });
+  server.on('close', () => { clearInterval(retry); clearInterval(retention); slots.close(); });
   return { server, storage: store, products, outbox, retry: run };
 }

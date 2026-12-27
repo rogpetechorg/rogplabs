@@ -2,7 +2,10 @@
 // ou criar uma segunda cobrança.
 import assert from 'node:assert/strict';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { join } from 'node:path';
 import test from 'node:test';
+import { EMISSIONS } from '../../app/services/payments-orders.mjs';
+import { createSlots } from '../../lib/slots.mjs';
 import { setup, post } from '../support.mjs';
 
 const signing = randomBytes(32).toString('hex');
@@ -20,7 +23,8 @@ async function shop(t) {
   const headers = { 'x-idempotency-key': id, 'x-pedido-segredo': secret };
   const calls = [], sent = [], fail = {};
   const state = { status: 'pending', sequence: 0 };
-  let charge, offset = 0;
+  let charge, reference, offset = 0;
+  const record = () => { charge = { charge_id: 'chg_limite', order_id: id, amount_cents: 3900, currency: 'BRL', account_ref: 'lab' }; };
   const now = Date.now;
   t.mock.method(Date, 'now', () => now() + offset);
   const lab = await setup({
@@ -30,12 +34,13 @@ async function shop(t) {
       const step = url.endsWith('/v1/account') ? 'account' : init.method === 'PUT' ? 'customer'
         : url.endsWith('/verify') ? 'verify' : init.method === 'POST' ? 'issue' : 'charge';
       calls.push(step);
+      if (step === 'customer') reference = url.split('/').at(-1);
       if (step === 'issue') sent.push({ key: init.headers['idempotency-key'], body: init.body });
       const reply = fail[step]?.();
       if (reply) return reply;
       if (step === 'account') return Response.json({ product_ref: 'labs', environment: 'development', account_ref: 'lab', available: true, allowed_methods: ['pix'] });
       if (step === 'customer') return Response.json({ customer_ref: url.split('/').at(-1), account_ref: 'lab', status: 'linked' });
-      if (step === 'issue') charge = { charge_id: 'chg_limite', order_id: id, amount_cents: 3900, currency: 'BRL', account_ref: 'lab' };
+      if (step === 'issue') record();
       if (!charge) return Response.json({ code: 'not_found' }, { status: 404 });
       if (step === 'verify') return Response.json({ ...charge, attempt_verified: true });
       return Response.json({ ...charge, ...state, pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: '2099-01-01T00:00:00Z' } }, { status: step === 'issue' ? 201 : 200 });
@@ -43,7 +48,7 @@ async function shop(t) {
   });
   t.after(lab.close);
   return {
-    lab, id, calls, sent, fail, state,
+    lab, id, calls, sent, fail, state, record, reference: () => reference,
     advance: seconds => { offset += seconds * 1000; },
     buy: async () => { const r = await post(lab.base, '/api/pedidos', buyer, headers); return { http: r.status, ...(await r.json()) }; },
     poll: async () => (await fetch(`${lab.base}/api/pedidos/${id}`, { headers })).json(),
@@ -89,23 +94,139 @@ for (const step of ['account', 'customer', 'issue']) {
   });
 }
 
-test('429 sem o código do Pay, 503 e resposta perdida na emissão continuam incertos: só /verify, sem novo envio', async t => {
-  for (const reply of [
-    () => new Response('muitas requisições', { status: 429, headers: { 'retry-after': '1' } }),
-    () => Response.json({ code: 'unavailable', retryable: true }, { status: 503 }),
-    () => { throw new Error('simulação de resposta perdida'); },
-  ]) {
+const uncertain = {
+  '429 sem o código do Pay': () => new Response('muitas requisições', { status: 429, headers: { 'retry-after': '1' } }),
+  '503': () => Response.json({ code: 'unavailable', retryable: true }, { status: 503 }),
+  'resposta perdida': () => { throw new Error('simulação de resposta perdida'); },
+};
+for (const [name, reply] of Object.entries(uncertain)) {
+  test(`${name} na emissão: consulta /verify e só repete o mesmo envio depois de 404 not_found`, async t => {
     const s = await shop(t);
     s.fail.issue = reply;
-    const first = await s.buy();
-    assert.equal(first.estado, 'em_revisao');
-    assert.equal(first.repetir, undefined);
-    delete s.fail.issue; s.advance(70);
-    await s.buy();
-    assert.ok(s.calls.includes('verify'));
-    assert.equal(s.sent.length, 1);
-    t.mock.restoreAll();
+    assert.equal((await s.buy()).repetir, undefined);
+    assert.equal((await s.order()).chargeAttempted, true);
+    delete s.fail.issue;
+
+    // Prova indisponível ou no limite: consulta de novo, sem novo envio.
+    for (const blocked of [() => Response.json({ code: 'unavailable' }, { status: 503 }), () => limited('5'), () => { throw new Error('sem rede'); }]) {
+      s.fail.verify = blocked; s.advance(70);
+      assert.equal((await s.poll()).repetir, undefined);
+      await s.buy();
+      assert.equal(s.sent.length, 1);
+    }
+    delete s.fail.verify; s.advance(70);
+    assert.equal((await s.poll()).repetir, true);
+    const done = await s.buy();
+    assert.equal(done.http, 201);
+    assert.equal(done.pix.copiaECola, '000201PIX');
+    assert.equal(s.sent.length, 2);
+    assert.deepEqual(s.sent[1], s.sent[0]);
+  });
+}
+
+test('resposta perdida depois de o Pay gravar: /verify acha a tentativa, a loja lê a cobrança e não envia de novo', async t => {
+  const s = await shop(t);
+  s.fail.issue = () => { s.record(); throw new Error('simulação de resposta perdida'); };
+  await s.buy();
+  const before = s.calls.length;
+  const found = await s.poll();
+  assert.equal(found.estado, 'aguardando');
+  assert.equal(found.pix.copiaECola, '000201PIX');
+  assert.deepEqual(s.calls.slice(before), ['account', 'verify', 'charge']);
+  assert.equal(s.sent.length, 1);
+});
+
+test('recusa definitiva do Pay não é enviada de novo', async t => {
+  const s = await shop(t);
+  s.fail.issue = () => Response.json({ code: 'order_conflict' }, { status: 409 });
+  assert.equal((await s.buy()).estado, 'em_revisao');
+  for (let i = 0; i < 3; i++) { s.advance(6); assert.equal((await s.poll()).estado, 'em_revisao'); await s.buy(); }
+  assert.equal(s.sent.length, 1);
+});
+
+test('cliente em 202, sem resposta ou 5xx: a cobrança só sai depois de 200 ou 201', async t => {
+  const s = await shop(t);
+  for (const reply of [
+    () => Response.json({ customer_ref: s.reference(), account_ref: 'lab', status: 'processing' }, { status: 202 }),
+    () => Response.json({ code: 'unavailable' }, { status: 503 }),
+    () => { throw new Error('sem resposta'); },
+  ]) {
+    s.fail.customer = reply;
+    const waiting = await s.buy();
+    assert.equal(waiting.repetir, true);
+    assert.ok(waiting.aguardar > 0);
+    assert.equal(s.sent.length, 0);
   }
+  delete s.fail.customer;
+  assert.equal((await s.buy()).http, 201);
+  assert.equal(s.sent.length, 1);
+});
+
+test('espera 35 s pelas chamadas que criam cliente e cobrança', async t => {
+  const waits = [], timeout = AbortSignal.timeout;
+  t.mock.method(AbortSignal, 'timeout', ms => { waits.push(ms); return timeout.call(AbortSignal, ms); });
+  const s = await shop(t);
+  await s.buy();
+  assert.deepEqual(s.calls.slice(-2), ['customer', 'issue']);
+  assert.deepEqual(waits.slice(-2), [35000, 35000]);
+  assert.ok(EMISSIONS.leaseMs > 35000);
+});
+
+test('reinício no meio da emissão: a compra continua de onde parou, com uma cobrança só', async t => {
+  const s = await shop(t);
+  s.fail.issue = () => limited('1');
+  await s.buy(); s.advance(2); delete s.fail.issue;
+  // Caiu depois de marcar o envio e antes de o Pay receber.
+  await s.lab.app.storage.save('orders', { ...await s.order(), chargeAttempted: true });
+  assert.equal((await s.poll()).repetir, true);
+  assert.equal((await s.buy()).http, 201);
+  assert.deepEqual(s.sent[1], s.sent[0]);
+});
+
+test('31 compras juntas: no máximo 10 em emissão, e todas terminam com uma cobrança', async t => {
+  let active = 0, peak = 0;
+  const issued = new Map();
+  const lab = await setup({
+    env: { ...env, TRUST_PROXY: 'true' },
+    async handle(url, init) {
+      if (!url.startsWith(`${pay}/`)) return null;
+      if (url.endsWith('/v1/account')) return Response.json({ product_ref: 'labs', environment: 'development', account_ref: 'lab', available: true, allowed_methods: ['pix'] });
+      if (init.method === 'PUT') {
+        peak = Math.max(peak, ++active);
+        await new Promise(resolve => setTimeout(resolve, 60));
+        return Response.json({ customer_ref: url.split('/').at(-1), account_ref: 'lab', status: 'linked' }, { status: 201 });
+      }
+      const { order_id } = JSON.parse(init.body);
+      await new Promise(resolve => setTimeout(resolve, 60));
+      issued.set(order_id, (issued.get(order_id) ?? 0) + 1); active--;
+      return Response.json({ charge_id: `chg_${order_id}`, order_id, sequence: 0, status: 'pending', amount_cents: 3900, currency: 'BRL', account_ref: 'lab' }, { status: 201 });
+    },
+  });
+  t.after(lab.close);
+  // O limite de 12 envios por minuto é por endereço; aqui cada compra vem de um.
+  const replies = await Promise.all(Array.from({ length: 31 }, (_, i) => post(lab.base, '/api/pedidos', { ...buyer, email: `c${i}@example.test` },
+    { 'x-idempotency-key': randomUUID(), 'x-forwarded-for': `10.0.0.${i + 1}` })));
+  assert.deepEqual(replies.map(r => r.status), Array(31).fill(201));
+  assert.equal(peak, EMISSIONS.max);
+  assert.equal(EMISSIONS.max, 10);
+  assert.deepEqual([...issued.values()], Array(31).fill(1));
+});
+
+test('sem vaga: o pedido fica aberto, sem chamar o Pay para emitir, e segue quando a vaga abre', async t => {
+  const s = await shop(t);
+  const full = createSlots(join(s.lab.dir, 'data', 'emissoes.sqlite'), EMISSIONS);
+  t.after(() => full.close());
+  const held = [];
+  for (let i = 0; i < 10; i++) held.push(await full.acquire(`outro-processo-${i}`, 0));
+  const pending = s.buy();
+  await new Promise(resolve => setTimeout(resolve, 400));
+  s.advance(21); // passa o tempo que o servidor espera, sem vencer as vagas
+  const waiting = await pending;
+  assert.equal(waiting.repetir, true);
+  assert.ok(waiting.aguardar > 0);
+  assert.equal(s.calls.includes('customer'), false);
+  held[0].release();
+  assert.equal((await s.buy()).http, 201);
 });
 
 for (const step of ['account', 'charge']) {

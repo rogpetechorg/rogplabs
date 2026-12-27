@@ -226,6 +226,36 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     assert.deepEqual(errors, []);
   });
 
+  it('resposta perdida ao gerar a cobrança: a página confere, reenvia o mesmo pedido e mostra o Pix', async t => {
+    const conta = { product_ref: 'rogplabs', environment: 'sandbox', account_ref: 'conta-teste' };
+    const pay = { origem: 'http://127.0.0.1:3100', envios: [], provas: 0 };
+    const { origin, page, errors } = await abrir(t, {
+      viewport: { width: 390, height: 844 },
+      env: {
+        ASAAS_API_KEY: '', PAYMENTS_ENABLED: 'true', PAYMENTS_BASE_URL: pay.origem, PAYMENTS_TOKEN: 'fixture', PAYMENTS_WEBHOOK_SECRET: 'p'.repeat(40),
+        PAYMENTS_EXPECTED_PRODUCT_REF: conta.product_ref, PAYMENTS_EXPECTED_ENVIRONMENT: conta.environment, PAYMENTS_EXPECTED_ACCOUNT_REF: conta.account_ref,
+      },
+      async handle(url, init) {
+        if (!url.startsWith(`${pay.origem}/`)) return null;
+        if (url.endsWith('/v1/account')) return Response.json({ ...conta, available: true, allowed_methods: ['pix'] });
+        if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), account_ref: conta.account_ref, status: 'linked' });
+        if (url.endsWith('/verify')) { pay.provas++; return Response.json({ code: 'not_found' }, { status: 404 }); }
+        if (init.method === 'POST') {
+          pay.envios.push(init.headers['idempotency-key'] + init.body);
+          if (pay.envios.length === 1) throw new Error('resposta perdida');
+        }
+        return Response.json({ charge_id: 'chg_perdida', order_id: JSON.parse(pay.envios[0].slice(pay.envios[0].indexOf('{'))).order_id, account_ref: conta.account_ref, amount_cents: 9990, currency: 'BRL', status: 'pending', sequence: 0,
+          pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: '2030-01-01T00:00:00Z' } }, { status: init.method === 'POST' ? 201 : 200 });
+      },
+    });
+    await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);
+    await comprar(page);
+    assert.equal(pay.provas, 1);
+    assert.equal(pay.envios.length, 2);
+    assert.equal(pay.envios[0], pay.envios[1]);
+    assert.deepEqual(errors, []);
+  });
+
   it('sem Asaas, o curso mostra o preço e leva à fila, sem pedir dados de compra', async t => {
     const { origin, page, errors, foto } = await abrir(t, { viewport: { width: 390, height: 844 }, env: { ASAAS_API_KEY: '' } });
     await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);

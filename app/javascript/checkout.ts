@@ -14,9 +14,9 @@ const one = <T extends Element>(root: ParentNode, sel: string): T => {
   return el;
 };
 
-// Pagamento com pedidos demais no minuto: reenvia sozinho depois do prazo pedido, com um atraso sorteado
-// para os compradores não voltarem todos juntos.
-const RETRIES = 3, SPREAD_MS = 15000;
+// Pagamento cheio ou sem resposta: o mesmo pedido volta sozinho depois do prazo pedido, com um atraso sorteado
+// para os compradores não voltarem todos juntos. Depois de dez minutos, o comprador decide quando tentar.
+const RETRY_LIMIT_MS = 600000, SPREAD_MS = 10000, SLOW_MS = 5000;
 
 const messages: Record<string, string> = {
   pagamento_indisponivel: 'O pagamento está fora do ar agora. Seus dados continuam no formulário. Tente de novo em alguns minutos.',
@@ -25,7 +25,8 @@ const messages: Record<string, string> = {
   email_indisponivel: 'O envio de e-mail está fora do ar agora. Tente de novo em alguns minutos.',
   email_falhou: 'Não conseguimos enviar o e-mail. Tente de novo em alguns minutos.',
   produto_indisponivel: 'Este recurso não está disponível no momento.',
-  pagamento_na_vez: 'O pagamento está com muitos pedidos agora. Vamos tentar de novo sozinhos em até um minuto e meio. Nada foi cobrado. Deixe esta página aberta.',
+  pagamento_na_vez: 'O pagamento está com muitos pedidos agora. Seu pedido está guardado e vamos tentar de novo sozinhos. Nada foi cobrado. Deixe esta página aberta.',
+  pagamento_demorando: 'Ainda estamos gerando a cobrança. Isso pode levar mais de um minuto. Deixe esta página aberta.',
   pedido_vencido: 'O prazo deste pedido passou antes de a cobrança ser criada. Nada foi cobrado. Clique de novo para gerar outra.',
   rate_limited: 'Muitas tentativas seguidas. Aguarde um minuto e tente de novo.',
 };
@@ -76,6 +77,7 @@ export function mountCheckout(form: HTMLFormElement) {
     key = crypto.randomUUID(); secret = newPossession();
   };
   let following = false;
+  let resend: (() => void) | undefined; // reenvia os dados deste envio enquanto a página estiver aberta
   wireCopy(panel);
 
   const showErrors = (fields: Record<string, string>) => {
@@ -118,6 +120,7 @@ export function mountCheckout(form: HTMLFormElement) {
     const statusEls = panel.querySelectorAll<HTMLElement>('[data-pix-status], [data-card-status]');
     const update = (state: string, current: Order) => {
       if (state === 'pago') { form.hidden = true; pix.hidden = true; card.hidden = true; paid.hidden = false; paid.querySelector<HTMLElement>('a')?.focus(); }
+      else if (current?.repetir && resend) { const again = resend; resend = undefined; following = false; again(); }
       else if (current?.repetir) { form.hidden = false; message.textContent = messages.pagamento_tente_mesmo_pedido; }
       else if (state === 'em_revisao') {
         form.hidden = false; pix.hidden = true; card.hidden = true; paid.hidden = true;
@@ -184,22 +187,31 @@ export function mountCheckout(form: HTMLFormElement) {
     const payload: Record<string, unknown> = { produto, email: String(data.get('email')).trim(), aceite: true, atribuicao: firstVisit() };
     if (!free) Object.assign(payload, { nome: String(data.get('nome')).trim(), cpfCnpj: String(data.get('cpfCnpj')), metodo: data.get('metodo') });
     if (!free) track('checkout_started', { form: 'checkout', offer: produto });
+    void place(payload, Date.now() + RETRY_LIMIT_MS);
+  });
+
+  async function place(payload: Record<string, unknown>, until: number) {
     button.disabled = true; button.textContent = free ? 'Enviando…' : 'Gerando cobrança…';
     message.textContent = '';
+    let slow = 0;
     try {
       if (!free) {
         try { localStorage.setItem(PENDING_KEY, JSON.stringify({ pedido: key, segredo: secret, produto })); } catch { /* armazenamento indisponível */ }
       }
       const send = () => fetch('/api/pedidos', { method: 'POST', headers: { 'content-type': 'application/json', 'x-idempotency-key': key, 'x-pedido-segredo': secret }, body: JSON.stringify(payload) });
+      if (!free) slow = window.setTimeout(() => { message.textContent = messages.pagamento_demorando; }, SLOW_MS);
       let response = await send();
       let result = await response.json().catch(() => ({}));
-      for (let i = 0; i < RETRIES && response.ok && result.repetir && result.aguardar; i++) {
+      let queued = false;
+      while (Date.now() < until && ((response.ok && result.repetir && result.aguardar) || (queued && response.status === 429))) {
+        queued = true; clearTimeout(slow);
         message.textContent = messages.pagamento_na_vez; button.textContent = 'Aguardando a vez…';
-        const wait = result.aguardar * 1000 + Math.random() * SPREAD_MS;
+        const wait = (result.aguardar ?? 30) * 1000 + Math.random() * SPREAD_MS;
         await new Promise((resolve) => setTimeout(resolve, wait));
         response = await send();
         result = await response.json().catch(() => ({}));
       }
+      clearTimeout(slow);
       message.textContent = '';
       if (response.status === 422 && result.campos) { showErrors(result.campos); return; }
       if (!response.ok) {
@@ -211,9 +223,10 @@ export function mountCheckout(form: HTMLFormElement) {
       if (free) { form.reset(); message.textContent = 'Enviamos o link de acesso. Confira sua caixa de entrada e o spam'; key = crypto.randomUUID(); return; }
       const pending = { pedido: result.pedido, segredo: result.segredo, produto };
       try { localStorage.setItem(PENDING_KEY, JSON.stringify(pending)); } catch { /* segue sem retomada */ }
+      resend = Date.now() < until ? () => { void place(payload, until); } : undefined;
       follow(pending, result);
     } catch {
       message.textContent = 'Sem conexão com o servidor. Seus dados continuam no formulário. Tente de novo.';
-    } finally { button.disabled = false; button.textContent = label; }
-  });
+    } finally { clearTimeout(slow); button.disabled = false; button.textContent = label; }
+  }
 }
