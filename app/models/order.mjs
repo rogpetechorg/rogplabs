@@ -36,6 +36,7 @@ export const publicOrder = order => ({
   invoiceUrl: order.invoiceUrl, pix: order.estado === 'aguardando' ? publicPix(order) : undefined,
   ...(order.emissor === 'payments' && order.estado === 'processando' &&
     !order.chargeAttempted && { repetir: true }),
+  ...(order.paymentIssue === 'prazo_sem_cobranca' && { semCobranca: true }),
 });
 
 // O que a administração vê (sem segredo nem documento).

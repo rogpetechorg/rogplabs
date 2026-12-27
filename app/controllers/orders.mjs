@@ -55,7 +55,7 @@ export default ({ config, store, products, orders, grants, access, asaas, paymen
           await store.create('orders', order);
         }
         const result = await paymentOrders.issue(order, buyer);
-        return json(result.status, { ...publicOrder(result.order), segredo: secret });
+        return json(result.status, { ...publicOrder(result.order), segredo: secret, ...(result.wait && { aguardar: result.wait }) });
       }
       await store.create('orders', order);
       try {
