@@ -14,6 +14,11 @@ const storeMethods = new Map([['pix', 'pix'], ['credit_card', 'cartao']]);
 const SALES_FRESH_MS = 60000, SALES_STALE_MS = 300000;
 const restrictive = new Set(['disputed', 'canceled', 'refunded']);
 
+// O Pay recusa cobrança nova com vencimento anterior a hoje em São Paulo.
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(Date.now());
+const unsent = order => !order.chargeAttempted && !order.chargeId && !order.paymentReview;
+const expired = order => unsent(order) && order.paymentAttempt?.body?.due_date < today();
+
 function hasIdentity(order) {
   const identity = order.paymentIdentity;
   const attempt = order.paymentAttempt;
@@ -132,6 +137,12 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
     }));
   }
 
+  // Nenhuma cobrança existe para este pedido. A compra recomeça com outro.
+  const expire = order => save({ ...order, estado: 'vencido', paymentIssue: 'prazo_sem_cobranca', updatedAt: new Date().toISOString() });
+
+  // Recusa por limite: o pedido fica como estava e a mesma chamada pode ser repetida depois.
+  const later = (order, reply) => ({ order, status: 202, wait: reply.retryAfter });
+
   function clientMatches(identity) {
     return client?.origin === identity.origin && client.identity?.productRef === identity.productRef &&
       client.identity.environment === identity.environment;
@@ -143,12 +154,14 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
     const expected = order.paymentIdentity;
     if (!clientMatches(expected)) return reject('rota_incompativel');
     const profile = await client.account();
+    if (profile.limited) return { order, status: 429 };
     if (profile.status !== 200 || !scopeMatches(profile.data, expected)) return reject('escopo_incompativel');
 
     let expectedId = order.chargeId;
     if (!expectedId) {
       if (!order.chargeAttempted) return reject('tentativa_ausente');
       const proof = await client.verify(order.paymentAttempt);
+      if (proof.limited) return { order, status: 429 };
       if (proof.status !== 200) return reject('tentativa_nao_comprovada');
       if (proof.data?.attempt_verified !== true || proof.data.order_id !== order.id ||
         typeof proof.data.charge_id !== 'string' || !chargeId.test(proof.data.charge_id) ||
@@ -157,7 +170,8 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
     }
     if (event && event.charge_id !== expectedId) return reject('cobranca_incompativel', 422);
 
-    const { status, data } = await client.charge(order.id);
+    const { status, data, limited } = await client.charge(order.id);
+    if (limited) return { order, status: 429 };
     if (status !== 200) return reject('consulta_indisponivel');
     if (!accountMatches(order, data)) return reject('conta_incompativel', 422);
     if (!matches(order, data) || data.charge_id !== expectedId) return reject('consulta_incompativel', 422);
@@ -209,7 +223,8 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
         const found = await read(order);
         return { order: found.order, status: found.status === 200 && found.order.estado !== 'processando' ? 200 : 202 };
       }
-      if (order.paymentReview) return { order, status: 202 };
+      if (order.paymentReview || order.estado === 'vencido') return { order, status: 202 };
+      if (expired(order)) return { order: await expire(order), status: 202 };
       if (!hasIdentity(order) || order.paymentAttempt.body.customer_ref !== order.customerRef) {
         return { order: await review(order, 'identidade_ausente'), status: 202 };
       }
@@ -219,12 +234,15 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
       }
       if (!clientMatches(expected)) return { order: await review(order, 'rota_incompativel'), status: 202 };
       const account = await client.account();
+      if (account.limited) return later(order, account);
       if (account.status !== 200 || account.data?.available !== true ||
         account.data.account_ref !== expected.accountRef || !scopeMatches(account.data, expected)) {
         return { order: await review(order, 'conta_indisponivel_ou_divergente'), status: 202 };
       }
       if (!order.customerLinked) {
-        const { status, data } = await client.customer(order.customerRef, buyer, expected.accountRef);
+        const link = await client.customer(order.customerRef, buyer, expected.accountRef);
+        if (link.limited) return later(order, link);
+        const { status, data } = link;
         if (status === 409 || !accountMatches(order, data) || data.customer_ref !== order.customerRef) {
           const reason = data?.code === 'account_mismatch' || (data?.account_ref && data.account_ref !== expected.accountRef)
             ? 'conta_incompativel' : 'vinculo_cliente';
@@ -237,7 +255,13 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
         order = await save({ ...order, customerLinked: true, customerAccountRef: expected.accountRef });
       }
       order = await save({ ...order, chargeAttempted: true });
-      const { status, data } = await client.issue(order.paymentAttempt);
+      const reply = await client.issue(order.paymentAttempt);
+      // Nada foi gravado no Pay: desfaz a marca de envio para repetir a mesma chave e o mesmo corpo.
+      if (reply.limited) return later(await save({ ...order, chargeAttempted: undefined }), reply);
+      const { status, data } = reply;
+      // O dia virou entre a conferência e o envio. O Pay valida o vencimento antes de gravar.
+      const refusedDate = { ...order, chargeAttempted: undefined };
+      if (status === 422 && data?.code === 'invalid_request' && expired(refusedDate)) return { order: await expire(refusedDate), status: 202 };
       if ([200, 201, 202].includes(status) && matches(order, data) && accountMatches(order, data)) {
         return { order: await apply(order, data), status };
       }
@@ -249,6 +273,7 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
       return lock(id, async () => {
         let order = await store.get('orders', id);
         if (order.paymentEffect === 'revogar') order = await finish(order);
+        if (order.estado === 'processando' && expired(order)) return expire(order);
         if ((!order.chargeAttempted && !order.chargeId) || order.paymentStatus === 'refunded' ||
           Date.now() - Date.parse(order.checkedAt || '') < 5000) return order;
         order = await save({ ...order, checkedAt: new Date().toISOString() });

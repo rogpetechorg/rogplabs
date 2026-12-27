@@ -6,13 +6,17 @@ const BOUGHT_KEY = 'rogplabs:comprados';
 const bought = (): string[] => { try { const saved = JSON.parse(localStorage.getItem(BOUGHT_KEY) || '[]'); return Array.isArray(saved) ? saved : []; } catch { return []; } };
 const rememberBought = (produto: string) => { try { localStorage.setItem(BOUGHT_KEY, JSON.stringify([...new Set([...bought(), produto])])); } catch { /* armazenamento indisponível */ } };
 type Pending = { pedido: string; segredo: string; produto: string };
-type Order = { estado: string; repetir?: boolean; pix?: { imagem: string; copiaECola: string; expira?: string }; invoiceUrl?: string } | null;
+type Order = { estado: string; repetir?: boolean; semCobranca?: boolean; pix?: { imagem: string; copiaECola: string; expira?: string }; invoiceUrl?: string } | null;
 
 const one = <T extends Element>(root: ParentNode, sel: string): T => {
   const el = root.querySelector<T>(sel);
   if (!el) throw new Error(`Elemento ausente: ${sel}`);
   return el;
 };
+
+// Pagamento com pedidos demais no minuto: reenvia sozinho depois do prazo pedido, com um atraso sorteado
+// para os compradores não voltarem todos juntos.
+const RETRIES = 3, SPREAD_MS = 15000;
 
 const messages: Record<string, string> = {
   pagamento_indisponivel: 'O pagamento está fora do ar agora. Seus dados continuam no formulário. Tente de novo em alguns minutos.',
@@ -21,6 +25,8 @@ const messages: Record<string, string> = {
   email_indisponivel: 'O envio de e-mail está fora do ar agora. Tente de novo em alguns minutos.',
   email_falhou: 'Não conseguimos enviar o e-mail. Tente de novo em alguns minutos.',
   produto_indisponivel: 'Este recurso não está disponível no momento.',
+  pagamento_na_vez: 'O pagamento está com muitos pedidos agora. Vamos tentar de novo sozinhos em até um minuto e meio. Nada foi cobrado. Deixe esta página aberta.',
+  pedido_vencido: 'O prazo deste pedido passou antes de a cobrança ser criada. Nada foi cobrado. Clique de novo para gerar outra.',
   rate_limited: 'Muitas tentativas seguidas. Aguarde um minuto e tente de novo.',
 };
 
@@ -64,6 +70,11 @@ export function mountCheckout(form: HTMLFormElement) {
   let key = crypto.randomUUID();
   const newPossession = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
   let secret = newPossession();
+  // Pedido encerrado sem cobrança: o próximo envio nasce com outra chave.
+  const renew = () => {
+    try { localStorage.removeItem(PENDING_KEY); } catch { /* armazenamento indisponível */ }
+    key = crypto.randomUUID(); secret = newPossession();
+  };
   let following = false;
   wireCopy(panel);
 
@@ -158,8 +169,7 @@ export function mountCheckout(form: HTMLFormElement) {
             const data = await r.json();
             if (data.estado !== 'vencido') { follow(saved, data); return; }
           } else if (r.status !== 404) return;
-          localStorage.removeItem(PENDING_KEY);
-          key = crypto.randomUUID(); secret = newPossession();
+          renew();
         }).catch(() => { following = false; });
     } else if (!free && bought().includes(produto)) showBought();
   } catch { /* armazenamento indisponível */ }
@@ -180,17 +190,24 @@ export function mountCheckout(form: HTMLFormElement) {
       if (!free) {
         try { localStorage.setItem(PENDING_KEY, JSON.stringify({ pedido: key, segredo: secret, produto })); } catch { /* armazenamento indisponível */ }
       }
-      const response = await fetch('/api/pedidos', { method: 'POST', headers: { 'content-type': 'application/json', 'x-idempotency-key': key, 'x-pedido-segredo': secret }, body: JSON.stringify(payload) });
-      const result = await response.json().catch(() => ({}));
+      const send = () => fetch('/api/pedidos', { method: 'POST', headers: { 'content-type': 'application/json', 'x-idempotency-key': key, 'x-pedido-segredo': secret }, body: JSON.stringify(payload) });
+      let response = await send();
+      let result = await response.json().catch(() => ({}));
+      for (let i = 0; i < RETRIES && response.ok && result.repetir && result.aguardar; i++) {
+        message.textContent = messages.pagamento_na_vez; button.textContent = 'Aguardando a vez…';
+        const wait = result.aguardar * 1000 + Math.random() * SPREAD_MS;
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        response = await send();
+        result = await response.json().catch(() => ({}));
+      }
+      message.textContent = '';
       if (response.status === 422 && result.campos) { showErrors(result.campos); return; }
       if (!response.ok) {
         message.textContent = messages[result.error] ?? 'Não foi possível concluir agora. Seus dados continuam no formulário. Tente de novo.';
-        if (response.status !== 503) {
-          try { localStorage.removeItem(PENDING_KEY); } catch { /* armazenamento indisponível */ }
-          key = crypto.randomUUID(); secret = newPossession();
-        }
+        if (![429, 503].includes(response.status)) renew();
         return;
       }
+      if (result.semCobranca) { renew(); message.textContent = messages.pedido_vencido; return; }
       if (free) { form.reset(); message.textContent = 'Enviamos o link de acesso. Confira sua caixa de entrada e o spam'; key = crypto.randomUUID(); return; }
       const pending = { pedido: result.pedido, segredo: result.segredo, produto };
       try { localStorage.setItem(PENDING_KEY, JSON.stringify(pending)); } catch { /* segue sem retomada */ }

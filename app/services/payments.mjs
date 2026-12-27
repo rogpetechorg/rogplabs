@@ -17,7 +17,13 @@ export function paymentsClient({ baseUrl, token, webhookSecret, productRef, envi
   if (!token || webhookSecret.length < 32 || base.username || base.password || base.search || base.hash ||
     base.pathname !== '/' || !(base.protocol === 'https:' || (loopback && base.protocol === 'http:'))) return null;
 
+  // Limite por minuto do Pay. Só o 429 com o código dele prova que nada foi gravado nem cobrado.
+  // Até o prazo do Retry-After, a loja responde a mesma recusa sem chamar o Pay.
+  let pausedUntil = 0;
+  const refused = () => ({ status: 429, data: null, limited: true, retryAfter: Math.max(1, Math.ceil((pausedUntil - Date.now()) / 1000)) });
+
   async function call(path, method, body, key) {
+    if (Date.now() < pausedUntil) return refused();
     try {
       const response = await request(new URL(path, base).href, {
         method, redirect: 'error', signal: AbortSignal.timeout(8000),
@@ -28,7 +34,13 @@ export function paymentsClient({ baseUrl, token, webhookSecret, productRef, envi
         },
         body: body && JSON.stringify(body),
       });
-      return { status: response.status, data: await response.json().catch(() => null) };
+      const data = await response.json().catch(() => null);
+      if (response.status === 429 && data?.code === 'rate_limited') {
+        const seconds = Number(response.headers.get('retry-after'));
+        pausedUntil = Date.now() + (Number.isInteger(seconds) && seconds > 0 ? Math.min(seconds, 60) : 60) * 1000;
+        return refused();
+      }
+      return { status: response.status, data };
     } catch { return { status: 0, data: null }; }
   }
 

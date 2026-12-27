@@ -86,6 +86,13 @@ mostra apenas os métodos de `allowed_methods` que a loja conhece (Pix e cartão
 esconde o formulário e leva à fila. Uma queda do Pay mantém a última resposta boa por cinco minutos.
 `GET /healthz` mostra `recursos.emissor` e `recursos.metodos`.
 
+O Pay limita as chamadas por minuto de cada produto. Quando ele responde 429 com o código `rate_limited`, nada foi
+gravado nem cobrado: a loja para de chamar o Pay até o fim do `Retry-After`, mantém o pedido e o QR Code como estavam e
+o navegador reenvia sozinho o mesmo pedido até três vezes, com um atraso sorteado. Um evento conferido nesse intervalo
+recebe 503 e o Pay entrega de novo. Um 429 sem esse código, um 5xx ou uma resposta perdida na emissão continuam
+incertos e seguem só por `/verify`. Se o vencimento passar antes de existir cobrança, o pedido termina como `vencido`
+com `paymentIssue: prazo_sem_cobranca`, e o próximo envio cria outro.
+
 Cadastre `/webhooks/payments` como destino autorizado do produto no Payments.
 Se `ASAAS_API_KEY` estiver preenchida, `pay desligar` não fecha a compra: a loja passa a vender direto pelo Asaas. É o caso
 de homologação hoje. Para pausar a compra, grave em `PAYMENTS_EXPECTED_ACCOUNT_REF` uma conta diferente da que o Pay
