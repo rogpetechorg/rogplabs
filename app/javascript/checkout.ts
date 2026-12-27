@@ -6,7 +6,7 @@ const BOUGHT_KEY = 'rogplabs:comprados';
 const bought = (): string[] => { try { const saved = JSON.parse(localStorage.getItem(BOUGHT_KEY) || '[]'); return Array.isArray(saved) ? saved : []; } catch { return []; } };
 const rememberBought = (produto: string) => { try { localStorage.setItem(BOUGHT_KEY, JSON.stringify([...new Set([...bought(), produto])])); } catch { /* armazenamento indisponível */ } };
 type Pending = { pedido: string; segredo: string; produto: string };
-type Order = { estado: string; repetir?: boolean; semCobranca?: boolean; pix?: { imagem: string; copiaECola: string; expira?: string }; invoiceUrl?: string } | null;
+type Order = { estado: string; repetir?: boolean; semCobranca?: boolean; pix?: { imagem: string; copiaECola: string; vence?: string }; invoiceUrl?: string } | null;
 
 const one = <T extends Element>(root: ParentNode, sel: string): T => {
   const el = root.querySelector<T>(sel);
@@ -113,7 +113,8 @@ export function mountCheckout(form: HTMLFormElement) {
         pix.hidden = false; card.hidden = true; form.hidden = true;
         one<HTMLImageElement>(panel, '[data-pix-img]').src = `data:image/png;base64,${current.pix.imagem}`;
         one<HTMLInputElement>(panel, '[data-pix-code]').value = current.pix.copiaECola;
-        if (current.pix.expira) one<HTMLElement>(panel, '[data-pix-expira]').textContent = `Válido até ${new Date(current.pix.expira.replace(' ', 'T')).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`;
+        // Data do calendário, sem hora: passar por Date mostraria o dia anterior no fuso do Brasil.
+        one<HTMLElement>(panel, '[data-pix-vence]').textContent = current.pix.vence ? `Vence em ${current.pix.vence.split('-').reverse().join('/')}` : '';
       } else if (current?.invoiceUrl) {
         card.hidden = false; pix.hidden = true; form.hidden = true;
         one<HTMLAnchorElement>(panel, '[data-card-link]').href = current.invoiceUrl;

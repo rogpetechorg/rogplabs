@@ -27,7 +27,7 @@ async function abrir(t, { viewport = { width: 1440, height: 900 }, env = {}, han
   for (const id of prevenda) assert.equal((await ctx.admin('POST', `/produtos/${id}/publicar`)).status, 200);
   const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--disable-dev-shm-usage', '--no-sandbox'] });
   t.after(() => browser.close());
-  const context = await browser.newContext({ viewport });
+  const context = await browser.newContext({ viewport, timezoneId: 'America/Sao_Paulo' });
   context.setDefaultTimeout(10000);
   const errors = [];
   const page = await context.newPage();
@@ -155,15 +155,19 @@ describe('loja no navegador', { concurrency: 4 }, () => {
         if (!url.startsWith(`${pay.origem}/`)) return null;
         if (url.endsWith('/v1/account')) return Response.json({ ...conta, available: true, allowed_methods: ['pix'] });
         if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), account_ref: conta.account_ref, status: 'linked' }, { status: 201 });
-        if (init.method === 'POST') { pay.emissoes++; pay.pedido = JSON.parse(init.body).order_id; return Response.json(cobranca(), { status: 201 }); }
+        if (init.method === 'POST') { pay.emissoes++; ({ order_id: pay.pedido, due_date: pay.vencimento } = JSON.parse(init.body)); return Response.json(cobranca(), { status: 201 }); }
         return Response.json(cobranca());
       },
     });
     await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);
     assert.deepEqual(await page.locator('[name=metodo]').evaluateAll(els => els.map(el => el.value)), ['pix']);
     await comprar(page); await semEstouro(page); await foto('curso-pay-pix-390');
+    const vencimento = `Vence em ${pay.vencimento.split('-').reverse().join('/')}`;
+    assert.equal(await page.locator('[data-pix-vence]').textContent(), vencimento);
+    assert.doesNotMatch(await page.locator('[data-pix]').textContent(), /2030|Válido até/);
     await page.reload();
     await page.locator('[data-pix]:not([hidden])').waitFor();
+    assert.equal(await page.locator('[data-pix-vence]').textContent(), vencimento);
     pay.estado = 'received'; pay.sequencia = 1;
     await page.locator('[data-paid]:not([hidden])').waitFor({ timeout: 30000 });
     await page.getByRole('link', { name: 'Abrir na área do cliente' }).click();

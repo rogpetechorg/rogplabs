@@ -19,9 +19,8 @@ export function asaasClient({ apiKey: key, baseUrl: base }, request = fetch) {
       if (found.data?.[0]?.id) return found.data[0].id;
       return (await call('/customers', { name, email, cpfCnpj, notificationDisabled: true })).id;
     },
-    async charge({ customer, metodo, centavos, descricao, pedido }) {
-      const due = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-      return call('/payments', { customer, billingType: metodo === 'pix' ? 'PIX' : 'CREDIT_CARD', value: centavos / 100, dueDate: due, description: descricao, externalReference: pedido });
+    async charge({ customer, metodo, centavos, descricao, pedido, vencimento }) {
+      return call('/payments', { customer, billingType: metodo === 'pix' ? 'PIX' : 'CREDIT_CARD', value: centavos / 100, dueDate: vencimento, description: descricao, externalReference: pedido });
     },
     pix: id => call(`/payments/${encodeURIComponent(id)}/pixQrCode`),
     payment: id => call(`/payments/${encodeURIComponent(id)}`),

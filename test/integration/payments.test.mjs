@@ -457,3 +457,77 @@ test('cartão liberado na conta não aparece nem é aceito quando a loja vende s
   assert.equal(writes, 0);
   assert.deepEqual(await lab.app.storage.all('orders'), []);
 });
+
+// O QR Code do Asaas vale um ano; a cobrança vence no dia seguinte.
+const umAno = () => new Date(Date.now() + 365 * 86400000).toISOString();
+
+async function pixEmitido(t) {
+  const id = randomUUID(), secret = randomBytes(32).toString('hex');
+  const headers = { 'x-idempotency-key': id, 'x-pedido-segredo': secret };
+  const charge = { charge_id: 'chg_vencimento', order_id: id, amount_cents: 3900, currency: 'BRL', account_ref: 'lab', status: 'pending', sequence: 0,
+    pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: umAno() } };
+  let due;
+  const lab = await setup({
+    env: { ...payEnv, PAYMENTS_ENABLED: 'true' },
+    async handle(url, init) {
+      if (!url.startsWith(`${payOrigin}/`)) return null;
+      if (url.endsWith('/v1/account')) return accountReply();
+      if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), account_ref: 'lab', status: 'linked' }, { status: 201 });
+      if (init.method === 'POST') { due = JSON.parse(init.body).due_date; return Response.json(charge, { status: 201 }); }
+      return Response.json(charge);
+    },
+  });
+  t.after(lab.close);
+  const created = await post(lab.base, '/api/pedidos', buyer, headers);
+  assert.equal(created.status, 201);
+  const pay = async (sequence = 1) => {
+    Object.assign(charge, { status: 'received', sequence, pix: undefined });
+    const { pix, account_ref, status, ...fields } = charge;
+    return (await signedEvent(lab, { ...fields, type: 'charge.received' })).status;
+  };
+  return {
+    id, lab, charge, pay, due, created: await created.json(),
+    show: async () => (await fetch(`${lab.base}/api/pedidos/${id}`, { headers })).json(),
+    order: () => lab.app.storage.get('orders', id),
+    // Passa o prazo do pedido e libera uma nova consulta ao Pay.
+    vencer: async () => lab.app.storage.save('orders', { ...await lab.app.storage.get('orders', id), dueDate: '2026-01-02', checkedAt: undefined }),
+    grant: async () => (await createGrants({ store: lab.app.storage, locked: createLocks() }).get(buyer.email))?.produtos?.[buyer.produto],
+    deliveries: async () => (await lab.app.storage.all('outbox')).filter(job => job.topic === 'payments.entrega'),
+  };
+}
+
+test('o comprador recebe o vencimento do pedido, e não a validade do QR Code', async t => {
+  const pix = await pixEmitido(t);
+  assert.match(pix.due, /^\d{4}-\d{2}-\d{2}$/);
+  for (const pedido of [pix.created, await pix.show()]) {
+    assert.deepEqual(pedido.pix, { copiaECola: '000201PIX', imagem: 'iVBORw==', vence: pix.due });
+    assert.ok(!JSON.stringify(pedido).includes(pix.charge.pix.expires_at));
+  }
+});
+
+test('Pix pago depois do vencimento libera o acesso uma vez', async t => {
+  for (const [caso, avisada] of [['a loja já mostrava o pedido vencido', true], ['a loja ainda não sabia do vencimento', false]]) {
+    await t.test(caso, async t => {
+      const pix = await pixEmitido(t);
+      await pix.vencer();
+      if (avisada) {
+        pix.charge.status = 'overdue';
+        const vencido = await pix.show();
+        assert.equal(vencido.estado, 'vencido');
+        assert.equal(vencido.pix, undefined);
+      }
+      assert.equal(await pix.grant(), undefined);
+      assert.equal(await pix.pay(), 204);
+      const order = await pix.order();
+      assert.equal(order.estado, 'pago');
+      assert.equal(order.paymentReview, false);
+      assert.ok(order.paidAt);
+      assert.equal((await pix.grant()).origem, pix.id);
+      // O mesmo aviso repetido não libera nem entrega de novo.
+      assert.equal(await pix.pay(), 204);
+      assert.equal((await pix.grant()).adicionais, undefined);
+      assert.equal((await pix.deliveries()).length, 1);
+      assert.equal((await pix.show()).estado, 'pago');
+    });
+  }
+});
