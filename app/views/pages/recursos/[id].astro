@@ -1,34 +1,40 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Captura from '../../components/Captura.astro';
+import Exemplo from '../../components/Exemplo.astro';
 import { getCollection } from 'astro:content';
 import { catalogo, formatDia, formatPreco } from '../../../helpers/catalog';
 import { capturaDoProduto } from '../../../helpers/captures';
+import { apresentacao } from '../../../helpers/exemplos';
 import { recommendationLabels, whatsappUrl } from '../../../helpers/content';
 
 export const prerender = false;
 const { produtos, metodos } = catalogo(Astro.locals);
 const item = produtos.find((p) => p.id === Astro.params.id);
 if (!item) return new Response(null, { status: 404 });
-const captura = capturaDoProduto(item);
+const exemplo = apresentacao[item.id];
+const captura = exemplo ? null : capturaDoProduto(item);
 const radar = (await getCollection('radar')).filter((entry) => item.radar.includes(entry.id));
 const gratuito = item.preco === 0;
 const vendaAberta = gratuito || metodos.length > 0;
 const opcoes = [{ id: 'pix', nome: 'Pix' }, { id: 'cartao', nome: 'Cartão' }].filter((m) => metodos.includes(m.id));
 ---
 <BaseLayout title={item.titulo} description={item.resumo} noindex={item.estado !== 'publicado'}>
-  <article class="section-pad recurso-detail">
+  <article class="recurso-detail">
     <div class="container detail-layout">
       <div class="detail-main">
         <a class="back-link" href="/recursos/">Voltar aos recursos</a>
         <p class="recurso-meta"><span>{item.tipoLabel}</span>{item.estado === 'rascunho' && <span>rascunho</span>}</p>
         <h1>{item.titulo}</h1>
-        {captura && <Captura captura={captura} prioridade />}
         <p class="detail-lead">{item.resumo}</p>
+        {exemplo && <p class="recurso-exemplo">{exemplo.exemplo}</p>}
+        <Exemplo curso={item.id} />
+        {captura && <Captura captura={captura} prioridade />}
         <section class="recurso-section" aria-labelledby="entrega-title">
           <h2 id="entrega-title">O que você recebe</h2>
           <ol class="recurso-entregaveis">{item.entregaveis.map((line) => <li>{line}</li>)}</ol>
           <p>O acesso fica na <a href="/acesso/">área do cliente</a>, liberado assim que o pagamento é confirmado. Você entra com um link enviado ao seu e-mail, sem senha.</p>
+          {exemplo && <p><a href="/como-funciona/">Veja como o agente trabalha, passo a passo</a></p>}
         </section>
         {radar.length > 0 && (
           <section class="recurso-section" aria-labelledby="origem-title">

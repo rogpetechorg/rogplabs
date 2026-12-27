@@ -10,13 +10,13 @@ const radar = new Map((await getCollection('radar')).map((item: { id: string; da
 const tipos = [...new Map(recursos.map((item) => [item.tipo, item.tipoLabel]))];
 ---
 <BaseLayout title="Recursos" description="Aulas, kits de prompts, skills e arquiteturas que saem dos experimentos publicados no radar do rogpLabs." noindex={recursos.length === 0}>
-  <header class="page-hero section-pad">
-    <div class="container narrow">
+  <header class="page-hero">
+    <div class="container">
       <h1>Recursos que saem dos experimentos</h1>
       <p>Cada aula, kit ou skill nasce de uma decisão publicada no radar. Você vê de qual experimento veio antes de comprar.</p>
     </div>
   </header>
-  <section class="section-pad recursos-page" aria-labelledby="recursos-title">
+  <section class="page-body" aria-labelledby="recursos-title">
     <div class="container">
       <h2 id="recursos-title" class="sr-only">Biblioteca</h2>
       {mostrarRascunhos && <p class="notice">Homologação: itens em rascunho aparecem aqui e usam o Asaas sandbox.</p>}
@@ -32,7 +32,7 @@ const tipos = [...new Map(recursos.map((item) => [item.tipo, item.tipoLabel]))];
         <ul class="recurso-list">
           {recursos.map((item) => { const captura = capturaDoProduto(item); return (
             <li class="recurso-row" data-filter-item={item.tipo}>
-              <span class="recurso-thumb" aria-hidden="true">{captura && <img src={captura.src} width="1600" height="900" alt="" loading="lazy" decoding="async" />}</span>
+              <span class="recurso-thumb" aria-hidden="true">{captura ? <img src={captura.src} width="1600" height="900" alt="" loading="lazy" decoding="async" /> : <img class="marca" src="/favicon.svg" width="56" height="56" alt="" />}</span>
               <div class="recurso-copy">
                 <p class="recurso-meta"><span>{item.tipoLabel}</span>{item.estado === 'rascunho' && <span>rascunho</span>}</p>
                 <h3><a href={`/recursos/${item.id}/`}>{item.titulo}</a></h3>

@@ -1,38 +1,65 @@
 # rogpLabs · sistema visual
 
-Direção C, Bancada, escolhida por Rodolfo em 23/12/2026 ([evidência](docs/decisoes/2026-12-23-direcao-bancada.md),
-`docs/design-decision.json`). O site parece a bancada do laboratório: superfície escura, material real e metadado em mono.
+Roxo da marca em tema claro e escuro, com uma página inicial em duas versões para medir. Decisão e pendências em
+[duas versões da home](docs/decisoes/2026-12-27-duas-versoes-da-home.md). O visual anterior, em grafite e âmbar, está
+registrado em [23/12](docs/decisoes/2026-12-23-direcao-bancada.md).
 
 ## Cores (tokens em `app/assets/stylesheets/global.css`)
 
-- Grafite `#131416` no fundo, `#18191c` em faixas e rodapé, `#1d1e22` em superfícies, `#26272c` no hover.
-- Osso `#ece8df` no texto, `#d6d2c8` no secundário, `#a19e95` no apoio.
-- Âmbar `#ffb23f` é a única cor de ação: botão principal, seleção, links de leitura e foco. Texto sobre âmbar em `#1a1300`.
-- Verde `#8fd4ae` só em "Adotar" e em aprovação. Erro `#ff9c8f`. Réguas `#2f3036`; bordas de campo `#7d7a73`.
+Cada token usa `light-dark()`. Não escreva cor fora dos tokens, exceto em `admin/index.astro`, que não carrega o CSS do site.
+
+| Uso | Claro | Escuro |
+| --- | --- | --- |
+| Fundo | `#ffffff` | `#19112f` |
+| Superfície | `#f1edff` | `#241a42` |
+| Campo de cor (abertura, moldura da foto) | `#bcabff` | `#42279f` |
+| Texto | `#1c1433` | `#f5f2ff` |
+| Texto de apoio | `#544a70` | `#c6bee0` |
+| Ação, seleção e foco | `#5a35c8` | `#bcabff` |
+| Aprovado | `#0f6b46` | `#86e0b2` |
+| Erro | `#b02a1e` | `#ffa99f` |
+
+A logo é roxa no claro e branca no escuro. Âmbar não faz parte da marca. Verde aparece só em "Adotar" e em teste aprovado.
+
+## Tema
+
+O site segue o sistema. O botão do cabeçalho troca o tema e guarda a escolha em `localStorage` (`rogplabs_tema`); quando
+a escolha volta a coincidir com o sistema, a chave some. Um script no `<head>` aplica a escolha antes da primeira pintura.
 
 ## Tipografia (OFL)
 
-Bricolage Grotesque nos títulos e na interface. Spline Sans Mono em datas, contagens, nomes de arquivo e rótulos de ficha.
-Títulos com entrelinha perto de 1 e texto entre 1.5 e 1.6.
+Bricolage Grotesque em tudo. Spline Sans Mono só em código e nome de arquivo. Literata só nos títulos da versão 2 da home.
+As fontes de reserva têm medidas ajustadas para a troca não mover a página.
 
 ## Forma e componentes
 
-- Raio de 4px em controles e 6px em painéis. Nenhuma sombra: a profundidade vem do tom da superfície e da régua de 1px.
-- Botão principal âmbar com altura mínima de 44px, um por tela ou formulário. O aviso de medição usa osso para não competir.
-- Link de leitura `.text-link` com seta âmbar. Dentro de frase, link sublinhado, sem seta.
-- Foco: contorno de 2px âmbar. Campo com erro: borda e barra lateral em `--color-error`, mensagem junto do campo. Espera: botão
-  desabilitado e `role="status"`.
-- Home: `app/views/pages/index.astro`, `app/assets/stylesheets/home.css`, `app/views/components/CourseTabs.astro` e
-  `app/views/components/WaitlistForm.astro`.
-- Radar e loja compartilham os filtros de `app/javascript/filters.ts`. Loja, compra e área do membro ficam em
-  `app/assets/stylesheets/recursos.css`.
-- Área do membro: `app/views/pages/acesso/index.astro` e `app/javascript/member.ts`. Trilho de aulas, palco e abas Aula, Prompts e
-  Arquivos. As teclas J e K trocam de aula com o foco dentro da área. O progresso fica no navegador e a tela diz isso.
+- Raio de 8px em controles e 14px em painéis. Sem sombra e sem degradê: a separação vem da superfície e da linha de 1px.
+- Um botão principal no topo. Nas duas homes ele fica na abertura, e o cabeçalho não repete.
+- Link de leitura sublinhado (`.text-link`), sem seta. Alvos de toque com pelo menos 44px.
+- Formulário com erro na página: classe `.com-erros`, `data-error` no campo e `app/javascript/validity.ts`. A compra usa as
+  mensagens do servidor em `app/javascript/checkout.ts`.
+- Menu do celular: `<details>`. Fecha com Esc e com toque fora, e o foco volta ao botão.
+- Animação só com conteúdo real, uma vez, em até 5 segundos. Com movimento reduzido, a página sai no estado final.
+
+## Página inicial
+
+| Versão | Arquivo | Abertura | Cursos |
+| --- | --- | --- | --- |
+| 1 | `app/views/pages/index.astro`, `home-1.css`, `home-1.ts` | Foto e as quatro etapas de um teste | Um embaixo do outro |
+| 2 | `app/views/pages/inicio/2/index.astro`, `home-2.css`, `home-2.ts` | Ciclo que só abre a saída quando o teste passa | Em abas |
+
+O que vem depois dos cursos é igual nas duas (`HomeSections.astro`, `home.css`), assim como os exemplos (`Exemplo.astro`,
+`exemplos.css`, `exemplos.ts`) e os dados (`app/helpers/catalog.ts`, `app/helpers/exemplos.ts`). `<html data-v>` diz qual
+foi servida. A versão 2 também é servida em `/`, então usa só endereços absolutos e nunca lê `location.pathname`.
+
+**Nomes de trabalho das propostas não aparecem no site**, nem em classe, id, arquivo ou comentário. `pnpm run check:site` confere.
 
 ## Imagens
 
-- Pessoas: só fotos do banco Photo Booth. Hoje, PB03 na abertura e PB06 em "Quem conduz" (`public/fotos/`).
-- Prova: capturas reais em `public/capturas/`, 1600×900, com legenda "Captura real". O vínculo com radar e produto fica em
-  `app/helpers/captures.ts`. Terminais e arquivos são redesenhados com o texto original, sem caminhos do servidor.
-- Quando uma aula for gravada, troque a captura pelo quadro da aula. Não publique imagem gerada por IA sem identificação.
-- Card social: edite `public/rogplabs-social-card.svg` e exporte o PNG de 1200×630.
+- Pessoas: `public/fotos/abertura*.webp` e `autor*.webp`, retratos reais tratados com IA, com a nota visível na home. Não gere
+  imagem de pessoa nem altere rosto ou corpo.
+- Capturas: `public/capturas/`, 1600×900, ligadas ao radar e aos produtos em `app/helpers/captures.ts`. Terminais são
+  redesenhados com o texto original, sem caminhos internos.
+- Exemplos com dados inventados dizem "dados fictícios". O exemplo de negócios nunca é um chat de atendimento.
+- Ícones em `public/icones/` e `public/favicon.svg`; manifesto em `public/manifest.json`.
+- Card social: edite `public/rogplabs-social-card.svg` e exporte o PNG de 1200×630, com até 300 KB.

@@ -1,0 +1,14 @@
+---
+// Exemplo interativo de um curso. Curso sem exemplo não mostra nada.
+import '../../assets/stylesheets/exemplos.css';
+import ExemploCodigo from './ExemploCodigo.astro';
+import ExemploNegocios from './ExemploNegocios.astro';
+import ExemploConta from './ExemploConta.astro';
+interface Props { curso: string }
+const { curso } = Astro.props;
+---
+{curso === 'curso-ia-para-devs' && <ExemploCodigo />}
+{curso === 'curso-ia-para-negocios' && <ExemploNegocios />}
+{curso === 'curso-programacao-com-ia' && <ExemploConta />}
+
+<script>import '../../javascript/exemplos';</script>

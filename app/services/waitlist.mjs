@@ -55,7 +55,7 @@ export function createWaitlist({ config, store, locked, outbox, funnel }) {
         const referrer = await store.get('waitlist', entry.indicadoPor);
         if (referrer) { referrer.indicacoesConfirmadas = (referrer.indicacoesConfirmadas || 0) + 1; referrer.atualizadoEm = now(); await store.save('waitlist', referrer); }
       }
-      await funnel.emit('doi_confirmed', entry.id, { form: 'waitlist', channel: canal });
+      await funnel.emit('doi_confirmed', entry.id, { form: 'waitlist', channel: canal, version: entry.versaoPagina });
       return entry;
     });
   }
@@ -76,7 +76,7 @@ export function createWaitlist({ config, store, locked, outbox, funnel }) {
     interests,
 
     // Cadastro. Repetir o mesmo e-mail ou telefone devolve a inscrição existente, sem duplicar.
-    async join(input, { path = '/' } = {}) {
+    async join(input, { path = '/', versaoPagina } = {}) {
       const { signup, errors } = validateSignup(input, { interests });
       if (errors) throw new HttpError(422, 'invalid_input', { campos: errors });
       const result = await locked('fila', async () => {
@@ -104,7 +104,7 @@ export function createWaitlist({ config, store, locked, outbox, funnel }) {
         const referrer = signup.atribuicao.ref ? await store.get('referralCodes', signup.atribuicao.ref) : null;
         const entry = {
           id, ...signup, codigo: await uniqueCode(id), sequencia: await nextSequence(), indicadoPor: referrer?.entry ?? null,
-          indicacoesConfirmadas: 0, versaoConsentimento: consentVersion, segredoHash: hashSecret(secret), criadoEm: now(), atualizadoEm: now(),
+          indicacoesConfirmadas: 0, versaoConsentimento: consentVersion, versaoPagina, segredoHash: hashSecret(secret), criadoEm: now(), atualizadoEm: now(),
         };
         await store.create('waitlist', entry);
         await store.create('waitlistKeys', { id: indexKey('email', entry.email), entry: id });
@@ -117,7 +117,7 @@ export function createWaitlist({ config, store, locked, outbox, funnel }) {
       if (result.granted.includes('email')) await outbox.enqueue('listmonk.inscrever', entry.id).catch(() => {});
       if (result.created) {
         await outbox.enqueue('crm.fila', entry.id).catch(() => {});
-        await funnel.emit('form_submit_success', entry.id, { form: 'waitlist', campaign: entry.atribuicao.utm_campaign?.toLowerCase() }, path).catch(() => {});
+        await funnel.emit('form_submit_success', entry.id, { form: 'waitlist', campaign: entry.atribuicao.utm_campaign?.toLowerCase(), version: entry.versaoPagina }, path).catch(() => {});
       }
       return { created: result.created, ...(result.secret ? { segredo: result.secret } : {}), ...await view(entry) };
     },

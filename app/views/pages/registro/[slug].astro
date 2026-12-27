@@ -10,14 +10,15 @@ export async function getStaticPaths() {
 interface Props { record: CollectionEntry<'registro'> }
 const { record } = Astro.props;
 const { Content } = await render(record);
+const titulos = new Map((await getCollection('radar')).map((item) => [item.id, item.data.title]));
 ---
 <BaseLayout title={record.data.title} description={record.data.summary} canonicalPath={`/registro/${record.id}/`} type="article" publishedAt={record.data.publishedAt}>
-  <article class="article-page section-pad">
+  <article class="article-page">
     <div class="container article-container">
       <a class="back-link" href="/registro/">Voltar ao registro</a>
       <h1>{record.data.title}</h1>
       <div class="detail-meta">
-        <span class="record-kind">{record.data.kind}</span>
+        <span>{record.data.kind.charAt(0).toUpperCase() + record.data.kind.slice(1)}</span>
         <time datetime={toIsoDate(record.data.publishedAt)}>{formatDate(record.data.publishedAt)}</time>
       </div>
       <p class="detail-lead">{record.data.summary}</p>
@@ -29,7 +30,7 @@ const { Content } = await render(record);
       {record.data.radarSlugs.length > 0 && (
         <nav class="related-links" aria-label="Itens relacionados no radar">
           <span>Relacionado no radar</span>
-          {record.data.radarSlugs.map((slug: string) => <a href={`/radar/${slug}/`}>{slug.replaceAll('-', ' ')}</a>)}
+          {record.data.radarSlugs.map((slug: string) => <a class="text-link" href={`/radar/${slug}/`}>{titulos.get(slug) ?? slug}</a>)}
         </nav>
       )}
     </div>

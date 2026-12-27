@@ -1,11 +1,12 @@
 // Todas as rotas da API, em um só lugar. [método, caminho, 'recurso#ação', filtros]
 // 'admin/orders#index' chama index() de app/controllers/admin/orders.mjs. Ação inexistente impede o servidor de subir.
 // Filtros: origin (mesmo site), json (corpo JSON), limit [escopo, por minuto], can (permissão de admin).
-// Páginas HTML não estão aqui: vêm de app/views/pages (Astro), estáticas ou renderizadas no servidor.
+// Páginas HTML vêm de app/views/pages (Astro), estáticas ou renderizadas no servidor. A exceção é /, que tem duas versões.
 const form = { origin: true, json: true };
 
 export const routes = [
   ['GET', '/healthz', 'health#show'],
+  ['GET', '/', 'home#show'],
 
   // Formulários públicos
   ['POST', '/api/leads', 'leads#create', { ...form, limit: ['forms', 10] }],
@@ -57,6 +58,9 @@ export const routes = [
   ['POST', '/api/admin/fila/whatsapp', 'admin/waitlist#whatsapp', { json: true, can: 'fila:escrever' }],
   ['GET', '/api/admin/outbox', 'admin/outbox#index', { can: 'fila:ler' }],
   ['POST', '/api/admin/outbox/:id/repetir', 'admin/outbox#retry', { can: 'fila:escrever' }],
+
+  ['GET', '/api/admin/versoes', 'admin/versions#show', { can: 'versoes:ler' }],
+  ['PUT', '/api/admin/versoes', 'admin/versions#update', { json: true, can: 'versoes:escrever' }],
 
   ['GET', '/api/admin/chaves', 'admin/keys#index', { can: 'chaves:gerir' }],
   ['POST', '/api/admin/chaves', 'admin/keys#create', { json: true, can: 'chaves:gerir' }],

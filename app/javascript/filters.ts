@@ -3,6 +3,8 @@ export function mountFilters(bar: HTMLElement) {
   const param = bar.dataset.filterBar || 'filtro';
   const buttons = [...bar.querySelectorAll<HTMLButtonElement>('[data-filter]')];
   const items = [...document.querySelectorAll<HTMLElement>('[data-filter-item]')];
+  // Pontos de mapa ligados à lista: ficam apagados, sem sair do lugar.
+  const marks = [...document.querySelectorAll<SVGElement>('[data-filter-mark]')];
   const status = document.querySelector<HTMLElement>('[data-filter-status]');
   const known = new Set(buttons.map((button) => button.dataset.filter));
 
@@ -18,6 +20,7 @@ export function mountFilters(bar: HTMLElement) {
       item.hidden = selected !== 'todos' && item.dataset.filterItem !== selected;
       if (!item.hidden) visible += 1;
     }
+    for (const mark of marks) mark.toggleAttribute('data-fora', selected !== 'todos' && mark.dataset.filterMark !== selected);
     if (status) status.textContent = `${visible} ${visible === 1 ? 'item exibido' : 'itens exibidos'}`;
     if (!updateUrl) return;
     const url = new URL(window.location.href);

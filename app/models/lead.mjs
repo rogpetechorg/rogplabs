@@ -1,16 +1,35 @@
 // Contato enviado pelo formulário /contato. Valida, normaliza e monta o payload do CRM.
 import { ROUTING, VERSION, UUID } from '../../public/measurement-contract.js';
+import { EMAIL } from './order.mjs';
+import { toE164 } from './waitlist.mjs';
 const text = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
-export function intake(input, id) {
-  if (!input || typeof input !== 'object' || !UUID.test(id)) return null;
+
+// Valida o formulário. Devolve { contact } ou { errors } com a mensagem de cada campo, pelo nome usado no formulário.
+export function validateLead(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { errors: { formulario: 'Envie os campos do formulário' } };
+  if (text(input.website, 100)) return { errors: { formulario: 'Envio recusado' } };
+  const errors = {};
   const name = text(input.name, 120), email = text(input.email, 180).toLowerCase(), context = text(input.context, 4000);
   const legacyConsent = input.emailConsent === undefined && input.whatsappConsent === undefined;
   const emailConsent = legacyConsent ? input.consent === true : input.emailConsent === true;
   const whatsappConsent = input.whatsappConsent === true;
-  const whatsapp = typeof input.whatsapp === 'string' ? input.whatsapp.trim() : '';
-  if ((!emailConsent && !whatsappConsent) || (whatsappConsent && !whatsapp) || (whatsapp && !/^\+[1-9][0-9]{7,14}$/.test(whatsapp))) return null;
-  if (text(input.website, 100) || !name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || context.length < 20 || !['partnership', 'experiment', 'training', 'other'].includes(input.interest)) return null;
-  return { id, ...ROUTING, pipeline: 'sales', type: 'lead', name, email, emailConsent, whatsappConsent, whatsapp: whatsappConsent ? whatsapp : '', company: text(input.company, 160), context, interest: input.interest, consentVersion: VERSION, createdAt: new Date().toISOString(), state: 'queued', reference: `LABS-${id.slice(0, 8).toUpperCase()}` };
+  const whatsapp = toE164(input.whatsapp);
+  if (!name) errors.name = 'Informe seu nome';
+  if (!EMAIL.test(email)) errors.email = 'Informe um e-mail válido, como nome@exemplo.com';
+  if (whatsapp === null) errors.whatsapp = 'Informe o WhatsApp com DDD, como (11) 90000-0000';
+  else if (whatsappConsent && !whatsapp) errors.whatsapp = 'Informe o WhatsApp para receber o retorno por lá';
+  if (!emailConsent && !whatsappConsent) errors.emailConsent = 'Escolha ao menos um canal de retorno';
+  if (!['partnership', 'experiment', 'training', 'other'].includes(input.interest)) errors.interest = 'Escolha o assunto';
+  if (context.length < 20) errors.context = 'Conte o contexto em pelo menos 20 caracteres';
+  if (Object.keys(errors).length) return { errors };
+  return { contact: { name, email, emailConsent, whatsappConsent, whatsapp: whatsappConsent ? whatsapp : '', company: text(input.company, 160), context, interest: input.interest } };
+}
+
+// Registro pronto para gravar, ou null se a entrada não é válida.
+export function intake(input, id) {
+  const { contact } = validateLead(input);
+  if (!contact || !UUID.test(id)) return null;
+  return { id, ...ROUTING, pipeline: 'sales', type: 'lead', ...contact, consentVersion: VERSION, createdAt: new Date().toISOString(), state: 'queued', reference: `LABS-${id.slice(0, 8).toUpperCase()}` };
 }
 export function crmPayload(record) {
   // Keep the existing Twenty schema. Put authorized channel details in the existing context field.

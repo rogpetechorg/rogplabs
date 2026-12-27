@@ -1,6 +1,10 @@
 import { firstVisit, track } from './attribution';
 
 export const PENDING_KEY = 'rogplabs:pedido';
+// Produtos pagos neste navegador: só os ids, sem o segredo do pedido, para não repetir a cobrança por engano.
+const BOUGHT_KEY = 'rogplabs:comprados';
+const bought = (): string[] => { try { const saved = JSON.parse(localStorage.getItem(BOUGHT_KEY) || '[]'); return Array.isArray(saved) ? saved : []; } catch { return []; } };
+const rememberBought = (produto: string) => { try { localStorage.setItem(BOUGHT_KEY, JSON.stringify([...new Set([...bought(), produto])])); } catch { /* armazenamento indisponível */ } };
 type Pending = { pedido: string; segredo: string; produto: string };
 type Order = { estado: string; repetir?: boolean; pix?: { imagem: string; copiaECola: string; expira?: string }; invoiceUrl?: string } | null;
 
@@ -40,6 +44,7 @@ export async function pollOrder(pending: Pending, onState: (state: string, data:
       if (response.status === 404) { localStorage.removeItem(PENDING_KEY); onState('perdido', null); return; }
       if (!response.ok) throw new Error('consulta_indisponivel');
       const data = await response.json();
+      if (data.estado === 'pago') rememberBought(pending.produto);
       onState(data.estado, data);
       if (data.repetir) return;
       if (!['aguardando', 'processando', 'em_revisao'].includes(data.estado)) { localStorage.removeItem(PENDING_KEY); return; }
@@ -128,6 +133,18 @@ export function mountCheckout(form: HTMLFormElement) {
     void pollOrder(pending, update).finally(() => { following = false; });
   };
 
+  // Já pago neste navegador: leva à área do cliente em vez de oferecer outra cobrança. O estorno e a compra para
+  // outra pessoa continuam possíveis pelo botão.
+  function showBought() {
+    const paid = one<HTMLElement>(panel, '[data-paid]');
+    const lines = [...paid.querySelectorAll('p')], original = lines.map((line) => line.textContent);
+    ['Você já comprou este recurso', 'Abra na área do cliente. Se ela pedir para entrar, use o e-mail da compra.'].forEach((text, i) => { if (lines[i]) lines[i].textContent = text; });
+    const again = document.createElement('button');
+    again.type = 'button'; again.className = 'button button-secondary'; again.textContent = 'Fazer outra compra';
+    again.addEventListener('click', () => { again.remove(); lines.forEach((line, i) => { line.textContent = original[i]; }); paid.hidden = true; form.hidden = false; form.querySelector<HTMLElement>('input')?.focus(); });
+    paid.append(again); form.hidden = true; paid.hidden = false;
+  }
+
   // Retoma uma cobrança aberta neste navegador.
   try {
     const saved = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null') as Pending | null;
@@ -144,7 +161,7 @@ export function mountCheckout(form: HTMLFormElement) {
           localStorage.removeItem(PENDING_KEY);
           key = crypto.randomUUID(); secret = newPossession();
         }).catch(() => { following = false; });
-    }
+    } else if (!free && bought().includes(produto)) showBought();
   } catch { /* armazenamento indisponível */ }
 
   form.addEventListener('submit', async (event) => {

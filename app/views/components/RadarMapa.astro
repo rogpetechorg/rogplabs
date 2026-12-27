@@ -1,0 +1,24 @@
+---
+// Mapa do radar: quanto mais perto do canto, mais pronto para usar. Os números são os da lista ao lado.
+import type { CollectionEntry } from 'astro:content';
+import type { Recommendation } from '../../helpers/content';
+interface Props { itens: CollectionEntry<'radar'>[] }
+const { itens } = Astro.props;
+const faixas: [Recommendation, string, number][] = [['adotar', 'Adotar', 96], ['testar', 'Testar', 192], ['acompanhar', 'Acompanhar', 288], ['evitar', 'Evitar', 384]];
+const pontos = itens.map((item, i) => {
+  const estado = item.data.recommendation;
+  const irmaos = itens.filter((outro) => outro.data.recommendation === estado);
+  const angulo = (irmaos.length === 1 ? 45 : 90 * (irmaos.indexOf(item) + 1) / (irmaos.length + 1)) * Math.PI / 180;
+  const raio = (faixas.find(([nome]) => nome === estado)?.[2] ?? 0) - 48;
+  return { id: item.id, titulo: item.data.title, estado, numero: i + 1, x: Math.round(10 + raio * Math.cos(angulo)), y: Math.round(400 - raio * Math.sin(angulo)) };
+});
+---
+<svg class="radar-mapa" viewBox="0 0 410 430" role="group" aria-label="Mapa do radar. Quanto mais perto do canto, mais pronto para usar.">
+  <g>{faixas.map(([, , raio]) => <path d={`M10 ${400 - raio}A${raio} ${raio} 0 0 1 ${10 + raio} 400`} />)}<path d="M10 16V400H394" /></g>
+  {faixas.map(([, nome, raio]) => <text x={raio - 38} y="422">{nome}</text>)}
+  {pontos.map((ponto) => (
+    <a href={`/radar/${ponto.id}/`} data-filter-mark={ponto.estado} aria-label={`${ponto.numero}. ${ponto.titulo}`}>
+      <circle cx={ponto.x} cy={ponto.y} r="22" /><text x={ponto.x} y={ponto.y + 5.5}>{ponto.numero}</text>
+    </a>
+  ))}
+</svg>

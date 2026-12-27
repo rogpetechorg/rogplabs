@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { setup, post, ORIGIN, products } from '../support.mjs';
 
 const as = (base, key) => (method, path, body, headers = {}) => fetch(`${base}/api/admin${path}`, { method, headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -47,6 +50,11 @@ test('CRUD: validação, versão, publicação exige conteúdo e arquivo, apagar
     assert.equal((await admin('DELETE', '/produtos/pack-novo')).status, 409);
     assert.equal((await admin('POST', '/produtos/pack-novo/arquivar')).status, 200);
     assert.equal((await fetch(`${base}/api/produtos/pack-novo`)).status, 404);
+    // Arquivado: a recusa ensina o caminho que funciona, e ele funciona.
+    const archived = await admin('DELETE', '/produtos/pack-novo');
+    assert.equal(archived.status, 409); assert.match((await archived.json()).motivo, /despublicar/i);
+    assert.equal((await (await admin('POST', '/produtos/pack-novo/despublicar')).json()).estado, 'rascunho');
+    assert.equal((await admin('DELETE', '/produtos/pack-novo')).status, 200);
     assert.equal((await admin('DELETE', '/produtos/rascunho')).status, 200);
     assert.equal((await admin('GET', '/produtos/rascunho')).status, 404);
   } finally { await close(); }
@@ -115,5 +123,51 @@ test('lançamento: os três cursos do catálogo entram e são publicados com a d
     const publico = curso.produto ?? curso;
     assert.equal(publico.preco, 9990);
     assert.deepEqual(publico.prevenda, { inicio: '2027-01-11' });
+  }
+});
+
+test('produto com pedido não é apagado em nenhum estado e a recusa não manda repetir o que já foi feito', async t => {
+  const lab = await setup(); t.after(lab.close);
+  await lab.app.storage.create('orders', { id: crypto.randomUUID(), produto: 'kit-teste', estado: 'pago', email: 'a@example.com' });
+  const refusal = async () => { const response = await lab.admin('DELETE', '/produtos/kit-teste'); assert.equal(response.status, 409); return (await response.json()).motivo; };
+  assert.match(await refusal(), /Use arquivar/);
+  await lab.admin('POST', '/produtos/kit-teste/arquivar');
+  const archived = await refusal(); assert.match(archived, /tem pedidos/); assert.doesNotMatch(archived, /use arquivar/i);
+});
+
+test('importação grava tudo ou nada, também quando o erro só aparece no produto publicado, e audita o que gravou', async t => {
+  const lab = await setup(); t.after(lab.close);
+  const { admin, app } = lab, audits = async () => (await app.storage.all('audit')).filter(item => item.acao === 'produto.importar').length;
+  const before = await audits();
+  const fresh = { ...products[0], id: 'novo-1' };
+  // kit-teste está publicado: sem conteúdo ele não pode ficar no ar. O item é válido no formato, mas não pode ser gravado.
+  const emptied = { ...products[0], conteudo: {} };
+  for (const simular of [true, false]) {
+    const response = await admin('POST', '/produtos/importar', { simular, produtos: [fresh, emptied] });
+    assert.equal(response.status, 422); assert.ok((await response.json()).produtos['kit-teste'].conteudo);
+  }
+  assert.equal((await admin('GET', '/produtos/novo-1')).status, 404); assert.equal(await audits(), before);
+  // Ids iguais depois de tirar os espaços também são repetidos.
+  assert.equal((await admin('POST', '/produtos/importar', { produtos: [fresh, { ...fresh, id: ' novo-1' }] })).status, 422);
+  // Falha de disco no segundo item desfaz o primeiro, criado ou atualizado.
+  const save = app.storage.save.bind(app.storage);
+  app.storage.save = async (kind, record) => { if (record.id === 'novo-1') throw new Error('disco cheio'); return save(kind, record); };
+  assert.equal((await admin('POST', '/produtos/importar', { produtos: [{ ...products[0], titulo: 'Título trocado' }, { ...fresh, id: 'novo-0' }, fresh] })).status, 500);
+  app.storage.save = save;
+  assert.equal((await app.storage.get('products', 'kit-teste')).titulo, 'Kit de teste'); assert.equal(await app.storage.get('products', 'novo-0'), null);
+  assert.equal((await (await admin('GET', '/produtos/kit-teste')).json()).titulo, 'Kit de teste'); assert.equal((await admin('GET', '/produtos/novo-0')).status, 404);
+  assert.equal(await audits(), before);
+  assert.equal((await admin('POST', '/produtos/importar', { produtos: [fresh, { ...products[0], titulo: 'Título trocado' }] })).status, 200);
+  const [last] = (await app.storage.all('audit')).filter(item => item.acao === 'produto.importar').sort((a, b) => b.em.localeCompare(a.em));
+  assert.equal(last.alvo, 'novo-1,kit-teste'); assert.equal(await audits(), before + 1);
+});
+
+test('fora da produção toda página pede para não ser indexada; em produção nada muda', async t => {
+  for (const [origin, expected] of [[ORIGIN, 'noindex, nofollow'], ['https://rogplabs.rogpe.tech', null]]) {
+    const root = await mkdtemp(join(tmpdir(), 'labs-robots-')); t.after(() => rm(root, { recursive: true, force: true }));
+    await writeFile(join(root, 'index.html'), 'início'); await writeFile(join(root, '404.html'), '404');
+    await mkdir(join(root, 'radar')); await writeFile(join(root, 'radar', 'index.html'), 'radar');
+    const lab = await setup({ root, env: { PUBLIC_ORIGIN: origin } }); t.after(lab.close);
+    for (const path of ['/', '/radar/', '/radar', '/nao-existe']) assert.equal((await fetch(lab.base + path, { redirect: 'manual' })).headers.get('x-robots-tag'), expected, `${origin}${path}`);
   }
 });

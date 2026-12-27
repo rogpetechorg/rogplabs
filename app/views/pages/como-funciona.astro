@@ -1,0 +1,109 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { cursosDoLancamento, formatPreco } from '../../helpers/catalog';
+import { apresentacao } from '../../helpers/exemplos';
+import { custo, medida, passos, pastas, permissoes, scripts } from '../../helpers/como-funciona';
+import '../../assets/stylesheets/como-funciona.css';
+
+const mil = (n: number) => `${(Math.round(n / 100) / 10).toLocaleString('pt-BR')} mil`;
+const lido = medida.busca + medida.pacote;
+// Uma folha por mil tokens, em linhas de 40.
+const folhas = { total: Math.round(medida.projeto / 1000), lidas: Math.round(lido / 1000), porLinha: 40 };
+const linhas = Math.ceil(folhas.total / folhas.porLinha);
+const cheias = Math.floor(folhas.total / folhas.porLinha);
+---
+<BaseLayout title="Como funciona" description="Veja, passo a passo, como um agente de IA trabalha no rogpLabs: do pedido em português à entrega conferida por testes.">
+  <header class="page-hero">
+    <div class="container">
+      <h1>Como o agente trabalha, do pedido à entrega</h1>
+      <p>Agente é uma IA que usa ferramentas para cumprir uma tarefa. Aqui, cada projeto tem uma pasta com o que ele precisa saber, as ferramentas que pode usar e o ponto onde o trabalho parou.</p>
+    </div>
+  </header>
+
+  <section class="container" aria-labelledby="passos-title">
+    <h2 id="passos-title">Acompanhe uma tarefa deste site</h2>
+    <p class="passos-nota">Tarefa de 23/12/2026, com as respostas encurtadas para caber aqui.</p>
+    <div class="passos" data-passos>
+      <div class="passos-barra" role="group" aria-label="Passos">
+        {passos.map((passo, i) => <button type="button" data-passo={i} aria-current={i === 0 ? 'step' : undefined}>{passo.nome}</button>)}
+      </div>
+      <div class="passos-corpo">
+        <div class="passos-pastas">
+          <h3>A pasta do projeto</h3>
+          <ul>
+            {pastas.map((pasta) => (
+              <li data-pasta data-uso={passos.map((passo, i) => (passo.usa.includes(pasta.nome) ? i : '')).filter((i) => i !== '').join(' ')} class:list={{ usada: passos[0].usa.includes(pasta.nome) }}>
+                <code>{pasta.nome}</code><span>{pasta.papel}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div class="passos-palco">
+          {passos.map((passo, i) => (
+            <section data-painel={i} hidden={i > 0} aria-labelledby={`passo-${i}`}>
+              <p class="passos-quem">{i + 1} de {passos.length}. {passo.quem}</p>
+              <h3 id={`passo-${i}`} tabindex="-1">{passo.titulo}</h3>
+              <p>{passo.texto}</p>
+              <pre>{passo.saida}</pre>
+            </section>
+          ))}
+          <div class="passos-acoes">
+            <button class="button button-secondary" type="button" data-voltar disabled>Voltar</button>
+            <button class="button button-primary" type="button" data-seguir>Próximo passo</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <noscript><style>.passos-palco section[hidden] { display: grid !important; } .passos-acoes, .passos-barra { display: none; }</style></noscript>
+  </section>
+
+  <section class="container explica custo" aria-labelledby="custo-title">
+    <div>
+      <h2 id="custo-title">Ler menos para gastar menos</h2>
+      <p>A IA cobra pelo texto que lê e escreve, contado em tokens, que são pedaços de palavras. Cada folha ao lado vale mil tokens. As mais escuras são o que o agente leu para começar esta tarefa.</p>
+      <p class="custo-numero"><strong>{mil(lido)}</strong> em vez de {mil(medida.projeto)}, se lesse o projeto inteiro</p>
+      <p class="passos-nota">Medido neste projeto em {medida.data}, com a estimativa de 4 letras por token. Mostra a leitura inicial, não a conta final.</p>
+    </div>
+    <svg class="folhas" viewBox={`0 0 ${folhas.porLinha * 12 - 3} ${linhas * 15 - 3}`} role="img" aria-label={`${folhas.lidas} de ${folhas.total} folhas lidas`}>
+      <defs>
+        <pattern id="folha" width="12" height="15" patternUnits="userSpaceOnUse"><rect width="9" height="12" rx="1.5" /></pattern>
+        <pattern id="folha-lida" width="12" height="15" patternUnits="userSpaceOnUse"><rect width="9" height="12" rx="1.5" /></pattern>
+      </defs>
+      <rect width={folhas.porLinha * 12} height={cheias * 15} fill="url(#folha)" />
+      <rect y={cheias * 15} width={(folhas.total % folhas.porLinha) * 12} height="15" fill="url(#folha)" />
+      <rect width={folhas.lidas * 12} height="15" fill="url(#folha-lida)" />
+    </svg>
+  </section>
+
+  <section class="container explica" aria-labelledby="segura-title">
+    <h2 id="segura-title">O que mais segura o custo</h2>
+    <dl class="termos">{custo.map(([termo, texto]) => <div><dt>{termo}</dt><dd>{texto}</dd></div>)}</dl>
+  </section>
+
+  <section class="container explica" aria-labelledby="mcp-title">
+    <h2 id="mcp-title">MCP com a permissão certa</h2>
+    <p>Ligar a IA a tudo é arriscado. Neste projeto, o MCP de contexto oferece 12 ferramentas, e cada uma faz uma coisa.</p>
+    <dl class="termos">{permissoes.map(([termo, texto]) => <div><dt>{termo}</dt><dd>{texto}</dd></div>)}</dl>
+  </section>
+
+  <section class="container explica" aria-labelledby="scripts-title">
+    <h2 id="scripts-title">Os scripts e quando usar</h2>
+    <p>Script é um programa pequeno que faz sempre a mesma coisa. Estes estão no <a href="https://github.com/rogpetechorg/rogplabs/tree/main/.rogp-orca" target="_blank" rel="noreferrer">repositório público</a>.</p>
+    <dl class="termos">{scripts.map(([termo, texto]) => <div><dt><code>{termo}</code></dt><dd>{texto}</dd></div>)}</dl>
+  </section>
+
+  <section class="container explica page-body" aria-labelledby="cursos-title">
+    <h2 id="cursos-title">Os três cursos</h2>
+    <ul class="lista">
+      {cursosDoLancamento().map((curso) => (
+        <li class="lista-item">
+          <span class="lista-rotulo">{formatPreco(curso.preco)}</span>
+          <h3><a href={`/recursos/${curso.id}/`}>{curso.titulo}</a></h3>
+          <p>{apresentacao[curso.id]?.publico} {apresentacao[curso.id]?.exemplo}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+</BaseLayout>
+
+<script>import '../../javascript/como-funciona';</script>

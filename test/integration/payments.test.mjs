@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { loadConfig } from '../../config/environment.mjs';
 import { verifyPaymentEvent } from '../../app/services/payments.mjs';
 import { createGrants } from '../../app/models/grant.mjs';
 import { createLocks } from '../../lib/locks.mjs';
@@ -428,4 +429,31 @@ test('a loja só aceita o método liberado no Pay e mantém a última resposta e
   assert.deepEqual((await health()).metodos, ['pix']);
   Date.now.mock.mockImplementation(() => now + 301000);
   assert.deepEqual((await health()).metodos, []);
+});
+
+test('em produção a loja vende só por Pix até o cartão ser ligado de propósito', () => {
+  const production = { PUBLIC_ORIGIN: 'https://rogplabs.rogpe.tech' };
+  assert.deepEqual(loadConfig(production).payments.methods, ['pix']);
+  assert.deepEqual(loadConfig({ ...production, PAYMENTS_METHODS: 'pix, cartao, boleto' }).payments.methods, ['pix', 'cartao']);
+  assert.deepEqual(loadConfig({ PUBLIC_ORIGIN: 'https://labs.stage.rogpe.tech' }).payments.methods, ['pix', 'cartao']);
+});
+
+test('cartão liberado na conta não aparece nem é aceito quando a loja vende só por Pix', async t => {
+  let writes = 0;
+  const lab = await setup({
+    env: { ...payEnv, PAYMENTS_ENABLED: 'true', PAYMENTS_METHODS: 'pix' },
+    async handle(url) {
+      if (!url.startsWith(`${payOrigin}/`)) return null;
+      if (url.endsWith('/v1/account')) return accountReply();
+      writes++;
+      return Response.json({}, { status: 422 });
+    },
+  });
+  t.after(lab.close);
+  assert.deepEqual((await (await fetch(`${lab.base}/healthz`)).json()).recursos.metodos, ['pix']);
+  const card = await post(lab.base, '/api/pedidos', { ...buyer, metodo: 'cartao' }, { 'x-idempotency-key': randomUUID() });
+  assert.equal(card.status, 422);
+  assert.ok((await card.json()).campos.metodo);
+  assert.equal(writes, 0);
+  assert.deepEqual(await lab.app.storage.all('orders'), []);
 });

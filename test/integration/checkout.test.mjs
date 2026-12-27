@@ -66,6 +66,7 @@ test('consulta reconcilia com o Asaas quando o webhook não chega; gratuito e pe
     assert.equal((await post(base, '/api/acesso/link', { email: 'ninguem@example.com' })).status, 202);
     assert.equal(asaas.mails.length, before);
     assert.equal((await post(base, '/api/acesso/link', { email: 'ana@example.com' })).status, 202);
+    await new Promise(r => setTimeout(r, 50));
     assert.equal(asaas.mails.length, before + 1);
     assert.equal((await post(base, '/api/pedidos', { produto: 'aula-livre', email: 'b@example.com', aceite: true })).status, 202);
     assert.equal((await post(base, '/api/pedidos', { produto: 'aula-livre', email: 'b@example.com' })).status, 422);
@@ -82,4 +83,31 @@ test('catálogo público mostra só publicados e nunca o conteúdo protegido', a
     assert.equal(produtos.find(p => p.id === 'kit-teste').prompts, 1);
     assert.equal((await fetch(`${base}/api/produtos/rascunho`)).status, 404);
   } finally { await close(); }
+});
+
+test('pedido de link responde igual e sem esperar o e-mail, e a falha do envio fica na auditoria', async t => {
+  let release, mode = 'espera';
+  const waiting = new Promise(done => { release = done; });
+  const handle = async url => {
+    if (!url.endsWith('/api/tx') || mode === 'normal') return null;
+    if (mode === 'espera') await waiting;
+    return new Response('{}', { status: 500 });
+  };
+  const lab = await setup({ handle }); t.after(lab.close);
+  await lab.admin('POST', '/acessos/conceder', { email: 'cliente@example.com', produto: 'kit-teste' });
+  const ask = async email => { const response = await post(lab.base, '/api/acesso/link', { email }); return [response.status, await response.text()]; };
+  // O envio está preso: se a resposta esperasse por ele, o teste não passaria daqui.
+  assert.deepEqual(await ask('cliente@example.com'), await ask('ninguem@example.com'));
+  const failures = async () => (await lab.app.storage.all('audit')).filter(item => item.acao === 'acesso.link_falhou');
+  assert.equal((await failures()).length, 0);
+  release(); mode = 'recusa';
+  for (let i = 0; i < 50 && !(await failures()).length; i++) await new Promise(r => setTimeout(r, 20));
+  const [failure, ...others] = await failures(); assert.equal(others.length, 0);
+  assert.equal(JSON.stringify(failure).includes('cliente@'), false);
+});
+
+test('CPF inválido explica o motivo sem citar o provedor de pagamento', async t => {
+  const lab = await setup(); t.after(lab.close);
+  const { campos } = await (await post(lab.base, '/api/pedidos', { ...buyer, cpfCnpj: '123' }, { 'x-idempotency-key': randomUUID() })).json();
+  assert.match(campos.cpfCnpj, /CPF ou CNPJ/); assert.doesNotMatch(campos.cpfCnpj, /asaas/i);
 });

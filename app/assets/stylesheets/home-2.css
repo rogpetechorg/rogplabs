@@ -1,0 +1,75 @@
+/* Abertura com o ciclo de teste que a pessoa gira; cursos em abas. Títulos em Literata (OFL). */
+.home :is(h1, h2, .course-tablist strong) { font-family: "Literata Variable", "Literata reserva", Georgia, serif; font-weight: 500; letter-spacing: -0.015em; }
+
+@font-face {
+  font-family: "Literata reserva";
+  src: local("Georgia"), local("Times New Roman"), local("Liberation Serif");
+  size-adjust: 104%;
+}
+
+.hero { padding-block: 2rem 6.5rem; }
+.hero h1 { font-size: clamp(2.5rem, 1.35rem + 4.6vw, 4.75rem); line-height: 1.04; }
+.hero-grid { display: grid; grid-template-columns: 5fr 6fr; gap: 3.5rem; align-items: center; }
+
+.ciclo {
+  padding: 0.75rem 1rem 1.25rem;
+  border-radius: 1.25rem;
+  background: var(--color-surface);
+  text-align: center;
+
+  & svg { display: block; width: 100%; height: auto; }
+  & text { fill: var(--color-ink); font: 600 20px var(--font-body); }
+  & label { display: block; margin-top: 0.375rem; color: var(--color-ink-muted); font-size: 0.9375rem; }
+  & input { width: 100%; height: 2.75rem; margin: 0; }
+}
+
+.ciclo-estado { min-height: 1.875rem; font-size: 1.125rem; }
+.ciclo-estado strong { font-weight: 600; }
+.ciclo-fundo { fill: var(--color-campo); }
+:is(.ciclo-trilho, .ciclo-arco, .ciclo-saida) { fill: none; stroke-width: 40; }
+.ciclo-trilho { stroke: var(--color-border); }
+.ciclo-arco { stroke: var(--color-accent); }
+.ciclo-arco[data-falhou] { stroke: var(--color-error); }
+.ciclo-saida { stroke: var(--color-positive); }
+.ciclo-porta { fill: var(--color-error); }
+.ciclo-porta[data-aberta] { fill: var(--color-positive); }
+.ciclo-bola { fill: var(--color-canvas); stroke: var(--color-ink); stroke-width: 6; }
+
+.cursos { padding-block: 1rem 7rem; }
+.course-tabs { display: grid; grid-template-columns: 4fr 7fr; gap: 4rem; align-items: start; margin-top: 2.25rem; }
+.course-tablist { display: grid; }
+
+.course-tablist [role="tab"] {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1.375rem 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  background: none;
+  text-align: left;
+
+  & strong { font-size: clamp(1.5625rem, 1.2rem + 1.3vw, 2.125rem); line-height: 1.15; }
+  & span { color: var(--color-ink-muted); }
+  &:hover strong { color: var(--color-accent); }
+
+  &[aria-selected="true"] {
+    padding-top: calc(1.375rem - 2px);
+    border-top: 3px solid var(--color-accent);
+
+    & strong { color: var(--color-accent); }
+  }
+}
+
+.course-panels .text-link { margin-top: 1rem; }
+
+@media (max-width: 64rem) {
+  .hero-grid, .course-tabs { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+}
+
+@media (max-width: 48rem) {
+  .hero { padding-block: 0.75rem 3rem; }
+  .ciclo text { font-size: 29px; }
+  .course-tablist [role="tab"] { padding-block: 0.875rem; }
+  .course-tablist [aria-selected="false"] span { display: none; }
+  .cursos { padding-bottom: 4.5rem; }
+}

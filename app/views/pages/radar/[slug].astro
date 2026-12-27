@@ -18,7 +18,7 @@ const captura = capturaDoRadar(item.id);
 const history = [...item.data.history].reverse();
 ---
 <BaseLayout title={item.data.title} description={item.data.summary} canonicalPath={`/radar/${item.id}/`} type="article" updatedAt={item.data.updatedAt}>
-  <article class="detail-page section-pad">
+  <article class="detail-page">
     <div class="container detail-layout">
       <div class="detail-main">
         <a class="back-link" href="/radar/">Voltar ao radar</a>
@@ -37,7 +37,7 @@ const history = [...item.data.history].reverse();
         </section>
       </div>
       <aside class="decision-panel" aria-label="Resumo da decisão">
-        <section><span>Recomendação</span><strong>{recommendationLabels[item.data.recommendation]}</strong></section>
+        <section><span>Posição</span><strong class={`state-${item.data.recommendation}`}>{recommendationLabels[item.data.recommendation]}</strong></section>
         <section><span>Critério usado</span><p>{item.data.decisionCriteria}</p></section>
         <section><span>Próximo passo</span><p>{item.data.nextStep}</p></section>
         <section>
@@ -54,11 +54,11 @@ const history = [...item.data.history].reverse();
     </div>
     <div class="container history-block">
       <h2>Histórico da decisão</h2>
-      <ol>
+      <ol class="lista">
         {history.map((entry) => (
-          <li>
+          <li class="lista-item">
             <time datetime={toIsoDate(entry.date)}>{formatDate(entry.date, 'short')}</time>
-            <strong>{recommendationLabels[entry.state]}</strong>
+            <strong class={`state-badge state-${entry.state}`}>{recommendationLabels[entry.state]}</strong>
             <p>{entry.note}</p>
           </li>
         ))}

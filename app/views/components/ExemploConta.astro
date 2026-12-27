@@ -1,0 +1,16 @@
+---
+import { dividirConta } from '../../helpers/exemplos';
+const inicial = { conta: 180, pessoas: 4 };
+const { conta, cada } = dividirConta(inicial.conta, inicial.pessoas);
+---
+<div class="exemplo" data-exemplo="conta">
+  <div class="exemplo-topo"><span>Dividir a conta</span><span>Mexa nos controles</span></div>
+  <div class="conta">
+    <pre class="codigo-conta"><code>const conta = <mark data-valor="conta">{inicial.conta}</mark>;{'\n'}const pessoas = <mark data-valor="pessoas">{inicial.pessoas}</mark>;{'\n\nfunction dividir(total, n) {\n  return total / n;\n}\n\nmostrar(\n  dividir(conta, pessoas)\n);'}</code></pre>
+    <div class="conta-controles">
+      <label class="controle">Conta: <output data-mostra="conta">{conta}</output><input type="range" name="conta" min="40" max="400" step="5" value={inicial.conta} /></label>
+      <label class="controle">Pessoas: <output data-mostra="pessoas">{inicial.pessoas}</output><input type="range" name="pessoas" min="1" max="10" value={inicial.pessoas} /></label>
+      <p>Cada pessoa paga <output class="conta-total" data-mostra="cada">{cada}</output></p>
+    </div>
+  </div>
+</div>

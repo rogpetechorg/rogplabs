@@ -49,7 +49,7 @@ public/          arquivos servidos como estão
 | Um novo tipo de registro salvo | `KINDS` em `lib/store.mjs` | Nome do tipo e formato da chave |
 | Permissão de admin | `PERMISSIONS` em `app/models/role.mjs` | Usada no filtro `can` da rota |
 | Dado do lançamento | `config/lancamento.json` | Lido pelo servidor e pelas páginas. Sem segredos |
-| Página | `app/views/pages/` | O caminho é a URL. `export const prerender = false` quando ler produtos (`Astro.locals.catalogo`) |
+| Página | `app/views/pages/` | O caminho é a URL. A exceção é `/`, que tem duas versões (`home#show`, [operacao.md](operacao.md#página-inicial-em-duas-versões)). `export const prerender = false` quando ler produtos (`Astro.locals.catalogo`) |
 | Texto editorial | `app/content/<coleção>/` | Schema em `app/views/content.config.ts` |
 | Teste | `test/integration/<área>.test.mjs` | Ambiente da loja pronto em `test/support.mjs` |
 
@@ -71,7 +71,7 @@ todo grupo do CLI tem ajuda, para não sobrar código sem uso.
 
 `products/`, `orders/`, `grants/` (acessos por e-mail), `apiKeys/`, `audit/`, `links/` (links já usados), `asaasEvents/`,
 `leads/`, `events/`, `newsletter/`, `arquivos/`, `waitlist/` (fila), `waitlistKeys/` (e-mail e telefone → inscrição),
-`referralCodes/`, `counters/`, `consents/` e `outbox/`. Contatos e jobs concluídos expiram em 30 dias; eventos entregues em 90.
+`referralCodes/`, `counters/` (sequência da fila; escolha e visitas da página inicial), `consents/` e `outbox/`. Contatos e jobs concluídos expiram em 30 dias; eventos entregues em 90.
 
 ## Outbox
 

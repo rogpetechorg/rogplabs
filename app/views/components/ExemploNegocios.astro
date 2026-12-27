@@ -1,0 +1,49 @@
+---
+import { casos } from '../../helpers/exemplos';
+---
+<div class="exemplo" data-exemplo="negocios">
+  <div class="exemplo-topo"><span>Exemplo com dados fictícios</span><button type="button" data-rever>Ver de novo</button></div>
+  <div class="casos" role="group" aria-label="Escolha um caso">
+    {casos.map((caso, i) => <button type="button" data-caso={i} aria-pressed={i === 0 ? 'true' : 'false'}>{caso.nome}</button>)}
+  </div>
+  {casos.map((caso, i) => {
+    const arquivos = Object.entries(caso.arquivos);
+    return (
+      <div class="caso" data-painel={i} data-etapa="3" hidden={i > 0} role="group" aria-label={caso.nome}>
+        <div class="mesa">
+          <p class="caso-pergunta">{caso.pergunta}</p>
+          {caso.cenario !== undefined && (
+            <label class="controle">Vendas: <output data-variacao>sobem {caso.cenario}%</output><input type="range" min="-50" max="100" step="5" value={caso.cenario} data-cenario /></label>
+          )}
+          <table class:list={{ 'tabela-texto': caso.texto }}>
+            <thead><tr>{caso.colunas.map((coluna) => <th scope="col">{coluna}</th>)}</tr></thead>
+            <tbody>
+              {caso.linhas.map((linha) => (
+                <tr class:list={{ alerta: linha.alerta }}>
+                  {linha.celulas.map((celula, c) => c === 0 && !caso.texto ? <th scope="row">{celula}{linha.detalhe && <small>{linha.detalhe}</small>}</th> : <td class:list={{ resposta: c === linha.celulas.length - 1 }}>{celula}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {caso.nota && <p class="caso-nota">{caso.nota}</p>}
+          <p class="achado" data-achado>{caso.achado}</p>
+          <div class="proposta">
+            <div data-proposta>
+              <p><strong>Proposta:</strong> {caso.proposta}</p>
+              <div class="proposta-acoes"><button type="button" data-decidir={caso.decisao}>Autorizar</button><button type="button" data-decidir="Proposta recusada">Recusar</button></div>
+            </div>
+            <p class="decidido" data-decidido tabindex="-1" hidden></p>
+          </div>
+        </div>
+        <div class="pasta">
+          <p class="pasta-titulo">O que o agente consulta</p>
+          <div class="arquivos" role="group" aria-label="Arquivos do agente">
+            {arquivos.map(([nome], a) => <button type="button" data-arquivo={a} aria-pressed={a === arquivos.length - 1 ? 'true' : 'false'}>{nome.includes('/') ? <>{nome.split('/')[0]}/<wbr />{nome.split('/')[1]}</> : nome}</button>)}
+          </div>
+          {arquivos.map(([, texto], a) => <pre data-conteudo={a} hidden={a < arquivos.length - 1}>{texto}</pre>)}
+          <a href="/como-funciona/">Ver como funciona, passo a passo</a>
+        </div>
+      </div>
+    );
+  })}
+</div>

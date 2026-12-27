@@ -6,12 +6,21 @@ import { maskEmail } from '../../lib/tokens.mjs';
 import { EMAIL, normalizeEmail } from '../models/order.mjs';
 import { TYPES } from '../models/product.mjs';
 
-export default ({ products, grants, access }) => {
+export default ({ products, grants, access, audit }) => {
   // Produtos que a sessão pode ver: todos os liberados (conta) ou só o do pedido (pedido).
   async function allowed(session) {
     const record = await grants.get(session.e);
     return Object.entries(record?.produtos || {}).filter(([id]) => session.k === 'conta' || session.r?.includes(id));
   }
+  // Envio depois da resposta. A falha vai para a auditoria com o id da ficha de acesso, sem o e-mail.
+  async function deliverLink(email) {
+    const record = await grants.get(email);
+    if (!record || !Object.keys(record.produtos).length) return;
+    let motivo = 'envio_recusado';
+    try { if (await access.sendLink(email)) return; } catch (error) { motivo = error.message; }
+    await audit.log({ via: 'servico', nome: 'acesso' }, 'acesso.link_falhou', record.id, { motivo });
+  }
+
   return {
     async me({ req, json }) {
       const session = access.customer(req);
@@ -40,14 +49,13 @@ export default ({ products, grants, access }) => {
       await pipeline(createReadStream(info.target), res);
     },
 
-    // Mesma resposta com ou sem compra, para não revelar quem é cliente.
+    // Mesma resposta, no mesmo tempo, com ou sem compra, para não revelar quem é cliente.
     async requestLink({ req, json }) {
       const email = normalizeEmail((await readJson(req))?.email);
       if (!EMAIL.test(email)) return json(422, { error: 'invalid_input', campos: { email: 'Informe um e-mail válido, como nome@exemplo.com' } });
       if (!access.canEmail) return json(503, { error: 'email_indisponivel' });
-      const record = await grants.get(email);
-      if (record && Object.keys(record.produtos).length) await access.sendLink(email).catch(() => false);
-      return json(202, { status: 'se_houver_acesso_enviamos' });
+      json(202, { status: 'se_houver_acesso_enviamos' });
+      void deliverLink(email).catch(error => console.error(error));
     },
 
     async enter({ req, json }) {

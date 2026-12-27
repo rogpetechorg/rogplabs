@@ -21,10 +21,16 @@ export function captureFirstVisit(): void {
   try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* Sem armazenamento, segue sem atribuição. */ }
 }
 
-export function firstVisit(): Attribution {
+// Aba aberta para conferir uma versão da página inicial (public/analytics.js grava a marca): a conversão não é contada.
+function inPreview(): boolean {
+  if (/^[12]$/.test(new URLSearchParams(location.search).get('versao') ?? '')) return true;
+  try { return sessionStorage.getItem('rogplabs_conferencia') === '1'; } catch { return false; }
+}
+
+export function firstVisit(): Attribution & { conferencia?: '1' } {
   const saved = read();
-  if (!saved?.em || Date.now() - saved.em > MAX_AGE_DAYS * 86400000) return {};
-  const result: Attribution = {};
+  const result: Attribution & { conferencia?: '1' } = inPreview() ? { conferencia: '1' } : {};
+  if (!saved?.em || Date.now() - saved.em > MAX_AGE_DAYS * 86400000) return result;
   for (const field of FIELDS) if (saved[field]) result[field] = saved[field];
   return result;
 }
