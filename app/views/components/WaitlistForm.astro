@@ -4,7 +4,7 @@
 import launch from '../../../config/lancamento.json';
 const { consentimento, fila } = launch;
 ---
-<form class="request-form waitlist-form" method="post" action="/api/fila" data-waitlist-form novalidate>
+<form class="request-form com-erros waitlist-form" method="post" action="/api/fila" data-waitlist-form novalidate>
   <div class="field">
     <label for="fila-nome">Nome</label>
     <input id="fila-nome" name="nome" autocomplete="name" required minlength="2" maxlength="120" data-error="fila-nome-erro" />
@@ -53,12 +53,6 @@ const { consentimento, fila } = launch;
 
 <style>
   .waitlist-form { display: grid; gap: 1.5rem; }
-  .waitlist-form .field { display: flex; flex-direction: column; gap: 0.375rem; padding-left: 0; border-left: 0; }
-  .waitlist-form .field:has(input:user-invalid) { padding-left: 0.75rem; border-left: 3px solid var(--color-error, #b3261e); }
-  .waitlist-form .field-error { display: none; color: var(--color-error, #b3261e); font-size: 0.875rem; }
-  .waitlist-form :is(input:user-invalid, .user-invalid) { border-color: var(--color-error, #b3261e); }
-  .waitlist-form .field:has(input:user-invalid) .field-error,
-  .waitlist-form fieldset:has(input:user-invalid) .field-error { display: block; }
   .waitlist-form fieldset { margin: 0; }
   .waitlist-form .contact-consent { width: 100%; }
   .waitlist-form .contact-consent + .contact-consent { margin-top: 0.5rem; }
@@ -72,39 +66,13 @@ const { consentimento, fila } = launch;
 
 <script>
   import { firstVisit, track } from '../../javascript/attribution';
+  import { bridgeValidity } from '../../javascript/validity';
 
   type Result = { posicao: number | null; codigo: string; confirmado: boolean; link: string; whatsappLink: string; segredo?: string; created?: boolean };
   const SAVED = 'rogplabs_fila';
 
-  // Liga o estado visual :user-invalid ao aria-invalid e mostra o erro só depois da interação.
-  function bridgeValidity(form: HTMLFormElement, announcer: HTMLElement) {
-    const link = (el: HTMLInputElement, shown: boolean) => {
-      const id = el.dataset.error; if (!id) return;
-      const ids = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter((x) => x && x !== id);
-      if (shown) ids.push(id);
-      if (ids.length) el.setAttribute('aria-describedby', ids.join(' ')); else el.removeAttribute('aria-describedby');
-    };
-    let timer = 0;
-    const sync = (el: EventTarget | null, announce = false) => {
-      if (!(el instanceof HTMLInputElement) || !form.contains(el)) return;
-      const invalid = el.matches(':user-invalid');
-      el.setAttribute('aria-invalid', String(invalid));
-      link(el, invalid);
-      if (invalid && announce && el.dataset.error) {
-        const text = document.getElementById(el.dataset.error)?.textContent ?? '';
-        clearTimeout(timer); announcer.textContent = '';
-        timer = window.setTimeout(() => { announcer.textContent = text; }, 500);
-      }
-    };
-    form.querySelectorAll('input').forEach((el) => sync(el));
-    form.addEventListener('blur', (e) => sync(e.target, true), true);
-    form.addEventListener('change', (e) => sync(e.target, true), true);
-    form.addEventListener('input', (e) => { if ((e.target as Element).hasAttribute('aria-invalid')) sync(e.target); });
-    form.addEventListener('invalid', (e) => sync(e.target), true);
-    return sync;
-  }
-
-  function show(result: Result, panel: HTMLElement, form: HTMLFormElement) {
+  // `enviado`: a pessoa acabou de enviar, então o resultado entra na tela e recebe o foco. Numa volta à página, nada se move.
+  function show(result: Result, panel: HTMLElement, form: HTMLFormElement, enviado = false) {
     const q = <T extends HTMLElement>(s: string) => panel.querySelector<T>(s) as T;
     q('[data-fila-posicao]').textContent = result.posicao ? `Você está na posição #${result.posicao}` : 'Você está na lista';
     q('[data-fila-confirmacao]').textContent = result.confirmado
@@ -114,15 +82,14 @@ const { consentimento, fila } = launch;
     const wa = q<HTMLAnchorElement>('[data-fila-whatsapp]');
     wa.hidden = !result.whatsappLink;
     if (result.whatsappLink) wa.href = result.whatsappLink;
-    form.hidden = true; panel.hidden = false; panel.focus();
+    form.hidden = true; panel.hidden = false;
+    if (enviado) { panel.scrollIntoView({ block: 'center', behavior: 'instant' }); panel.focus({ preventScroll: true }); }
   }
 
   document.querySelectorAll<HTMLFormElement>('[data-waitlist-form]').forEach((form) => {
     const panel = form.nextElementSibling as HTMLElement;
     const message = form.querySelector<HTMLElement>('[data-waitlist-message]') as HTMLElement;
-    const announcer = document.createElement('div');
-    announcer.className = 'sr-only'; announcer.setAttribute('aria-live', 'polite'); form.after(announcer);
-    const sync = bridgeValidity(form, announcer);
+    const valid = bridgeValidity(form);
     const emailConsent = form.elements.namedItem('consentimentoEmail') as HTMLInputElement;
     const whatsappConsent = form.elements.namedItem('consentimentoWhatsapp') as HTMLInputElement;
     const phone = form.elements.namedItem('telefone') as HTMLInputElement;
@@ -146,11 +113,7 @@ const { consentimento, fila } = launch;
       event.preventDefault();
       channels();
       if (pending) return;
-      if (!form.checkValidity()) {
-        form.querySelectorAll('input').forEach((el) => sync(el));
-        form.querySelector<HTMLInputElement>('input:invalid')?.focus();
-        return;
-      }
+      if (!valid()) return;
       const button = form.querySelector<HTMLButtonElement>('button[type=submit]') as HTMLButtonElement;
       pending = true; button.disabled = true; message.textContent = 'Enviando…';
       const data = new FormData(form);
@@ -169,7 +132,7 @@ const { consentimento, fila } = launch;
         if (!response.ok) throw new Error('server');
         if (result.segredo) localStorage.setItem(SAVED, JSON.stringify({ codigo: result.codigo, segredo: result.segredo }));
         message.textContent = '';
-        show(result, panel, form);
+        show(result, panel, form, true);
       } catch {
         message.textContent = 'Não foi possível concluir agora. Seus dados continuam no formulário; tente de novo em instantes.';
       } finally {

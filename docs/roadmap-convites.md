@@ -1,6 +1,7 @@
 # Roadmap: layout em roxo, convites e compartilhamento
 
-Estado: **proposta de 24/12/2026, aguarda Rodolfo**. Nada daqui está no site.
+Estado: **proposta de 24/12/2026, aguarda Rodolfo** nos convites, que não existem no site. A fase 1 (marca e layout) segue
+[duas versões da home](decisoes/2026-12-27-duas-versoes-da-home.md), com outra decisão sobre direção e data de abertura.
 Prévia privada: `https://claude.ai/artifact/2SzFLeSB5KRbaULKSUVhji`. Cópia local: `.launch-local/design-2026-12-24/`.
 
 ## Pedido de 24/12/2026

@@ -13,6 +13,9 @@ function parseAdmins(value = '') {
   }));
 }
 
+// Formas de pagamento que a loja aceita vender pelo Pay, mesmo que a conta libere outras. Nome desconhecido é ignorado.
+const parseMethods = value => value.split(',').map(part => part.trim()).filter(part => ['pix', 'cartao'].includes(part));
+
 // Dados do lançamento (abertura, fila, pré-venda): config/lancamento.json, versionado e sem segredos.
 export const launch = JSON.parse(readFileSync(new URL('./lancamento.json', import.meta.url), 'utf8'));
 
@@ -38,6 +41,7 @@ export function loadConfig(env = process.env) {
     },
     payments: {
       enabled: env.PAYMENTS_ENABLED === 'true',
+      methods: parseMethods(env.PAYMENTS_METHODS || (production ? 'pix' : 'pix,cartao')),
       baseUrl: env.PAYMENTS_BASE_URL || '',
       token: env.PAYMENTS_TOKEN || '',
       webhookSecret: env.PAYMENTS_WEBHOOK_SECRET || '',

@@ -2,18 +2,14 @@
 import type { CollectionEntry } from 'astro:content';
 import StateBadge from './StateBadge.astro';
 import { formatDate, toIsoDate } from '../../helpers/content';
-interface Props { item: CollectionEntry<'radar'>; compact?: boolean }
-const { item, compact = false } = Astro.props;
+interface Props { item: CollectionEntry<'radar'>; numero: number }
+const { item, numero } = Astro.props;
 ---
-<article class:list={['radar-card', { compact }]} data-filter-item={item.data.recommendation}>
-  <h2><a href={`/radar/${item.id}/`}>{item.data.title}</a></h2>
-  <div class="card-meta">
-    <StateBadge recommendation={item.data.recommendation} />
-    <span class="card-area">{item.data.area}</span>
-  </div>
-  <p>{item.data.summary}</p>
-  <div class="card-footer">
-    <time datetime={toIsoDate(item.data.updatedAt)}>Revisto em {formatDate(item.data.updatedAt, 'short')}</time>
-    <a href={`/radar/${item.id}/`} aria-label={`Ver decisão: ${item.data.title}`}>Ver decisão</a>
+<article class="lista-item" data-filter-item={item.data.recommendation}>
+  <StateBadge recommendation={item.data.recommendation} />
+  <h2><a href={`/radar/${item.id}/`}>{numero}. {item.data.title}</a></h2>
+  <div>
+    <p>{item.data.summary}</p>
+    <p class="lista-extra">{item.data.area}, revisto em <time datetime={toIsoDate(item.data.updatedAt)}>{formatDate(item.data.updatedAt, 'short')}</time></p>
   </div>
 </article>

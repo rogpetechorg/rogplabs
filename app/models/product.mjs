@@ -74,6 +74,21 @@ export function createProducts({ store, locked, dataDir, showDrafts }) {
     try { return await readdir(join(filesRoot, id)); } catch { return []; }
   }
 
+  // Confere a entrada contra o que está gravado e monta o registro, sem gravar. Chamar com o produto travado.
+  async function prepare(product, { keepState, expectedVersion }) {
+    const current = (await load()).get(product.id);
+    if (keepState && current) product.estado = current.estado;
+    if (expectedVersion !== undefined && (current?.versao ?? 0) !== expectedVersion) throw new HttpError(409, 'versao_desatualizada', { versaoAtual: current?.versao ?? 0 });
+    if (current && current.estado !== product.estado) throw new HttpError(422, 'produto_invalido', { campos: { estado: `Para mudar de "${current.estado}" para "${product.estado}", use publicar, despublicar ou arquivar` } });
+    if (!current && product.estado !== 'rascunho') throw new HttpError(422, 'produto_invalido', { campos: { estado: 'Produto novo entra como rascunho. Publique depois de enviar o conteúdo' } });
+    const now = new Date().toISOString();
+    const record = { ...product, versao: (current?.versao ?? 0) + 1, criadoEm: current?.criadoEm ?? now, atualizadoEm: now, ...(current?.publicadoEm ? { publicadoEm: current.publicadoEm } : {}) };
+    if (record.estado === 'publicado') await api.assertPublishable(record);
+    return { record, current };
+  }
+  // Trava vários produtos, sempre na mesma ordem, para duas importações não esperarem uma pela outra.
+  const lockAll = ([id, ...rest], task) => id === undefined ? task() : locked(`product:${id}`, () => lockAll(rest, task));
+
   const api = {
     filePath,
     async list() { return sorted(await load()); },
@@ -89,16 +104,46 @@ export function createProducts({ store, locked, dataDir, showDrafts }) {
       const { product, errors } = validate(input);
       if (errors) throw new HttpError(422, 'produto_invalido', { campos: errors });
       return locked(`product:${product.id}`, async () => {
-        const map = await load(), current = map.get(product.id);
-        if (keepState && current) product.estado = current.estado;
-        if (expectedVersion !== undefined && (current?.versao ?? 0) !== expectedVersion) throw new HttpError(409, 'versao_desatualizada', { versaoAtual: current?.versao ?? 0 });
-        if (current && current.estado !== product.estado) throw new HttpError(422, 'produto_invalido', { campos: { estado: `Para mudar de "${current.estado}" para "${product.estado}", use publicar, despublicar ou arquivar` } });
-        if (!current && product.estado !== 'rascunho') throw new HttpError(422, 'produto_invalido', { campos: { estado: 'Produto novo entra como rascunho. Publique depois de enviar o conteúdo' } });
-        const now = new Date().toISOString();
-        const record = { ...product, versao: (current?.versao ?? 0) + 1, criadoEm: current?.criadoEm ?? now, atualizadoEm: now, ...(current?.publicadoEm ? { publicadoEm: current.publicadoEm } : {}) };
-        if (record.estado === 'publicado') await api.assertPublishable(record);
-        await store.save('products', record); map.set(record.id, record);
+        const { record, current } = await prepare(product, { keepState, expectedVersion });
+        await store.save('products', record); (await load()).set(record.id, record);
         return { product: record, created: !current };
+      });
+    },
+
+    // Importação: confere todos os itens antes de gravar o primeiro e grava tudo ou nada. Item existente mantém o estado.
+    // Com `simulate`, só confere. Problemas de todos os itens voltam juntos, por id.
+    async saveAll(inputs, { simulate = false } = {}) {
+      const problems = {}, valid = [];
+      inputs.forEach((input, i) => {
+        const { product, errors } = validate(input);
+        if (errors) problems[input?.id || `#${i}`] = errors; else valid.push(product);
+      });
+      const ids = [...new Set(valid.map(product => product.id))].sort();
+      if (ids.length !== valid.length) problems._ = { id: 'Há ids repetidos no arquivo' };
+      const refuse = () => { if (Object.keys(problems).length) throw new HttpError(422, 'importacao_invalida', { produtos: problems }); };
+      refuse();
+      return lockAll(ids, async () => {
+        const plan = [];
+        for (const product of valid) {
+          try { plan.push(await prepare(product, { keepState: true })); } catch (error) {
+            if (!error.extra?.campos) throw error;
+            problems[product.id] = error.extra.campos;
+          }
+        }
+        refuse();
+        if (!simulate) {
+          const written = [];
+          try {
+            for (const item of plan) { written.push(item); await store.save('products', item.record); }
+          } catch (error) {
+            // Falha de disco no meio: volta cada item ao que era. A lista em memória ainda não mudou.
+            for (const { record, current } of written) await (current ? store.save('products', current) : store.remove('products', record.id)).catch(undo => console.error(undo));
+            throw error;
+          }
+          const map = await load();
+          for (const { record } of plan) map.set(record.id, record);
+        }
+        return plan.map(({ record, current }) => ({ product: record, created: !current }));
       });
     },
 
@@ -130,7 +175,11 @@ export function createProducts({ store, locked, dataDir, showDrafts }) {
       return locked(`product:${id}`, async () => {
         const map = await load(), current = map.get(id);
         if (!current) throw new HttpError(404, 'nao_encontrado');
-        if (current.estado !== 'rascunho' || await hasOrders(id)) throw new HttpError(409, 'use_arquivar', { motivo: 'Produto publicado ou com pedidos não é apagado. Use arquivar.' });
+        const archived = current.estado === 'arquivado';
+        const motivo = await hasOrders(id) ? `Este produto tem pedidos e não pode ser apagado. ${archived ? 'Ele já está fora da loja, e quem comprou mantém o acesso.' : 'Use arquivar: ele sai da loja e quem comprou mantém o acesso.'}`
+          : archived ? 'Produto arquivado não é apagado direto. Use despublicar para voltar a rascunho e depois apague.'
+            : current.estado === 'publicado' ? 'Produto publicado não é apagado. Use despublicar antes de apagar, ou arquivar para guardar.' : '';
+        if (motivo) throw new HttpError(409, 'use_arquivar', { motivo });
         await store.remove('products', id); map.delete(id);
         await rm(join(filesRoot, id), { recursive: true, force: true });
       });

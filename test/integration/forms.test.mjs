@@ -299,3 +299,20 @@ test('stage can prove the same scoped opt-in adapter on its own list', async () 
     await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
+test('contact accepts the same WhatsApp formats as the waitlist and explains each invalid field', async t => {
+  for (const whatsapp of ['(11) 90000-0000', '11 90000-0000', '11900000000', '+55 11 90000-0000', '+5511900000000']) {
+    assert.equal(intake({ ...valid, consent: undefined, emailConsent: false, whatsappConsent: true, whatsapp }, randomUUID()).whatsapp, '+5511900000000', whatsapp);
+  }
+  const dir = await mkdtemp(join(tmpdir(), 'labs-contact-')); await writeFile(join(dir, 'index.html'), 'ok');
+  const app = await createApp({ root: dir, dataDir: join(dir, 'data'), config: { PUBLIC_ORIGIN: 'https://labs.test' }, request: async () => new Response('{}', { status: 503 }) });
+  await new Promise(done => app.server.listen(0, '127.0.0.1', done));
+  t.after(async () => { app.server.close(); await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); });
+  const send = async body => { const response = await fetch(`http://127.0.0.1:${app.server.address().port}/api/leads`, { method: 'POST', headers: { origin: 'https://labs.test', 'content-type': 'application/json', 'x-idempotency-key': randomUUID() }, body: JSON.stringify(body) }); return [response.status, await response.json()]; };
+  const form = { ...valid, consent: undefined, emailConsent: true, whatsappConsent: false };
+  const [status, reply] = await send({ ...form, name: '', email: 'x', interest: '', context: 'curto', emailConsent: false });
+  assert.equal(status, 422); assert.equal(reply.error, 'invalid_input'); assert.deepEqual(Object.keys(reply.campos).sort(), ['context', 'email', 'emailConsent', 'interest', 'name']);
+  assert.deepEqual(Object.keys((await send({ ...form, whatsappConsent: true, whatsapp: '' }))[1].campos), ['whatsapp']);
+  assert.match((await send({ ...form, whatsapp: '123' }))[1].campos.whatsapp, /DDD/);
+  assert.equal((await send({ ...form, whatsappConsent: true, whatsapp: '(11) 90000-0000' }))[0], 201);
+  assert.equal((await app.storage.all('leads'))[0].whatsapp, '+5511900000000');
+});

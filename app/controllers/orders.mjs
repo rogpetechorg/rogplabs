@@ -7,7 +7,7 @@ import { attribution } from '../models/waitlist.mjs';
 
 const possession = /^(?:[a-f0-9]{64}|[A-Za-z0-9_-]{43})$/;
 
-export default ({ config, store, products, orders, grants, access, asaas, paymentOrders, paymentMethods, locked }) => ({
+export default ({ config, store, products, orders, grants, access, asaas, paymentOrders, paymentMethods, locked, homeVersions }) => ({
   async create({ req, json }) {
     const input = await readJson(req);
     const id = String(req.headers['x-idempotency-key'] || '');
@@ -44,7 +44,7 @@ export default ({ config, store, products, orders, grants, access, asaas, paymen
       }
       if (emitter === 'payments' ? (!current && !paymentOrders.available) : !asaas) return json(503, { error: 'pagamento_indisponivel' });
       const secret = emitter === 'payments' && possession.test(supplied) ? supplied : newSecret();
-      const order = current || { id, emissor: emitter, produto: product.id, titulo: product.titulo, valor: product.preco, email: buyer.email, nome: buyer.nome, metodo: buyer.metodo, atribuicao: attribution(input.atribuicao), estado: 'criando', secretHash: hashSecret(secret), createdAt: new Date().toISOString() };
+      const order = current || { id, emissor: emitter, produto: product.id, titulo: product.titulo, valor: product.preco, email: buyer.email, nome: buyer.nome, metodo: buyer.metodo, atribuicao: attribution(input.atribuicao), versaoPagina: await homeVersions.converted(req, input), estado: 'criando', secretHash: hashSecret(secret), createdAt: new Date().toISOString() };
       if (emitter === 'payments') {
         if (!current) {
           Object.assign(order, {

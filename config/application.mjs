@@ -25,6 +25,7 @@ import { createNewsletter } from '../app/services/newsletter.mjs';
 import { createOutbox } from '../lib/outbox.mjs';
 import { createFunnel } from '../app/services/funnel.mjs';
 import { createWaitlist } from '../app/services/waitlist.mjs';
+import { createHomeVersions } from '../app/services/home-versions.mjs';
 
 export async function createApp({ root = resolve('dist'), ssrEntry, dataDir, config: env = process.env, request = fetch } = {}) {
   const config = loadConfig(env);
@@ -43,7 +44,8 @@ export async function createApp({ root = resolve('dist'), ssrEntry, dataDir, con
   const orderService = createOrders({ store, grants, access: accessService, asaas, locked, funnel });
   const paymentOrders = createPaymentsOrders({ client: paymentsClient(config.payments, request), store, grants, outbox, locked, funnel });
   // Formas de pagamento abertas agora, pelo emissor das compras novas. Lista vazia: a loja mostra o preço e leva à fila.
-  const paymentMethods = async () => config.payments.enabled ? paymentOrders.methods() : asaas ? ['pix', 'cartao'] : [];
+  const paymentMethods = async () => config.payments.enabled
+    ? (await paymentOrders.methods()).filter(method => config.payments.methods.includes(method)) : asaas ? ['pix', 'cartao'] : [];
   const newsletter = createNewsletter(config, request);
   const waitlist = createWaitlist({ config, store, locked, outbox, funnel });
   const authenticate = createAuth({ config, apiKeys, access: accessService });
@@ -52,7 +54,9 @@ export async function createApp({ root = resolve('dist'), ssrEntry, dataDir, con
   const pages = await createPages({ root, ssrEntry, locals: async () => ({ catalogo: (await products.catalog()).map(publicView), rascunhos: config.showDrafts, metodos: await paymentMethods() }) });
   const knownPath = path => pages.known.has(path) || /^\/recursos\/[a-z0-9-]+\/$/.test(path);
 
-  const context = { config, request, store, locked, products, grants, apiKeys, audit, asaas, access: accessService, orders: orderService, paymentOrders, paymentMethods, newsletter, outbox, funnel, waitlist, knownPath };
+  const homeVersions = createHomeVersions({ config, store, locked, available: pages.homes });
+
+  const context = { config, request, store, locked, products, grants, apiKeys, audit, asaas, access: accessService, orders: orderService, paymentOrders, paymentMethods, newsletter, outbox, funnel, waitlist, knownPath, pages, homeVersions };
   // app/jobs/listmonk.mjs com a função inscrever() atende o tópico 'listmonk.inscrever'.
   for (const [name, handlers] of Object.entries(await instantiate(new URL('../app/jobs/', import.meta.url), context))) {
     for (const [action, handler] of Object.entries(handlers)) outbox.register(`${name}.${action}`, handler);
@@ -61,6 +65,8 @@ export async function createApp({ root = resolve('dist'), ssrEntry, dataDir, con
   const dispatch = createRouter(routes, controllers, { config, authenticate });
 
   const server = createServer(async (req, res) => {
+    // Homologação e cópias locais ficam fora dos buscadores.
+    if (!config.production) res.setHeader('x-robots-tag', 'noindex, nofollow');
     try {
       const url = new URL(req.url, config.publicOrigin);
       if (await dispatch(req, res, url)) return;

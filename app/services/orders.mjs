@@ -16,7 +16,7 @@ export function createOrders({ store, grants, access, asaas, locked, funnel }) {
         await store.save('orders', updated);
         if (estado === 'pago') {
           void access.sendLink(updated.email, { titulo: updated.titulo }).catch(() => {});
-          await funnel?.emit('payment_confirmed', updated.id, { form: 'checkout', offer: updated.produto, campaign: updated.atribuicao?.utm_campaign?.toLowerCase() }, `/recursos/${updated.produto}/`).catch(() => {});
+          await funnel?.emit('payment_confirmed', updated.id, { form: 'checkout', offer: updated.produto, campaign: updated.atribuicao?.utm_campaign?.toLowerCase(), version: updated.versaoPagina }, `/recursos/${updated.produto}/`).catch(() => {});
         }
         return updated;
       });

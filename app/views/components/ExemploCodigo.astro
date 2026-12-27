@@ -1,0 +1,14 @@
+---
+// Pedido, mudança e teste de uma função real. A página sai no estado final; app/javascript/exemplos.ts repete as etapas.
+const pedido = 'divida o total em parcelas, em centavos, sem perder nenhum';
+---
+<div class="exemplo" data-exemplo="codigo" data-etapa="4">
+  <div class="exemplo-topo"><code>parcelas.js</code><button type="button" data-rever>Ver de novo</button></div>
+  <p class="codigo-pedido"><strong>Pedido:</strong> <span data-pedido>{pedido}</span></p>
+  <pre class="codigo"><code><span>{'export function parcelas(total, n) {'}</span><span class="sai">{'  return Array(n).fill(total / n);'}</span><span class="entra">{'  const base = Math.floor(total / n);'}</span><span class="entra">{'  const resto = total % n;'}</span><span class="entra">{'  return Array.from({ length: n },'}</span><span class="entra">{'    (_, i) => base + (i < resto ? 1 : 0));'}</span><span>{'}'}</span></code></pre>
+  <div class="terminal">
+    <p>$ node --test</p>
+    <div class="falhou"><p>✗ parcelas(9990, 4)</p><p>esperado 2498, 2498, 2497, 2497</p><p>recebido 2497.5, 2497.5, 2497.5, 2497.5</p></div>
+    <div class="passou"><p>✓ parcelas(9990, 4)</p><p>2498 + 2498 + 2497 + 2497 = 9990</p><p>1 teste, 1 passou</p></div>
+  </div>
+</div>

@@ -82,7 +82,7 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
       await grants.grant(order.email, order.produto, order.id);
       await outbox.enqueue('payments.entrega', order.id);
       await funnel.emit('payment_confirmed', order.id, {
-        form: 'checkout', offer: order.produto, campaign: order.atribuicao?.utm_campaign?.toLowerCase(),
+        form: 'checkout', offer: order.produto, campaign: order.atribuicao?.utm_campaign?.toLowerCase(), version: order.versaoPagina,
       }, `/recursos/${order.produto}/`, { recover: true });
     } else await grants.revoke(order.email, order.produto, order.id);
     return save({ ...order, paymentEffect: undefined });

@@ -13,7 +13,7 @@
     "start": "node bin/server.mjs",
     "labs": "node bin/labs.mjs",
     "test": "node --test \"test/**/*.test.mjs\"",
-    "test:e2e": "node --test test/system/loja.mjs",
+    "test:e2e": "node --test test/system/loja.mjs test/system/painel.mjs",
     "check": "astro check",
     "check:site": "node test/system/site.mjs",
     "check:all": "pnpm test && pnpm run check && pnpm run build && pnpm run check:site",
@@ -26,6 +26,7 @@
   "dependencies": {
     "@astrojs/node": "^11.2.1",
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/literata": "^5.3.1",
     "@fontsource-variable/spline-sans-mono": "^5.3.1",
     "astro": "^7.5.2"
   }
