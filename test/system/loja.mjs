@@ -256,6 +256,52 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     assert.deepEqual(errors, []);
   });
 
+  it('502 do proxy depois de a cobrança nascer: o novo clique segue o mesmo pedido, com uma cobrança só', async t => {
+    const conta = { product_ref: 'rogplabs', environment: 'sandbox', account_ref: 'conta-teste' };
+    const pay = { origem: 'http://127.0.0.1:3100', cobrancas: [] };
+    const { origin, page, app, errors } = await abrir(t, {
+      viewport: { width: 390, height: 844 },
+      env: {
+        ASAAS_API_KEY: '', PAYMENTS_ENABLED: 'true', PAYMENTS_BASE_URL: pay.origem, PAYMENTS_TOKEN: 'fixture', PAYMENTS_WEBHOOK_SECRET: 'p'.repeat(40),
+        PAYMENTS_EXPECTED_PRODUCT_REF: conta.product_ref, PAYMENTS_EXPECTED_ENVIRONMENT: conta.environment, PAYMENTS_EXPECTED_ACCOUNT_REF: conta.account_ref,
+      },
+      async handle(url, init) {
+        if (!url.startsWith(`${pay.origem}/`)) return null;
+        if (url.endsWith('/v1/account')) return Response.json({ ...conta, available: true, allowed_methods: ['pix'] });
+        if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), account_ref: conta.account_ref, status: 'linked' });
+        if (init.method === 'POST') pay.cobrancas.push(JSON.parse(init.body).order_id);
+        return Response.json({ charge_id: 'chg_502', order_id: pay.cobrancas.at(-1), account_ref: conta.account_ref, amount_cents: 9990, currency: 'BRL', status: 'pending', sequence: 0,
+          pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: '2030-01-01T00:00:00Z' } }, { status: init.method === 'POST' ? 201 : 200 });
+      },
+    });
+    // O pedido chega à loja e a cobrança nasce, mas o navegador só vê o erro.
+    const chaves = [];
+    const erros = [{ status: 502, contentType: 'text/plain', body: 'Bad Gateway' }, { status: 504, contentType: 'text/plain', body: 'Gateway Timeout' }, { status: 400, contentType: 'application/json', body: '{"error":"bad_request"}' }];
+    await page.route('**/api/pedidos', async route => {
+      chaves.push(route.request().headers()['x-idempotency-key']);
+      const response = await route.fetch(), erro = erros[chaves.length - 1];
+      return route.fulfill(erro ?? { response });
+    });
+    await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);
+    const form = page.locator('[data-checkout-form]');
+    await form.getByLabel('Nome completo').fill('Pessoa de Teste');
+    await form.getByLabel('E-mail').fill('gateway@example.com');
+    await form.getByLabel('CPF ou CNPJ').fill('529.982.247-25');
+    await form.locator('[name=aceite]').check();
+    for (let i = 0; i < erros.length; i++) {
+      await form.getByRole('button', { name: 'Gerar cobrança' }).click();
+      await form.locator('[data-checkout-message]').filter({ hasText: 'Não recebemos a resposta' }).waitFor();
+    }
+    await form.getByRole('button', { name: 'Gerar cobrança' }).click();
+    await page.locator('[data-pix]:not([hidden])').waitFor();
+    assert.equal(await page.locator('[data-pix-code]').inputValue(), '000201PIX');
+    assert.equal(chaves.length, 4);
+    assert.equal(new Set(chaves).size, 1);
+    assert.deepEqual(pay.cobrancas, [chaves[0]]);
+    assert.equal((await app.storage.all('orders')).length, 1);
+    assert.deepEqual(errors.filter(erro => !/^50[24] .*\/api\/pedidos$/.test(erro)), []);
+  });
+
   it('sem Asaas, o curso mostra o preço e leva à fila, sem pedir dados de compra', async t => {
     const { origin, page, errors, foto } = await abrir(t, { viewport: { width: 390, height: 844 }, env: { ASAAS_API_KEY: '' } });
     await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);

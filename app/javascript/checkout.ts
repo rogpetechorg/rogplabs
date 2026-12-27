@@ -27,6 +27,8 @@ const messages: Record<string, string> = {
   produto_indisponivel: 'Este recurso não está disponível no momento.',
   pagamento_na_vez: 'O pagamento está com muitos pedidos agora. Seu pedido está guardado e vamos tentar de novo sozinhos. Nada foi cobrado. Deixe esta página aberta.',
   pagamento_demorando: 'Ainda estamos gerando a cobrança. Isso pode levar mais de um minuto. Deixe esta página aberta.',
+  sem_resposta: 'Não recebemos a resposta do pagamento. Clique de novo: vamos continuar o mesmo pedido, sem gerar outra cobrança.',
+  pedido_existente: 'O pedido anterior não pode continuar com estes dados. Confira o formulário e clique de novo para fazer outro.',
   pedido_vencido: 'O prazo deste pedido passou antes de a cobrança ser criada. Nada foi cobrado. Clique de novo para gerar outra.',
   rate_limited: 'Muitas tentativas seguidas. Aguarde um minuto e tente de novo.',
 };
@@ -215,8 +217,10 @@ export function mountCheckout(form: HTMLFormElement) {
       message.textContent = '';
       if (response.status === 422 && result.campos) { showErrors(result.campos); return; }
       if (!response.ok) {
-        message.textContent = messages[result.error] ?? 'Não foi possível concluir agora. Seus dados continuam no formulário. Tente de novo.';
-        if (![429, 503].includes(response.status)) renew();
+        // Erro do proxy ou inesperado não prova nada: a cobrança pode já existir, e só a mesma chave a encontra.
+        const unknown = response.status >= 500 || result.error === 'bad_request';
+        message.textContent = messages[result.error] ?? (unknown ? messages.sem_resposta : 'Não foi possível concluir agora. Seus dados continuam no formulário. Tente de novo.');
+        if (response.status === 409 && result.error === 'pedido_existente') renew();
         return;
       }
       if (result.semCobranca) { renew(); message.textContent = messages.pedido_vencido; return; }
