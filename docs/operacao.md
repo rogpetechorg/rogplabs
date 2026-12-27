@@ -86,6 +86,25 @@ mostra apenas os métodos de `allowed_methods` que a loja conhece (Pix e cartão
 esconde o formulário e leva à fila. Uma queda do Pay mantém a última resposta boa por cinco minutos.
 `GET /healthz` mostra `recursos.emissor` e `recursos.metodos`.
 
+### Limites do Pay
+
+O Pay aceita 600 chamadas por minuto da loja, com no máximo 10 compras em emissão ao mesmo tempo.
+
+- **Vagas de emissão.** Uma vaga cobre do cadastro do cliente até a resposta da cobrança. As vagas ficam em
+  `DATA_DIR/emissoes.sqlite` e somam todos os processos que usam o mesmo volume, inclusive os dois que coexistem numa
+  publicação. Cada vaga dura 45 s e é renovada antes de cada chamada. Se o processo cair ou o Pay não responder, ela se
+  libera no fim do prazo. Com a loja em mais de um servidor, este controle precisa mudar antes.
+- **Sem vaga.** O pedido fica gravado e a página avisa que nada foi cobrado. O servidor espera até 20 s por uma vaga, e
+  o navegador reenvia sozinho o mesmo pedido por até dez minutos, com atraso sorteado.
+- **429 com o código `rate_limited`.** Nada foi gravado. A loja para de chamar o Pay até o fim do `Retry-After`, mantém
+  o pedido e o QR Code e repete depois a mesma chave e o mesmo corpo. Um evento conferido nesse intervalo recebe 503 e
+  o Pay entrega de novo.
+- **Sem resposta conclusiva na emissão** (35 s esgotados, 5xx ou 429 sem esse código). A loja consulta `/verify`. Com
+  200, lê a cobrança em `GET /v1/charges/{order_id}`. Só com 404 `not_found` ela repete o envio. Qualquer outra resposta
+  leva a uma nova consulta.
+- **Prazo.** Se o vencimento passar antes de existir cobrança, o pedido termina como `vencido` com
+  `paymentIssue: prazo_sem_cobranca`, e o próximo envio cria outro.
+
 Cadastre `/webhooks/payments` como destino autorizado do produto no Payments.
 Se `ASAAS_API_KEY` estiver preenchida, `pay desligar` não fecha a compra: a loja passa a vender direto pelo Asaas. É o caso
 de homologação hoje. Para pausar a compra, grave em `PAYMENTS_EXPECTED_ACCOUNT_REF` uma conta diferente da que o Pay
@@ -100,7 +119,7 @@ da operação original. Suspensão e estorno assinados de cobrança já
 identificada continuam aplicáveis. Pedidos históricos sem emissor
 seguem pelo Asaas. Gratuitos seguem direto para o acesso.
 
-Depois do marcador de envio, repetir o pedido só faz conferência. Consulte
+Depois do marcador de envio, repetir o pedido começa pela conferência. Consulte
 `/v1/account` com a credencial atual para validar produto e ambiente
 do pedido. A conta autorizada para novas compras pode ter mudado. Use
 a conta gravada no pedido para conferir as respostas da cobrança.

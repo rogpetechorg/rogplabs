@@ -174,6 +174,134 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     assert.deepEqual(errors, []);
   });
 
+  it('com o limite do Pay atingido: reenvia sozinho, mantém o QR Code e gera uma cobrança só', async t => {
+    const conta = { product_ref: 'rogplabs', environment: 'sandbox', account_ref: 'conta-teste' };
+    const pay = { origem: 'http://127.0.0.1:3100', envios: [], recusar: 'emissao', recusas: 0, estado: 'pending', sequencia: 0 };
+    const cobranca = () => ({ charge_id: 'chg_limite', order_id: pay.pedido, account_ref: conta.account_ref, amount_cents: 9990, currency: 'BRL', status: pay.estado, sequence: pay.sequencia,
+      pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: '2030-01-01T00:00:00Z' } });
+    const recusa = () => { pay.recusas++; return Response.json({ code: 'rate_limited', retryable: true }, { status: 429, headers: { 'retry-after': '2' } }); };
+    const { origin, page, errors, foto } = await abrir(t, {
+      viewport: { width: 390, height: 844 },
+      env: {
+        ASAAS_API_KEY: '', PAYMENTS_ENABLED: 'true', PAYMENTS_BASE_URL: pay.origem, PAYMENTS_TOKEN: 'fixture', PAYMENTS_WEBHOOK_SECRET: 'p'.repeat(40),
+        PAYMENTS_EXPECTED_PRODUCT_REF: conta.product_ref, PAYMENTS_EXPECTED_ENVIRONMENT: conta.environment, PAYMENTS_EXPECTED_ACCOUNT_REF: conta.account_ref,
+      },
+      async handle(url, init) {
+        if (!url.startsWith(`${pay.origem}/`)) return null;
+        if (url.endsWith('/v1/account')) return Response.json({ ...conta, available: true, allowed_methods: ['pix'] });
+        if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), account_ref: conta.account_ref, status: 'linked' });
+        if (init.method === 'POST') {
+          pay.envios.push(init.headers['idempotency-key'] + init.body);
+          if (pay.recusar === 'emissao') return recusa();
+          pay.pedido = JSON.parse(init.body).order_id;
+          return Response.json(cobranca(), { status: 201 });
+        }
+        return pay.recusar === 'consulta' ? recusa() : Response.json(cobranca());
+      },
+    });
+    await page.addInitScript(() => { Math.random = () => 0; }); // sem o atraso sorteado
+    await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);
+    const form = page.locator('[data-checkout-form]');
+    await form.getByLabel('Nome completo').fill('Pessoa de Teste');
+    await form.getByLabel('E-mail').fill('limite@example.com');
+    await form.getByLabel('CPF ou CNPJ').fill('529.982.247-25');
+    await form.locator('[name=aceite]').check();
+    await form.getByRole('button', { name: 'Gerar cobrança' }).click();
+    const espera = form.getByRole('button', { name: 'Aguardando a vez…' });
+    await espera.waitFor();
+    assert.ok(await espera.isDisabled());
+    assert.match(await form.locator('[data-checkout-message]').textContent(), /Nada foi cobrado/);
+    await semEstouro(page); await foto('curso-limite-390');
+
+    pay.recusar = 'consulta';
+    const pix = page.locator('[data-pix]:not([hidden])');
+    await pix.waitFor();
+    while (pay.recusas < 3) { assert.ok(await pix.isVisible(), 'QR Code sumiu'); await page.waitForTimeout(100); }
+    await page.waitForTimeout(300);
+    assert.ok(await pix.isVisible(), 'QR Code sumiu');
+    pay.recusar = ''; pay.estado = 'received'; pay.sequencia = 1;
+    await page.locator('[data-paid]:not([hidden])').waitFor({ timeout: 30000 });
+    assert.equal(pay.envios.length, 2);
+    assert.equal(pay.envios[0], pay.envios[1]);
+    assert.deepEqual(errors, []);
+  });
+
+  it('resposta perdida ao gerar a cobrança: a página confere, reenvia o mesmo pedido e mostra o Pix', async t => {
+    const conta = { product_ref: 'rogplabs', environment: 'sandbox', account_ref: 'conta-teste' };
+    const pay = { origem: 'http://127.0.0.1:3100', envios: [], provas: 0 };
+    const { origin, page, errors } = await abrir(t, {
+      viewport: { width: 390, height: 844 },
+      env: {
+        ASAAS_API_KEY: '', PAYMENTS_ENABLED: 'true', PAYMENTS_BASE_URL: pay.origem, PAYMENTS_TOKEN: 'fixture', PAYMENTS_WEBHOOK_SECRET: 'p'.repeat(40),
+        PAYMENTS_EXPECTED_PRODUCT_REF: conta.product_ref, PAYMENTS_EXPECTED_ENVIRONMENT: conta.environment, PAYMENTS_EXPECTED_ACCOUNT_REF: conta.account_ref,
+      },
+      async handle(url, init) {
+        if (!url.startsWith(`${pay.origem}/`)) return null;
+        if (url.endsWith('/v1/account')) return Response.json({ ...conta, available: true, allowed_methods: ['pix'] });
+        if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), account_ref: conta.account_ref, status: 'linked' });
+        if (url.endsWith('/verify')) { pay.provas++; return Response.json({ code: 'not_found' }, { status: 404 }); }
+        if (init.method === 'POST') {
+          pay.envios.push(init.headers['idempotency-key'] + init.body);
+          if (pay.envios.length === 1) throw new Error('resposta perdida');
+        }
+        return Response.json({ charge_id: 'chg_perdida', order_id: JSON.parse(pay.envios[0].slice(pay.envios[0].indexOf('{'))).order_id, account_ref: conta.account_ref, amount_cents: 9990, currency: 'BRL', status: 'pending', sequence: 0,
+          pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: '2030-01-01T00:00:00Z' } }, { status: init.method === 'POST' ? 201 : 200 });
+      },
+    });
+    await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);
+    await comprar(page);
+    assert.equal(pay.provas, 1);
+    assert.equal(pay.envios.length, 2);
+    assert.equal(pay.envios[0], pay.envios[1]);
+    assert.deepEqual(errors, []);
+  });
+
+  it('502 do proxy depois de a cobrança nascer: o novo clique segue o mesmo pedido, com uma cobrança só', async t => {
+    const conta = { product_ref: 'rogplabs', environment: 'sandbox', account_ref: 'conta-teste' };
+    const pay = { origem: 'http://127.0.0.1:3100', cobrancas: [] };
+    const { origin, page, app, errors } = await abrir(t, {
+      viewport: { width: 390, height: 844 },
+      env: {
+        ASAAS_API_KEY: '', PAYMENTS_ENABLED: 'true', PAYMENTS_BASE_URL: pay.origem, PAYMENTS_TOKEN: 'fixture', PAYMENTS_WEBHOOK_SECRET: 'p'.repeat(40),
+        PAYMENTS_EXPECTED_PRODUCT_REF: conta.product_ref, PAYMENTS_EXPECTED_ENVIRONMENT: conta.environment, PAYMENTS_EXPECTED_ACCOUNT_REF: conta.account_ref,
+      },
+      async handle(url, init) {
+        if (!url.startsWith(`${pay.origem}/`)) return null;
+        if (url.endsWith('/v1/account')) return Response.json({ ...conta, available: true, allowed_methods: ['pix'] });
+        if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), account_ref: conta.account_ref, status: 'linked' });
+        if (init.method === 'POST') pay.cobrancas.push(JSON.parse(init.body).order_id);
+        return Response.json({ charge_id: 'chg_502', order_id: pay.cobrancas.at(-1), account_ref: conta.account_ref, amount_cents: 9990, currency: 'BRL', status: 'pending', sequence: 0,
+          pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: '2030-01-01T00:00:00Z' } }, { status: init.method === 'POST' ? 201 : 200 });
+      },
+    });
+    // O pedido chega à loja e a cobrança nasce, mas o navegador só vê o erro.
+    const chaves = [];
+    const erros = [{ status: 502, contentType: 'text/plain', body: 'Bad Gateway' }, { status: 504, contentType: 'text/plain', body: 'Gateway Timeout' }, { status: 400, contentType: 'application/json', body: '{"error":"bad_request"}' }];
+    await page.route('**/api/pedidos', async route => {
+      chaves.push(route.request().headers()['x-idempotency-key']);
+      const response = await route.fetch(), erro = erros[chaves.length - 1];
+      return route.fulfill(erro ?? { response });
+    });
+    await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);
+    const form = page.locator('[data-checkout-form]');
+    await form.getByLabel('Nome completo').fill('Pessoa de Teste');
+    await form.getByLabel('E-mail').fill('gateway@example.com');
+    await form.getByLabel('CPF ou CNPJ').fill('529.982.247-25');
+    await form.locator('[name=aceite]').check();
+    for (let i = 0; i < erros.length; i++) {
+      await form.getByRole('button', { name: 'Gerar cobrança' }).click();
+      await form.locator('[data-checkout-message]').filter({ hasText: 'Não recebemos a resposta' }).waitFor();
+    }
+    await form.getByRole('button', { name: 'Gerar cobrança' }).click();
+    await page.locator('[data-pix]:not([hidden])').waitFor();
+    assert.equal(await page.locator('[data-pix-code]').inputValue(), '000201PIX');
+    assert.equal(chaves.length, 4);
+    assert.equal(new Set(chaves).size, 1);
+    assert.deepEqual(pay.cobrancas, [chaves[0]]);
+    assert.equal((await app.storage.all('orders')).length, 1);
+    assert.deepEqual(errors.filter(erro => !/^50[24] .*\/api\/pedidos$/.test(erro)), []);
+  });
+
   it('sem Asaas, o curso mostra o preço e leva à fila, sem pedir dados de compra', async t => {
     const { origin, page, errors, foto } = await abrir(t, { viewport: { width: 390, height: 844 }, env: { ASAAS_API_KEY: '' } });
     await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);
