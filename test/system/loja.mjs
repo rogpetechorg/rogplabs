@@ -140,7 +140,24 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     assert.deepEqual(errors, []);
   });
 
-  it('pelo ROGP Pay: só o Pix liberado aparece, paga uma vez e libera o curso', async t => {
+  it('venda fechada: o público não vê o formulário; quem entra na administração compra', async t => {
+    const { browser, origin, page, errors, asaas, foto } = await abrir(t, { viewport: { width: 390, height: 844 }, env: { VENDA_PARA: 'equipe' } });
+    const curso = `${origin}/recursos/curso-ia-para-devs/`;
+    await page.goto(curso); await semMedicao(page);
+    await page.getByText('Compra ainda não aberta').waitFor();
+    assert.equal(await page.locator('[data-checkout-form]').count(), 0);
+    await fetch(`${origin}/api/admin/sessao/link`, { method: 'POST', headers: { 'content-type': 'application/json', origin }, body: JSON.stringify({ email: 'chefe@example.com' }) });
+    const [entrada] = await Promise.all([page.waitForResponse(r => r.url().endsWith('/api/admin/sessao/entrar')), page.goto(asaas.mails.at(-1).data.link)]);
+    assert.equal(entrada.status(), 200);
+    await page.goto(curso);
+    await page.getByText('Venda fechada ao público').waitFor(); await semEstouro(page); await foto('curso-venda-equipe-390');
+    await comprar(page);
+    const outra = await (await browser.newContext()).newPage(); await outra.goto(curso);
+    assert.equal(await outra.locator('[data-checkout-form]').count(), 0);
+    assert.deepEqual(errors, []);
+  });
+
+  it('pelo rogpay: só o Pix liberado aparece, paga uma vez e libera o curso', async t => {
     const conta = { product_ref: 'rogplabs', environment: 'sandbox', account_ref: 'conta-teste' };
     const pay = { origem: 'http://127.0.0.1:3100', emissoes: 0, estado: 'pending', sequencia: 0 };
     const cobranca = () => ({ charge_id: 'chg_e2e', order_id: pay.pedido, account_ref: conta.account_ref, amount_cents: 9990, currency: 'BRL', status: pay.estado, sequence: pay.sequencia,

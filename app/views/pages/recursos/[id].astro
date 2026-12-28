@@ -9,7 +9,7 @@ import { apresentacao } from '../../../helpers/exemplos';
 import { recommendationLabels, whatsappUrl } from '../../../helpers/content';
 
 export const prerender = false;
-const { produtos, metodos } = catalogo(Astro.locals);
+const { produtos, metodos, soEquipe } = catalogo(Astro.locals);
 const item = produtos.find((p) => p.id === Astro.params.id);
 if (!item) return new Response(null, { status: 404 });
 const exemplo = apresentacao[item.id];
@@ -61,6 +61,7 @@ const opcoes = [{ id: 'pix', nome: 'Pix' }, { id: 'cartao', nome: 'Cartão' }].f
         </section>
         <section>
           {vendaAberta ? <>
+          {soEquipe && !gratuito && <p class="field-hint">Venda fechada ao público. Só a administração vê este formulário.</p>}
           <form class="checkout-form" data-checkout data-checkout-form data-produto={item.id} data-gratuito={String(gratuito)} novalidate>
             {!gratuito && (
               <div class="field">

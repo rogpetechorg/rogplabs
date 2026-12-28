@@ -30,8 +30,9 @@ export default ({ config, store, products, orders, grants, access, asaas, paymen
     }
 
     if (!UUID.test(id)) return json(400, { error: 'idempotency_key' });
-    if (!saved && config.payments.enabled) {
-      const methods = await paymentMethods();
+    // Pedido já criado continua, mesmo que a venda feche no meio.
+    if (!saved) {
+      const methods = await paymentMethods(req);
       if (!methods.length) return json(503, { error: 'pagamento_indisponivel' });
       if (!methods.includes(buyer.metodo)) return json(422, { error: 'invalid_input', campos: { metodo: 'Esta forma de pagamento não está disponível agora' } });
     }
