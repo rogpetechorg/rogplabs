@@ -45,20 +45,26 @@ export async function createApp({ root = resolve('dist'), ssrEntry, dataDir, con
   const orderService = createOrders({ store, grants, access: accessService, asaas, locked, funnel });
   const slots = createSlots(join(store.root, 'emissoes.sqlite'), EMISSIONS);
   const paymentOrders = createPaymentsOrders({ client: paymentsClient(config.payments, request), store, grants, outbox, locked, funnel, slots });
-  // Formas de pagamento abertas agora, pelo emissor das compras novas. Lista vazia: a loja mostra o preço e leva à fila.
-  const paymentMethods = async () => config.payments.enabled
+  const authenticate = createAuth({ config, apiKeys, access: accessService });
+  // Formas de pagamento que o emissor das compras novas aceita agora.
+  const openMethods = async () => config.payments.enabled
     ? (await paymentOrders.methods()).filter(method => config.payments.methods.includes(method)) : asaas ? ['pix', 'cartao'] : [];
+  // As que esta pessoa pode usar. Lista vazia: a loja mostra o preço e leva à fila. Sem `req`, responde pelo público.
+  const paymentMethods = async req => {
+    const methods = await openMethods();
+    if (config.salesTo === 'publico' || !methods.length) return methods;
+    return req && (await authenticate(req))?.papel === 'admin' ? methods : [];
+  };
   const newsletter = createNewsletter(config, request);
   const waitlist = createWaitlist({ config, store, locked, outbox, funnel });
-  const authenticate = createAuth({ config, apiKeys, access: accessService });
 
   // Dados que as páginas renderizadas no servidor (app/views/pages/recursos) leem em Astro.locals.
-  const pages = await createPages({ root, ssrEntry, locals: async () => ({ catalogo: (await products.catalog()).map(publicView), rascunhos: config.showDrafts, metodos: await paymentMethods() }) });
+  const pages = await createPages({ root, ssrEntry, locals: async req => ({ catalogo: (await products.catalog()).map(publicView), rascunhos: config.showDrafts, metodos: await paymentMethods(req), vendaPara: config.salesTo }) });
   const knownPath = path => pages.known.has(path) || /^\/recursos\/[a-z0-9-]+\/$/.test(path);
 
   const homeVersions = createHomeVersions({ config, store, locked, available: pages.homes });
 
-  const context = { config, request, store, locked, products, grants, apiKeys, audit, asaas, access: accessService, orders: orderService, paymentOrders, paymentMethods, newsletter, outbox, funnel, waitlist, knownPath, pages, homeVersions };
+  const context = { config, request, store, locked, products, grants, apiKeys, audit, asaas, access: accessService, orders: orderService, paymentOrders, openMethods, paymentMethods, newsletter, outbox, funnel, waitlist, knownPath, pages, homeVersions };
   // app/jobs/listmonk.mjs com a função inscrever() atende o tópico 'listmonk.inscrever'.
   for (const [name, handlers] of Object.entries(await instantiate(new URL('../app/jobs/', import.meta.url), context))) {
     for (const [action, handler] of Object.entries(handlers)) outbox.register(`${name}.${action}`, handler);
@@ -82,7 +88,7 @@ export async function createApp({ root = resolve('dist'), ssrEntry, dataDir, con
   });
 
   const run = async () => {
-    void paymentMethods(); // mantém a disponibilidade atualizada mesmo sem visitas
+    void openMethods(); // mantém a disponibilidade atualizada mesmo sem visitas
     try { await paymentOrders.recover(); } finally { await outbox.run(); }
   };
   await paymentOrders.recover();

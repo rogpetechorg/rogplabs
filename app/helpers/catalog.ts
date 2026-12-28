@@ -17,8 +17,8 @@ const fromSeed = (): Produto[] => seeds.produtos.map((p) => ({
 
 // metodos: formas de pagamento abertas agora. Vazio: a página não pede dados de compra.
 export function catalogo(locals: App.Locals) {
-  if (!locals.catalogo) return { produtos: fromSeed(), rascunhos: true, metodos: ['pix', 'cartao'] };
-  return { produtos: locals.catalogo, rascunhos: Boolean(locals.rascunhos), metodos: locals.metodos ?? [] };
+  if (!locals.catalogo) return { produtos: fromSeed(), rascunhos: true, metodos: ['pix', 'cartao'], soEquipe: false };
+  return { produtos: locals.catalogo, rascunhos: Boolean(locals.rascunhos), metodos: locals.metodos ?? [], soEquipe: locals.vendaPara === 'equipe' };
 }
 
 // Os cursos anunciados na home, na ordem do catálogo.
