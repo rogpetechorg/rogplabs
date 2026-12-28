@@ -210,8 +210,10 @@ Pela API, com chave: `GET /api/admin/versoes` e `PUT /api/admin/versoes` com `{ 
 - **Arquivos:** a versão 1 é `/index.html` e a 2 é `/inicio/2/index.html` no build, cada uma com `<html data-v="1|2">` e canônico em `/`.
   Sem a versão 2 no build, todos veem a 1. `/inicio/2/` aberto direto volta para `/`.
 - **Conferir sem contar:** `/?versao=1` e `/?versao=2`. A aba fica em conferência até ser fechada.
-- **Escolha definitiva:** robôs sempre recebem a versão 1. Se a 2 vencer, torne-a o `/index.html` no código, para a busca mostrar a
-  mesma página que as pessoas veem.
+- **Busca:** as duas versões podem ser indexadas, com canônico em `/`. O robô entra no mesmo sorteio das pessoas, sem cookie e fora da
+  conta. Com uma versão só no ar, ele recebe essa versão. É o que o Google pede em
+  [testes de página](https://developers.google.com/search/docs/crawling-indexing/website-testing): canônico em vez de `noindex` e a
+  mesma página para robôs e pessoas.
 - Contagem e regra da vencedora: [medicao.md](medicao.md#página-inicial-em-duas-versões).
 
 ## Antes de vender em produção

@@ -11,7 +11,7 @@ cookie, evento ou API. Regras em `app/models/home-version.mjs`, distribuição e
 Como operar: [operacao.md](operacao.md#página-inicial-em-duas-versões).
 
 **Quem vê o quê.** O público dividido recebe 1 ou 2 por sorteio meio a meio, guardado por 30 dias no cookie
-`rogplabs_versao` (só o número). Robô de busca e de prévia de link recebe a 1 em `/` e não conta. `/?versao=1` e
+`rogplabs_versao` (só o número). Robô de busca e de prévia de link entra no mesmo sorteio, sem cookie, e não conta. `/?versao=1` e
 `/?versao=2` são para conferência: não gravam cookie e a aba toda deixa de medir até ser fechada. A marca segue na inscrição e no
 pedido feitos nessa aba. A inscrição e o pedido são gravados normalmente, sem o número da versão.
 
