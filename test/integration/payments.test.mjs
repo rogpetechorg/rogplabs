@@ -515,6 +515,39 @@ test('com a venda fechada só o admin compra, e o pedido dele continua se a sess
   assert.equal((await lab.app.storage.all('orders')).length, 1);
 });
 
+test('em produção a compra fica fechada com VENDA_PARA vazio ou desconhecido, inclusive para quem entrou sem papel admin', async t => {
+  await Promise.all([undefined, '', 'aberta', 'PUBLICO', 'true'].map(async value => {
+    let writes = 0;
+    const lab = await setup({
+      env: { ...payEnv, PUBLIC_ORIGIN: 'https://rogplabs.rogpe.tech', PAYMENTS_ENABLED: 'true', VENDA_PARA: value,
+        ADMIN_EMAILS: 'chefe@example.com:admin,ed@example.com:editor,su@example.com:suporte,le@example.com:leitura' },
+      async handle(url) {
+        if (!url.startsWith(`${payOrigin}/`)) return null;
+        if (url.endsWith('/v1/account')) return accountReply();
+        writes++;
+        return Response.json({}, { status: 422 });
+      },
+    });
+    t.after(lab.close);
+    const session = async email => {
+      await post(lab.base, '/api/admin/sessao/link', { email });
+      const token = decodeURIComponent(lab.asaas.mails.at(-1).data.link.split('entrar=')[1]);
+      return (await post(lab.base, '/api/admin/sessao/entrar', { token })).headers.get('set-cookie').split(';')[0];
+    };
+    const people = [undefined, await session('ed@example.com'), await session('su@example.com'), await session('le@example.com')];
+    // Chave de API sem papel admin também não compra.
+    const { chave } = await (await lab.admin('POST', '/chaves', { nome: 'teste', papel: 'editor' })).json();
+    assert.ok(chave);
+    for (const headers of [...people.map(cookie => cookie ? { cookie } : {}), { authorization: `Bearer ${chave}` }]) {
+      const refused = await post(lab.base, '/api/pedidos', buyer, { 'x-idempotency-key': randomUUID(), ...headers });
+      assert.equal(refused.status, 503, String(value)); assert.equal((await refused.json()).error, 'pagamento_indisponivel');
+    }
+    const { recursos } = await (await fetch(`${lab.base}/healthz`)).json();
+    assert.deepEqual([recursos.pagamento, recursos.vendaPara, recursos.metodosEquipe], [false, 'equipe', ['pix']]);
+    assert.equal(writes, 0); assert.deepEqual(await lab.app.storage.all('orders'), []);
+  }));
+});
+
 const umAno = () => new Date(Date.now() + 365 * 86400000).toISOString();
 
 async function pixEmitido(t) {
