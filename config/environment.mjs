@@ -34,6 +34,9 @@ export function loadConfig(env = process.env) {
     // Rascunhos aparecem e podem ser comprados fora da produção (homologação com Asaas sandbox).
     showDrafts: env.RECURSOS_RASCUNHOS === 'true' || (!production && env.RECURSOS_RASCUNHOS !== 'false' && (env.ASAAS_BASE_URL || '').includes('sandbox')),
 
+    // Quem pode comprar: 'publico' ou 'equipe' (só quem entrou em /admin/ com papel admin). Produção nasce fechada ao público.
+    salesTo: (production ? env.VENDA_PARA === 'publico' : env.VENDA_PARA !== 'equipe') ? 'publico' : 'equipe',
+
     asaas: {
       apiKey: env.ASAAS_API_KEY || '',
       baseUrl: (env.ASAAS_BASE_URL || 'https://api-sandbox.asaas.com/v3').replace(/\/$/, ''),
@@ -53,6 +56,7 @@ export function loadConfig(env = process.env) {
       baseUrl: (env.ACCESS_MAIL_BASE_URL || '').replace(/\/$/, ''),
       credentials: env.ACCESS_MAIL_CREDENTIALS || '',
       templateId: Number(env.ACCESS_MAIL_TEMPLATE_ID),
+      refundTemplateId: Number(env.ACCESS_MAIL_REFUND_TEMPLATE_ID),
     },
     // Homologação nunca herda o CRM de produção: fora da produção só valem as variáveis CRM_STAGE_*.
     crm: production

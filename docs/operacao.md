@@ -32,9 +32,11 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 | `ADMIN_EMAILS` | `email:papel,email:papel` com acesso a `/admin/` por link. O papel é relido a cada requisição |
 | `ACCESS_SECRET` | 32+ caracteres; assina links e sessões. Trocar desconecta todos |
 | `ACCESS_MAIL_BASE_URL`, `ACCESS_MAIL_CREDENTIALS`, `ACCESS_MAIL_TEMPLATE_ID` | Listmonk transacional (link de acesso) |
+| `ACCESS_MAIL_REFUND_TEMPLATE_ID` | Modelo do aviso de reembolso total. Vazio, o reembolso encerra o acesso sem avisar o comprador. Instale com `pnpm labs email instalar` e confira `emailReembolso` em `/healthz` |
 | `ASAAS_API_KEY`, `ASAAS_BASE_URL`, `ASAAS_WEBHOOK_TOKEN` | Pagamentos. Gravadas por `pnpm labs asaas conectar` |
 | `PAYMENTS_ENABLED` | Use `true` para encaminhar novos pedidos pagos ao rogp-payments. O padrão é desligado. |
 | `PAYMENTS_METHODS` | Formas que a loja vende pelo Pay: `pix`, `cartao` ou as duas, separadas por vírgula. Sem a variável, produção vende só por Pix e homologação aceita as duas. O cartão só entra em produção com autorização do Rodolfo. |
+| `VENDA_PARA` | Quem pode comprar: `equipe` (só quem entrou em `/admin/` com papel `admin`) ou `publico`. Sem a variável, ou com outro valor, produção fica em `equipe`; homologação fica em `publico`. Grave com `pnpm labs pay venda` |
 | `PAYMENTS_BASE_URL`, `PAYMENTS_TOKEN`, `PAYMENTS_WEBHOOK_SECRET` | Origem do Payments, credencial de produto com `customers:write`, `charges:create` e `charges:read`, e segredo exclusivo do webhook da marca e ambiente. Use HTTPS fora do loopback. |
 | `PAYMENTS_EXPECTED_PRODUCT_REF`, `PAYMENTS_EXPECTED_ENVIRONMENT`, `PAYMENTS_EXPECTED_ACCOUNT_REF` | Produto, ambiente e conta recebedora autorizados no Payments para a nova coorte. Defina no servidor depois do aceite da conta. |
 | `RECURSOS_RASCUNHOS` | `true` mostra e vende rascunhos (homologação). Fora da produção com Asaas sandbox já é o padrão |
@@ -81,10 +83,32 @@ pnpm labs pay conferir --app homologacao
 pnpm labs pay conectar --app homologacao --deploy
 ```
 
+A cobrança vence no dia seguinte ao pedido, e a tela do Pix mostra essa data. O QR Code do Asaas pode valer até um
+ano, mas a loja não mostra essa validade. Um Pix pago depois do vencimento libera o acesso normalmente.
+
 A loja consulta `GET /v1/account` a cada minuto. A compra só abre com a conta esperada disponível, e a página
 mostra apenas os métodos de `allowed_methods` que a loja conhece (Pix e cartão). Conta divergente ou fechada
 esconde o formulário e leva à fila. Uma queda do Pay mantém a última resposta boa por cinco minutos.
 `GET /healthz` mostra `recursos.emissor` e `recursos.metodos`.
+
+### Limites do Pay
+
+O Pay aceita 600 chamadas por minuto da loja, com no máximo 10 compras em emissão ao mesmo tempo.
+
+- **Vagas de emissão.** Uma vaga cobre do cadastro do cliente até a resposta da cobrança. As vagas ficam em
+  `DATA_DIR/emissoes.sqlite` e somam todos os processos que usam o mesmo volume, inclusive os dois que coexistem numa
+  publicação. Cada vaga dura 45 s e é renovada antes de cada chamada. Se o processo cair ou o Pay não responder, ela se
+  libera no fim do prazo. Com a loja em mais de um servidor, este controle precisa mudar antes.
+- **Sem vaga.** O pedido fica gravado e a página avisa que nada foi cobrado. O servidor espera até 20 s por uma vaga, e
+  o navegador reenvia sozinho o mesmo pedido por até dez minutos, com atraso sorteado.
+- **429 com o código `rate_limited`.** Nada foi gravado. A loja para de chamar o Pay até o fim do `Retry-After`, mantém
+  o pedido e o QR Code e repete depois a mesma chave e o mesmo corpo. Um evento conferido nesse intervalo recebe 503 e
+  o Pay entrega de novo.
+- **Sem resposta conclusiva na emissão** (35 s esgotados, 5xx ou 429 sem esse código). A loja consulta `/verify`. Com
+  200, lê a cobrança em `GET /v1/charges/{order_id}`. Só com 404 `not_found` ela repete o envio. Qualquer outra resposta
+  leva a uma nova consulta.
+- **Prazo.** Se o vencimento passar antes de existir cobrança, o pedido termina como `vencido` com
+  `paymentIssue: prazo_sem_cobranca`, e o próximo envio cria outro.
 
 Cadastre `/webhooks/payments` como destino autorizado do produto no Payments.
 Se `ASAAS_API_KEY` estiver preenchida, `pay desligar` não fecha a compra: a loja passa a vender direto pelo Asaas. É o caso
@@ -100,7 +124,7 @@ da operação original. Suspensão e estorno assinados de cobrança já
 identificada continuam aplicáveis. Pedidos históricos sem emissor
 seguem pelo Asaas. Gratuitos seguem direto para o acesso.
 
-Depois do marcador de envio, repetir o pedido só faz conferência. Consulte
+Depois do marcador de envio, repetir o pedido começa pela conferência. Consulte
 `/v1/account` com a credencial atual para validar produto e ambiente
 do pedido. A conta autorizada para novas compras pode ter mudado. Use
 a conta gravada no pedido para conferir as respostas da cobrança.
@@ -188,9 +212,39 @@ Pela API, com chave: `GET /api/admin/versoes` e `PUT /api/admin/versoes` com `{ 
 - **Arquivos:** a versão 1 é `/index.html` e a 2 é `/inicio/2/index.html` no build, cada uma com `<html data-v="1|2">` e canônico em `/`.
   Sem a versão 2 no build, todos veem a 1. `/inicio/2/` aberto direto volta para `/`.
 - **Conferir sem contar:** `/?versao=1` e `/?versao=2`. A aba fica em conferência até ser fechada.
-- **Escolha definitiva:** robôs sempre recebem a versão 1. Se a 2 vencer, torne-a o `/index.html` no código, para a busca mostrar a
-  mesma página que as pessoas veem.
+- **Busca:** as duas versões podem ser indexadas, com canônico em `/`. O robô entra no mesmo sorteio das pessoas, sem cookie e fora da
+  conta. Com uma versão só no ar, ele recebe essa versão. É o que o Google pede em
+  [testes de página](https://developers.google.com/search/docs/crawling-indexing/website-testing): canônico em vez de `noindex` e a
+  mesma página para robôs e pessoas.
 - Contagem e regra da vencedora: [medicao.md](medicao.md#página-inicial-em-duas-versões).
+
+## Prazo de desistência
+
+`config/desistencia.json` guarda a regra. `dias` é o prazo geral, contado do pagamento. `prevenda.dias` vale para quem compra antes do
+início da turma, contado de `prevenda.contaDe`: `"pagamento"` ou `"inicio"`. Com `null`, a pré-venda segue o prazo geral e o site não anuncia
+outro. Mudar esse valor e publicar atualiza os termos e a página do curso. Rodolfo escolheu `"inicio"` em
+28/12/2026.
+
+Cada pedido guarda a regra do dia da compra, então a mudança não altera compras antigas. `/admin/` e `pnpm labs pedidos listar` mostram o
+último dia para desistir. O reembolso continua manual: a loja não recusa nem faz estorno sozinha.
+
+## Teste com a loja fechada, abertura e volta
+
+Com `VENDA_PARA=equipe`, o público vê "Compra ainda não aberta", e `POST /api/pedidos` responde 503 a quem não entrou como `admin`.
+A regra é do servidor e vale para qualquer emissor. Pedido já criado continua até o fim, mesmo que a venda feche no meio.
+
+1. **Ligar o rogpay com a loja fechada.** Carregue o arquivo da credencial e rode `pnpm labs pay conferir --app producao` e
+   `pnpm labs pay conectar --app producao --deploy`. O `/healthz` deve mostrar `pagamento: false`, `metodos: []`,
+   `vendaPara: "equipe"`, `metodosEquipe: ["pix"]`, `emissor: "rogp-pay"` e `sandbox: false`.
+2. **Comprar com a loja fechada.** O e-mail precisa estar em `ADMIN_EMAILS` com papel `admin`. Entre em `/admin/` pelo link do e-mail
+   e, no mesmo navegador, abra a página do curso. O formulário aparece com o aviso de venda fechada.
+3. **Abrir.** `pnpm labs pay venda publico --app producao --deploy`. Mude antes os textos que dizem que a compra não abriu.
+4. **Fechar de novo.** `pnpm labs pay venda equipe --app producao --deploy`.
+
+Para voltar à versão anterior, primeiro desligue a compra: `pnpm labs pay desligar --app producao --deploy`. Versões anteriores a
+esta não conhecem `VENDA_PARA` e venderiam ao público com `PAYMENTS_ENABLED=true`. Só depois publique o código antigo.
+**Não restaure o volume por causa de uma volta de código.** Os dados são compatíveis, e a cópia apagaria os pedidos e as inscrições
+feitos depois dela. Restaure só se os dados estiverem corrompidos, com a loja parada, e confira antes os pedidos no rogpay.
 
 ## Antes de vender em produção
 
@@ -266,9 +320,9 @@ No Swarm de produção, os backends usam os nomes internos dos serviços na rede
 
 ## Publicação de 25/12/2026
 
-- **Versão:** `main` em `0b4720e` (PR #33), com a integração do ROGP Pay (PR #32). Volta: publicar `5c72d69`.
+- **Versão:** `main` em `0b4720e` (PR #33), com a integração do rogpay (PR #32). Volta: publicar `5c72d69`.
 - **Cobrança:** desligada em produção (`PAYMENTS_ENABLED` ausente). A página do curso mostra o preço e leva à fila.
-- **Homologação:** ligada ao ROGP Pay no simulador, marca `rogplabs`. O Asaas de teste continua configurado para
+- **Homologação:** ligada ao rogpay no simulador, marca `rogplabs`. O Asaas de teste continua configurado para
   conciliar pedidos antigos.
 - **Aceite em homologação:** Pix em 390 px e cartão em 1440 px, do formulário à área do cliente, com um pedido e um
   acesso cada. Evento repetido não muda nada, assinatura inválida recebe 401 e valor adulterado recebe 422. O QR do

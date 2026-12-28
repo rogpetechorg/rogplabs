@@ -1,3 +1,4 @@
+import { RULE, presaleTerms } from '../../app/models/withdrawal.mjs';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 
@@ -61,8 +62,20 @@ for (const file of htmlFiles) {
   }
 }
 
+// Quem vende: razão social, CNPJ, endereço e e-mail aparecem nos termos, na privacidade e no rodapé de todas as páginas.
+const vendedor = JSON.parse(readFileSync('config/vendedor.json', 'utf8'));
+for (const [arquivo, vezes] of [['index.html', 1], ['termos/index.html', 2], ['privacidade/index.html', 2]]) {
+  const html = readFileSync(join(dist, arquivo), 'utf8');
+  for (const dado of Object.values(vendedor)) if (html.split(dado).length - 1 < vezes) throw new Error(`${arquivo}: falta o dado do vendedor (${dado}).`);
+}
+
+// O prazo de desistência dos termos é o de config/desistencia.json.
+const termos = readFileSync(join(dist, 'termos/index.html'), 'utf8'), prevenda = presaleTerms();
+if (!termos.includes(`até ${RULE.dias} dias depois do pagamento`)) throw new Error('termos: prazo geral de desistência diferente da configuração.');
+if (prevenda ? !termos.includes(prevenda) : termos.includes('Na pré-venda, você pode desistir')) throw new Error('termos: prazo da pré-venda diferente da configuração.');
+
 // As duas páginas iniciais. A segunda é servida em / para parte das visitas; por isso o endereço canônico é a raiz.
-for (const [arquivo, v, proprios] of [['index.html', '1', ['data-etapas']], ['inicio/2/index.html', '2', ['data-course-tabs', 'noindex']]]) {
+for (const [arquivo, v, proprios] of [['index.html', '1', ['data-etapas']], ['inicio/2/index.html', '2', ['data-course-tabs']]]) {
   const homeHtml = readFileSync(join(dist, arquivo), 'utf8');
   // Scripts compartilhados entre páginas saem em arquivos /_astro/. A verificação inclui os scripts que a home carrega.
   const homeScripts = [...homeHtml.matchAll(/src="(\/_astro\/[^"]+\.js)"/g)].map((m) => readFileSync(join(dist, m[1]), 'utf8'));
@@ -71,6 +84,8 @@ for (const [arquivo, v, proprios] of [['index.html', '1', ['data-etapas']], ['in
   for (const expected of [`data-v="${v}"`, 'rel="canonical" href="https://rogplabs.rogpe.tech/"', 'Tecnologia que a gente testa junto', 'id="cursos"', 'id="fila"', 'data-exemplo="codigo"', 'data-exemplo="negocios"', 'data-exemplo="conta"', 'data-request-form', 'data-waitlist-form', '/api/fila', ...proprios]) {
     if (!home.includes(expected)) throw new Error(`${arquivo}: conteúdo essencial ausente (${expected}).`);
   }
+  // As duas saem em /: um noindex em qualquer uma tiraria a página inicial da busca.
+  if (/noindex/i.test(homeHtml)) throw new Error(`${arquivo}: a página inicial não pode sair com noindex.`);
   for (const [, endereco] of homeHtml.matchAll(/(?:href|src)="([^"]+)"/g)) {
     if (!/^(\/|#|https?:|mailto:)/.test(endereco)) throw new Error(`${arquivo}: endereço relativo (${endereco}). A página é servida em mais de um caminho.`);
   }

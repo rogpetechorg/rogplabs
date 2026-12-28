@@ -48,19 +48,19 @@ export function createHomeVersions({ config, store, locked, available }) {
   return {
     summary,
 
-    // Versão desta resposta de GET /. Conferência não grava cookie; fora dela, robô recebe sempre a 1.
+    // Versão desta resposta de GET /. Conferência não grava cookie. Robô entra no mesmo sorteio das pessoas, porque o Google
+    // pede para não escolher a página pelo robô; só não recebe cookie nem entra na conta.
     async choose(req, url) {
       const preview = previewOf(url.searchParams);
       if (preview) return { version: available.includes(preview) ? preview : '1', preview: true };
-      if (isRobot(req.headers['user-agent'])) return { version: '1' };
       let current = '1';
       // Sem conseguir ler a escolha, a página inicial continua no ar com a versão 1.
       try { current = onAir(await state()); } catch (error) { console.error(error); }
       if (current !== BOTH) return { version: current };
-      const saved = shown(req);
+      const robot = isRobot(req.headers['user-agent']), saved = !robot && shown(req);
       if (saved) return { version: saved };
       const version = VERSIONS[randomInt(VERSIONS.length)];
-      return { version, setCookie: setCookie(SHOWN, version) };
+      return { version, ...(!robot && { setCookie: setCookie(SHOWN, version) }) };
     },
 
     // Evento landing_view aceito. `fresh` é falso quando o mesmo evento já tinha chegado. Devolve os cookies da resposta.

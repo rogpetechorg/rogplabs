@@ -4,6 +4,7 @@ import { readJson, HttpError } from '../../lib/http/respond.mjs';
 import { hashSecret, newSecret, safeEqual } from '../../lib/tokens.mjs';
 import { validateBuyer, publicOrder } from '../models/order.mjs';
 import { attribution } from '../models/waitlist.mjs';
+import { withdrawalFor } from '../models/withdrawal.mjs';
 
 const possession = /^(?:[a-f0-9]{64}|[A-Za-z0-9_-]{43})$/;
 
@@ -30,8 +31,9 @@ export default ({ config, store, products, orders, grants, access, asaas, paymen
     }
 
     if (!UUID.test(id)) return json(400, { error: 'idempotency_key' });
-    if (!saved && config.payments.enabled) {
-      const methods = await paymentMethods();
+    // Pedido já criado continua, mesmo que a venda feche no meio.
+    if (!saved) {
+      const methods = await paymentMethods(req);
       if (!methods.length) return json(503, { error: 'pagamento_indisponivel' });
       if (!methods.includes(buyer.metodo)) return json(422, { error: 'invalid_input', campos: { metodo: 'Esta forma de pagamento não está disponível agora' } });
     }
@@ -44,25 +46,25 @@ export default ({ config, store, products, orders, grants, access, asaas, paymen
       }
       if (emitter === 'payments' ? (!current && !paymentOrders.available) : !asaas) return json(503, { error: 'pagamento_indisponivel' });
       const secret = emitter === 'payments' && possession.test(supplied) ? supplied : newSecret();
-      const order = current || { id, emissor: emitter, produto: product.id, titulo: product.titulo, valor: product.preco, email: buyer.email, nome: buyer.nome, metodo: buyer.metodo, atribuicao: attribution(input.atribuicao), versaoPagina: await homeVersions.converted(req, input), estado: 'criando', secretHash: hashSecret(secret), createdAt: new Date().toISOString() };
+      const order = current || { id, emissor: emitter, produto: product.id, titulo: product.titulo, valor: product.preco, email: buyer.email, nome: buyer.nome, metodo: buyer.metodo, atribuicao: attribution(input.atribuicao), versaoPagina: await homeVersions.converted(req, input), estado: 'criando', secretHash: hashSecret(secret), createdAt: new Date().toISOString(), dueDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10), desistencia: withdrawalFor(product) };
       if (emitter === 'payments') {
         if (!current) {
           Object.assign(order, {
             estado: 'processando', catalogVersion: product.versao, origin: config.publicOrigin,
-            customerRef: `labs-${newSecret()}`, dueDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+            customerRef: `labs-${newSecret()}`,
           });
           Object.assign(order, paymentOrders.intent(order));
           await store.create('orders', order);
         }
         const result = await paymentOrders.issue(order, buyer);
-        return json(result.status, { ...publicOrder(result.order), segredo: secret });
+        return json(result.status, { ...publicOrder(result.order), segredo: secret, ...(result.wait && { aguardar: result.wait }) });
       }
       await store.create('orders', order);
       try {
         const customer = await asaas.customer({ name: buyer.nome, email: buyer.email, cpfCnpj: buyer.cpfCnpj });
-        const payment = await asaas.charge({ customer, metodo: buyer.metodo, centavos: product.preco, descricao: `rogpLabs · ${product.titulo}`, pedido: id });
+        const payment = await asaas.charge({ customer, metodo: buyer.metodo, centavos: product.preco, descricao: `rogpLabs · ${product.titulo}`, pedido: id, vencimento: order.dueDate });
         Object.assign(order, { asaasPaymentId: payment.id, invoiceUrl: payment.invoiceUrl, estado: 'aguardando' });
-        if (buyer.metodo === 'pix') { const pix = await asaas.pix(payment.id); order.pix = { copiaECola: pix.payload, imagem: pix.encodedImage, expira: pix.expirationDate }; }
+        if (buyer.metodo === 'pix') { const pix = await asaas.pix(payment.id); order.pix = { copiaECola: pix.payload, imagem: pix.encodedImage }; }
         await store.save('orders', order);
         return json(201, { ...publicOrder(order), segredo: secret });
       } catch (error) {
