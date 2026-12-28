@@ -1,8 +1,9 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import vendedor from '../../../config/vendedor.json';
 ---
 <BaseLayout title="Privacidade" description="Como o rogpLabs trata os dados enviados pelos formulários, pelas compras e pela medição do site.">
-  <article class="legal-page"><div class="container article-container"><a class="back-link" href="/">Voltar ao início</a><h1>Privacidade</h1><p class="legal-date">Última atualização: 27 de dezembro de 2026.</p><div class="prose">
+  <article class="legal-page"><div class="container article-container"><a class="back-link" href="/">Voltar ao início</a><h1>Privacidade</h1><p class="legal-date">Última atualização: 28 de dezembro de 2026.</p><div class="prose">
     <h2>Quais dados entram no site</h2>
     <p>Você informa dados na lista do lançamento, no contato e na compra. O e-mail, o atendimento e a medição usam sistemas operados pela própria ROGPE. O pagamento é processado pelo Asaas. Cada parte está descrita abaixo.</p>
     <p>O formulário de pedido não envia dados ao rogpLabs. Ele prepara um texto e abre o GitHub; você revisa e decide se quer publicar. Ao usar GitHub, YouTube ou outros serviços externos, valem também as políticas desses serviços.</p>
@@ -24,8 +25,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     <p>O armazenamento do navegador guarda ainda a origem da primeira visita, por 90 dias, o pedido de compra em andamento e quais recursos já foram pagos neste navegador, para não oferecer a mesma cobrança outra vez.</p>
     <p>Os eventos são enviados ao coletor da ROGPE e analisados em um painel interno operado por ela. Cópias locais de eventos entregues são removidas após 90 dias. Essa regra não apaga automaticamente os registros já entregues ao coletor central. Saída e abandono são aproximações: bloqueadores, rede e fechamento abrupto limitam a coleta. O servidor pode manter registros técnicos para segurança e operação.</p>
     <h2>Seus pedidos</h2>
-    <p>Você pode cancelar a inscrição pelo link de qualquer edição. Para pedir acesso, correção ou exclusão de dados sob controle da ROGPE, escreva para <a href="mailto:labs@rogpe.tech">labs@rogpe.tech</a>.</p>
+    <p>Você pode cancelar a inscrição pelo link de qualquer edição. Para pedir acesso, correção ou exclusão de dados sob controle da ROGPE, escreva para <a href={`mailto:${vendedor.email}`}>{vendedor.email}</a>.</p>
     <h2>Responsável</h2>
-    <p>O rogpLabs é uma iniciativa da ROGPE. Dúvidas sobre esta política podem ser enviadas para o mesmo endereço de contato.</p>
+    <p>O rogpLabs é uma iniciativa da ROGPE. A empresa responsável pelos dados é {vendedor.razaoSocial}, CNPJ {vendedor.cnpj}, {vendedor.endereco}. Dúvidas sobre esta política podem ser enviadas para o mesmo endereço de contato.</p>
   </div></div></article>
 </BaseLayout>
