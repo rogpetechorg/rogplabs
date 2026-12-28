@@ -61,6 +61,13 @@ for (const file of htmlFiles) {
   }
 }
 
+// Quem vende: razão social, CNPJ, endereço e e-mail aparecem nos termos, na privacidade e no rodapé de todas as páginas.
+const vendedor = JSON.parse(readFileSync('config/vendedor.json', 'utf8'));
+for (const [arquivo, vezes] of [['index.html', 1], ['termos/index.html', 2], ['privacidade/index.html', 2]]) {
+  const html = readFileSync(join(dist, arquivo), 'utf8');
+  for (const dado of Object.values(vendedor)) if (html.split(dado).length - 1 < vezes) throw new Error(`${arquivo}: falta o dado do vendedor (${dado}).`);
+}
+
 // As duas páginas iniciais. A segunda é servida em / para parte das visitas; por isso o endereço canônico é a raiz.
 for (const [arquivo, v, proprios] of [['index.html', '1', ['data-etapas']], ['inicio/2/index.html', '2', ['data-course-tabs']]]) {
   const homeHtml = readFileSync(join(dist, arquivo), 'utf8');
