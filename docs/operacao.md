@@ -222,7 +222,8 @@ Pela API, com chave: `GET /api/admin/versoes` e `PUT /api/admin/versoes` com `{ 
 
 `config/desistencia.json` guarda a regra. `dias` é o prazo geral, contado do pagamento. `prevenda.dias` vale para quem compra antes do
 início da turma, contado de `prevenda.contaDe`: `"pagamento"` ou `"inicio"`. Com `null`, a pré-venda segue o prazo geral e o site não anuncia
-outro. Mudar esse valor e publicar atualiza os termos e a página do curso.
+outro. Mudar esse valor e publicar atualiza os termos e a página do curso. Rodolfo escolheu `"inicio"` em
+28/12/2026.
 
 Cada pedido guarda a regra do dia da compra, então a mudança não altera compras antigas. `/admin/` e `pnpm labs pedidos listar` mostram o
 último dia para desistir. O reembolso continua manual: a loja não recusa nem faz estorno sozinha.
