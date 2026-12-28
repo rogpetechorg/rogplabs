@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { loadConfig } from '../../config/environment.mjs';
 import { verifyPaymentEvent } from '../../app/services/payments.mjs';
+import { withdrawalDeadline } from '../../app/models/withdrawal.mjs';
 import { createGrants } from '../../app/models/grant.mjs';
 import { createLocks } from '../../lib/locks.mjs';
 import { setup, post } from '../support.mjs';
@@ -592,6 +593,18 @@ test('o comprador recebe o vencimento do pedido, e não a validade do QR Code', 
     assert.deepEqual(pedido.pix, { copiaECola: '000201PIX', imagem: 'iVBORw==', vence: pix.due });
     assert.ok(!JSON.stringify(pedido).includes(pix.charge.pix.expires_at));
   }
+});
+
+test('o pedido guarda a regra de desistência da compra, e a administração vê o último dia depois do pagamento', async t => {
+  const pix = await pixEmitido(t);
+  const row = async () => (await (await pix.lab.admin('GET', '/pedidos')).json()).pedidos[0];
+  assert.deepEqual((await row()).desistencia, { dias: 7, contaDe: 'pagamento' });
+  assert.equal((await row()).desistenciaAte, undefined);
+  assert.equal(await pix.pay(), 204);
+  const { paidAt, desistenciaAte } = await row();
+  assert.equal(desistenciaAte, withdrawalDeadline({ paidAt }));
+  await pix.lab.app.storage.save('orders', { ...await pix.order(), desistencia: { dias: 30, contaDe: 'inicio', inicio: '2099-01-11' } });
+  assert.equal((await row()).desistenciaAte, '2099-02-10');
 });
 
 test('Pix pago depois do vencimento libera o acesso uma vez', async t => {

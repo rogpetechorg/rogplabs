@@ -1,4 +1,5 @@
 // Pedido: compra de um produto. Estados: criando → aguardando → pago | vencido | estornado; falhou se o Asaas recusar.
+import { withdrawalDeadline } from './withdrawal.mjs';
 import { validCpfCnpj } from '../services/asaas.mjs';
 
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -40,4 +41,4 @@ export const publicOrder = order => ({
 });
 
 // O que a administração vê (sem segredo nem documento).
-export const adminOrder = ({ secretHash, cpfCnpj, pix, invoiceUrl, customerRef, customerAccountRef, paymentEventId, paymentIdentity, paymentAttempt, ...order }) => order;
+export const adminOrder = ({ secretHash, cpfCnpj, pix, invoiceUrl, customerRef, customerAccountRef, paymentEventId, paymentIdentity, paymentAttempt, ...order }) => ({ ...order, desistenciaAte: withdrawalDeadline(order) });

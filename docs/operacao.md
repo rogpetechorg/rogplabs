@@ -215,6 +215,15 @@ Pela API, com chave: `GET /api/admin/versoes` e `PUT /api/admin/versoes` com `{ 
   mesma página que as pessoas veem.
 - Contagem e regra da vencedora: [medicao.md](medicao.md#página-inicial-em-duas-versões).
 
+## Prazo de desistência
+
+`config/desistencia.json` guarda a regra. `dias` é o prazo geral, contado do pagamento. `prevenda.dias` vale para quem compra antes do
+início da turma, contado de `prevenda.contaDe`: `"pagamento"` ou `"inicio"`. Com `null`, a pré-venda segue o prazo geral e o site não anuncia
+outro. Mudar esse valor e publicar atualiza os termos e a página do curso.
+
+Cada pedido guarda a regra do dia da compra, então a mudança não altera compras antigas. `/admin/` e `pnpm labs pedidos listar` mostram o
+último dia para desistir. O reembolso continua manual: a loja não recusa nem faz estorno sozinha.
+
 ## Teste com a loja fechada, abertura e volta
 
 Com `VENDA_PARA=equipe`, o público vê "Compra ainda não aberta", e `POST /api/pedidos` responde 503 a quem não entrou como `admin`.
