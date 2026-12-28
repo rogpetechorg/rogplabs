@@ -53,6 +53,7 @@ export function loadConfig(env = process.env) {
       baseUrl: (env.ACCESS_MAIL_BASE_URL || '').replace(/\/$/, ''),
       credentials: env.ACCESS_MAIL_CREDENTIALS || '',
       templateId: Number(env.ACCESS_MAIL_TEMPLATE_ID),
+      refundTemplateId: Number(env.ACCESS_MAIL_REFUND_TEMPLATE_ID),
     },
     // Homologação nunca herda o CRM de produção: fora da produção só valem as variáveis CRM_STAGE_*.
     crm: production
