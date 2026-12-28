@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { loadConfig } from '../../config/environment.mjs';
 import { verifyPaymentEvent } from '../../app/services/payments.mjs';
@@ -459,6 +462,93 @@ test('cartão liberado na conta não aparece nem é aceito quando a loja vende s
 });
 
 // O QR Code do Asaas vale um ano; a cobrança vence no dia seguinte.
+test('produção nasce com a venda só para a equipe; homologação, aberta', () => {
+  const para = (origin, value) => loadConfig({ PUBLIC_ORIGIN: origin, VENDA_PARA: value }).salesTo;
+  const [production, stage] = ['https://rogplabs.rogpe.tech', 'https://labs.stage.rogpe.tech'];
+  for (const value of [undefined, '', 'equipe', 'Publico', 'todos']) assert.equal(para(production, value), 'equipe');
+  assert.equal(para(production, 'publico'), 'publico');
+  assert.equal(para(stage), 'publico'); assert.equal(para(stage, 'equipe'), 'equipe');
+});
+
+test('com a venda fechada só o admin compra, e o pedido dele continua se a sessão acabar', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'labs-venda-')); t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, 'server')); await writeFile(join(root, 'package.json'), '{"type":"module"}');
+  await writeFile(join(root, 'server', 'entry.mjs'), 'export const handler = (req, res, next, locals) => res.end(JSON.stringify(locals));');
+  let writes = 0, slow = true;
+  const lab = await setup({
+    root, env: { ...payEnv, PAYMENTS_ENABLED: 'true', PAYMENTS_METHODS: 'pix', VENDA_PARA: 'equipe' },
+    async handle(url, init) {
+      if (!url.startsWith(`${payOrigin}/`)) return null;
+      if (url.endsWith('/v1/account')) return accountReply();
+      writes++;
+      if (init.method === 'PUT') {
+        const ref = url.split('/').at(-1);
+        return slow ? Response.json({ customer_ref: ref, account_ref: 'lab', status: 'processing' }, { status: 202 }) : Response.json({ customer_ref: ref, account_ref: 'lab', status: 'linked' }, { status: 201 });
+      }
+      return Response.json({ charge_id: 'chg_equipe', order_id: JSON.parse(init.body).order_id, amount_cents: 3900, currency: 'BRL', account_ref: 'lab', status: 'pending', sequence: 0, pix: { payload: '000201PIX', encoded_image: 'iVBORw==' } }, { status: 201 });
+    },
+  });
+  t.after(lab.close);
+  const enter = async email => {
+    await post(lab.base, '/api/admin/sessao/link', { email });
+    const token = decodeURIComponent(lab.asaas.mails.at(-1).data.link.split('entrar=')[1]);
+    return (await post(lab.base, '/api/admin/sessao/entrar', { token })).headers.get('set-cookie').split(';')[0];
+  };
+  const [chefe, editor] = [await enter('chefe@example.com'), await enter('ed@example.com')];
+  const page = async cookie => { const response = await fetch(`${lab.base}/recursos/kit-teste/`, { headers: cookie ? { cookie } : {} }); return { cache: response.headers.get('cache-control'), vary: response.headers.get('vary'), ...await response.json() }; };
+  const { recursos } = await (await fetch(`${lab.base}/healthz`)).json();
+  assert.deepEqual([recursos.pagamento, recursos.metodos, recursos.vendaPara, recursos.metodosEquipe], [false, [], 'equipe', ['pix']]);
+  for (const cookie of [undefined, editor, 'labs_admin=falso', 'labs_acesso=falso']) {
+    const closed = await page(cookie);
+    assert.deepEqual([closed.metodos, closed.cache, closed.vary], [[], 'private, no-cache', 'Cookie']);
+    const refused = await post(lab.base, '/api/pedidos', buyer, { 'x-idempotency-key': randomUUID(), ...(cookie && { cookie }) });
+    assert.equal(refused.status, 503); assert.equal((await refused.json()).error, 'pagamento_indisponivel');
+  }
+  assert.equal(writes, 0); assert.deepEqual(await lab.app.storage.all('orders'), []);
+
+  const open = await page(chefe);
+  assert.deepEqual([open.metodos, open.vendaPara, open.cache, open.vary], [['pix'], 'equipe', 'private, no-cache', 'Cookie']);
+  const attempt = { 'x-idempotency-key': randomUUID(), 'x-pedido-segredo': randomBytes(32).toString('hex') };
+  assert.equal((await post(lab.base, '/api/pedidos', { ...buyer, metodo: 'cartao' }, { ...attempt, cookie: chefe })).status, 422);
+  assert.equal((await post(lab.base, '/api/pedidos', buyer, { ...attempt, cookie: chefe })).status, 202);
+  slow = false;
+  assert.equal((await post(lab.base, '/api/pedidos', buyer, attempt)).status, 201);
+  assert.equal((await lab.app.storage.all('orders')).length, 1);
+});
+
+test('em produção a compra fica fechada com VENDA_PARA vazio ou desconhecido, inclusive para quem entrou sem papel admin', async t => {
+  await Promise.all([undefined, '', 'aberta', 'PUBLICO', 'true'].map(async value => {
+    let writes = 0;
+    const lab = await setup({
+      env: { ...payEnv, PUBLIC_ORIGIN: 'https://rogplabs.rogpe.tech', PAYMENTS_ENABLED: 'true', VENDA_PARA: value,
+        ADMIN_EMAILS: 'chefe@example.com:admin,ed@example.com:editor,su@example.com:suporte,le@example.com:leitura' },
+      async handle(url) {
+        if (!url.startsWith(`${payOrigin}/`)) return null;
+        if (url.endsWith('/v1/account')) return accountReply();
+        writes++;
+        return Response.json({}, { status: 422 });
+      },
+    });
+    t.after(lab.close);
+    const session = async email => {
+      await post(lab.base, '/api/admin/sessao/link', { email });
+      const token = decodeURIComponent(lab.asaas.mails.at(-1).data.link.split('entrar=')[1]);
+      return (await post(lab.base, '/api/admin/sessao/entrar', { token })).headers.get('set-cookie').split(';')[0];
+    };
+    const people = [undefined, await session('ed@example.com'), await session('su@example.com'), await session('le@example.com')];
+    // Chave de API sem papel admin também não compra.
+    const { chave } = await (await lab.admin('POST', '/chaves', { nome: 'teste', papel: 'editor' })).json();
+    assert.ok(chave);
+    for (const headers of [...people.map(cookie => cookie ? { cookie } : {}), { authorization: `Bearer ${chave}` }]) {
+      const refused = await post(lab.base, '/api/pedidos', buyer, { 'x-idempotency-key': randomUUID(), ...headers });
+      assert.equal(refused.status, 503, String(value)); assert.equal((await refused.json()).error, 'pagamento_indisponivel');
+    }
+    const { recursos } = await (await fetch(`${lab.base}/healthz`)).json();
+    assert.deepEqual([recursos.pagamento, recursos.vendaPara, recursos.metodosEquipe], [false, 'equipe', ['pix']]);
+    assert.equal(writes, 0); assert.deepEqual(await lab.app.storage.all('orders'), []);
+  }));
+});
+
 const umAno = () => new Date(Date.now() + 365 * 86400000).toISOString();
 
 async function pixEmitido(t) {

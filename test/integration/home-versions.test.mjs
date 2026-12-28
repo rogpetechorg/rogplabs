@@ -84,6 +84,7 @@ test('robô recebe a mesma página que as pessoas, sem cookie, e não conta', as
       const response = await lab.get('/', { ...robot, cookie: 'rogplabs_versao=2' });
       seen[(await response.text()).match(/data-v="(\d)"/)[1]]++;
       assert.equal(response.headers.get('set-cookie'), null);
+      assert.equal(response.headers.get('cache-control'), 'private, no-cache'); assert.match(response.headers.get('vary'), /Cookie/);
     }
     return seen;
   };

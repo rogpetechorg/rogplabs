@@ -35,6 +35,7 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 | `ASAAS_API_KEY`, `ASAAS_BASE_URL`, `ASAAS_WEBHOOK_TOKEN` | Pagamentos. Gravadas por `pnpm labs asaas conectar` |
 | `PAYMENTS_ENABLED` | Use `true` para encaminhar novos pedidos pagos ao rogp-payments. O padrão é desligado. |
 | `PAYMENTS_METHODS` | Formas que a loja vende pelo Pay: `pix`, `cartao` ou as duas, separadas por vírgula. Sem a variável, produção vende só por Pix e homologação aceita as duas. O cartão só entra em produção com autorização do Rodolfo. |
+| `VENDA_PARA` | Quem pode comprar: `equipe` (só quem entrou em `/admin/` com papel `admin`) ou `publico`. Sem a variável, ou com outro valor, produção fica em `equipe`; homologação fica em `publico`. Grave com `pnpm labs pay venda` |
 | `PAYMENTS_BASE_URL`, `PAYMENTS_TOKEN`, `PAYMENTS_WEBHOOK_SECRET` | Origem do Payments, credencial de produto com `customers:write`, `charges:create` e `charges:read`, e segredo exclusivo do webhook da marca e ambiente. Use HTTPS fora do loopback. |
 | `PAYMENTS_EXPECTED_PRODUCT_REF`, `PAYMENTS_EXPECTED_ENVIRONMENT`, `PAYMENTS_EXPECTED_ACCOUNT_REF` | Produto, ambiente e conta recebedora autorizados no Payments para a nova coorte. Defina no servidor depois do aceite da conta. |
 | `RECURSOS_RASCUNHOS` | `true` mostra e vende rascunhos (homologação). Fora da produção com Asaas sandbox já é o padrão |
@@ -216,6 +217,24 @@ Pela API, com chave: `GET /api/admin/versoes` e `PUT /api/admin/versoes` com `{ 
   mesma página para robôs e pessoas.
 - Contagem e regra da vencedora: [medicao.md](medicao.md#página-inicial-em-duas-versões).
 
+## Teste com a loja fechada, abertura e volta
+
+Com `VENDA_PARA=equipe`, o público vê "Compra ainda não aberta", e `POST /api/pedidos` responde 503 a quem não entrou como `admin`.
+A regra é do servidor e vale para qualquer emissor. Pedido já criado continua até o fim, mesmo que a venda feche no meio.
+
+1. **Ligar o rogpay com a loja fechada.** Carregue o arquivo da credencial e rode `pnpm labs pay conferir --app producao` e
+   `pnpm labs pay conectar --app producao --deploy`. O `/healthz` deve mostrar `pagamento: false`, `metodos: []`,
+   `vendaPara: "equipe"`, `metodosEquipe: ["pix"]`, `emissor: "rogp-pay"` e `sandbox: false`.
+2. **Comprar com a loja fechada.** O e-mail precisa estar em `ADMIN_EMAILS` com papel `admin`. Entre em `/admin/` pelo link do e-mail
+   e, no mesmo navegador, abra a página do curso. O formulário aparece com o aviso de venda fechada.
+3. **Abrir.** `pnpm labs pay venda publico --app producao --deploy`. Mude antes os textos que dizem que a compra não abriu.
+4. **Fechar de novo.** `pnpm labs pay venda equipe --app producao --deploy`.
+
+Para voltar à versão anterior, primeiro desligue a compra: `pnpm labs pay desligar --app producao --deploy`. Versões anteriores a
+esta não conhecem `VENDA_PARA` e venderiam ao público com `PAYMENTS_ENABLED=true`. Só depois publique o código antigo.
+**Não restaure o volume por causa de uma volta de código.** Os dados são compatíveis, e a cópia apagaria os pedidos e as inscrições
+feitos depois dela. Restaure só se os dados estiverem corrompidos, com a loja parada, e confira antes os pedidos no rogpay.
+
 ## Antes de vender em produção
 
 - [ ] Lista e preços finais decididos; produtos com conteúdo e arquivos, publicados.
@@ -290,9 +309,9 @@ No Swarm de produção, os backends usam os nomes internos dos serviços na rede
 
 ## Publicação de 25/12/2026
 
-- **Versão:** `main` em `0b4720e` (PR #33), com a integração do ROGP Pay (PR #32). Volta: publicar `5c72d69`.
+- **Versão:** `main` em `0b4720e` (PR #33), com a integração do rogpay (PR #32). Volta: publicar `5c72d69`.
 - **Cobrança:** desligada em produção (`PAYMENTS_ENABLED` ausente). A página do curso mostra o preço e leva à fila.
-- **Homologação:** ligada ao ROGP Pay no simulador, marca `rogplabs`. O Asaas de teste continua configurado para
+- **Homologação:** ligada ao rogpay no simulador, marca `rogplabs`. O Asaas de teste continua configurado para
   conciliar pedidos antigos.
 - **Aceite em homologação:** Pix em 390 px e cartão em 1440 px, do formulário à área do cliente, com um pedido e um
   acesso cada. Evento repetido não muda nada, assinatura inválida recebe 401 e valor adulterado recebe 422. O QR do
