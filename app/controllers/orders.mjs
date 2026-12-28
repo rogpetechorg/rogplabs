@@ -4,6 +4,7 @@ import { readJson, HttpError } from '../../lib/http/respond.mjs';
 import { hashSecret, newSecret, safeEqual } from '../../lib/tokens.mjs';
 import { validateBuyer, publicOrder } from '../models/order.mjs';
 import { attribution } from '../models/waitlist.mjs';
+import { withdrawalFor } from '../models/withdrawal.mjs';
 
 const possession = /^(?:[a-f0-9]{64}|[A-Za-z0-9_-]{43})$/;
 
@@ -45,7 +46,7 @@ export default ({ config, store, products, orders, grants, access, asaas, paymen
       }
       if (emitter === 'payments' ? (!current && !paymentOrders.available) : !asaas) return json(503, { error: 'pagamento_indisponivel' });
       const secret = emitter === 'payments' && possession.test(supplied) ? supplied : newSecret();
-      const order = current || { id, emissor: emitter, produto: product.id, titulo: product.titulo, valor: product.preco, email: buyer.email, nome: buyer.nome, metodo: buyer.metodo, atribuicao: attribution(input.atribuicao), versaoPagina: await homeVersions.converted(req, input), estado: 'criando', secretHash: hashSecret(secret), createdAt: new Date().toISOString(), dueDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10) };
+      const order = current || { id, emissor: emitter, produto: product.id, titulo: product.titulo, valor: product.preco, email: buyer.email, nome: buyer.nome, metodo: buyer.metodo, atribuicao: attribution(input.atribuicao), versaoPagina: await homeVersions.converted(req, input), estado: 'criando', secretHash: hashSecret(secret), createdAt: new Date().toISOString(), dueDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10), desistencia: withdrawalFor(product) };
       if (emitter === 'payments') {
         if (!current) {
           Object.assign(order, {

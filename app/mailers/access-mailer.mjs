@@ -1,5 +1,5 @@
-// E-mail transacional pelo Listmonk (/api/tx). Envia os links de entrada (cliente e administração).
-// O modelo do e-mail fica em app/mailers/access-mailer.html e é instalado com `pnpm labs email instalar`.
+// E-mail transacional pelo Listmonk (/api/tx). Envia os links de entrada (cliente e administração) e o aviso de reembolso,
+// cada um com o seu modelo. Os modelos ficam em app/mailers/*.html e são instalados com `pnpm labs email instalar`.
 export function accessMailer({ baseUrl, credentials, templateId }, request = fetch) {
   if (!baseUrl || !credentials || !Number.isSafeInteger(templateId) || templateId < 1) return null;
   const headers = { authorization: `Basic ${Buffer.from(credentials).toString('base64')}`, 'content-type': 'application/json' };

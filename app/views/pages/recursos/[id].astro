@@ -7,6 +7,7 @@ import { catalogo, formatDia, formatPreco } from '../../../helpers/catalog';
 import { capturaDoProduto } from '../../../helpers/captures';
 import { apresentacao } from '../../../helpers/exemplos';
 import { recommendationLabels, whatsappUrl } from '../../../helpers/content';
+import { presaleNotice } from '../../../models/withdrawal.mjs';
 
 export const prerender = false;
 const { produtos, metodos, soEquipe } = catalogo(Astro.locals);
@@ -16,6 +17,7 @@ const exemplo = apresentacao[item.id];
 const captura = exemplo ? null : capturaDoProduto(item);
 const radar = (await getCollection('radar')).filter((entry) => item.radar.includes(entry.id));
 const gratuito = item.preco === 0;
+const desistencia = gratuito ? null : presaleNotice(item);
 const vendaAberta = gratuito || metodos.length > 0;
 const opcoes = [{ id: 'pix', nome: 'Pix' }, { id: 'cartao', nome: 'Cartão' }].filter((m) => metodos.includes(m.id));
 ---
@@ -57,6 +59,7 @@ const opcoes = [{ id: 'pix', nome: 'Pix' }, { id: 'cartao', nome: 'Cartão' }].f
           <span id="checkout-title">{gratuito ? 'Receber por e-mail' : vendaAberta ? `Acesso na área do cliente · ${opcoes.map((m) => m.nome).join(' ou ')}` : 'Compra ainda não aberta'}</span>
           <strong class="checkout-price">{formatPreco(item.preco)}</strong>
           {item.prevenda?.inicio && <p class="checkout-hint">Pré-venda. A primeira aula é liberada na área do cliente em {formatDia(item.prevenda.inicio)}.</p>}
+          {desistencia && <p class="checkout-hint">{desistencia}</p>}
           {item.estado === 'rascunho' && <p class="checkout-hint">Rascunho em homologação: preço ainda não publicado</p>}
         </section>
         <section>

@@ -1,6 +1,7 @@
 ---
 import Logo from './Logo.astro';
 import { labsYouTubeUrl } from '../../helpers/content';
+import vendedor from '../../../config/vendedor.json';
 ---
 
 <footer class="site-footer">
@@ -23,5 +24,6 @@ import { labsYouTubeUrl } from '../../helpers/content';
       <a href="/privacidade/">Privacidade</a>
       <a href="/termos/">Termos</a>
     </nav>
+    <p class="footer-legal">{vendedor.razaoSocial} · CNPJ {vendedor.cnpj} · {vendedor.endereco} · <a href={`mailto:${vendedor.email}`}>{vendedor.email}</a></p>
   </div>
 </footer>

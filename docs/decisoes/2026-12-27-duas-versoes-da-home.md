@@ -17,7 +17,8 @@ o build gera e falha se achar.
 ## O que muda
 
 - Marca roxa, tema claro e escuro, logo do frasco. O âmbar e a direção de [23/12](2026-12-23-direcao-bancada.md) saem do site.
-- A versão 2 fica fora do sitemap, com `noindex` e canônico `/`. Quem escolhe a versão de cada visita é o servidor.
+- A versão 2 fica fora do sitemap, com canônico `/`. Quem escolhe a versão de cada visita é o servidor. Ela saiu com
+  `noindex` até 28/12/2026; como é servida em `/`, isso podia tirar a página inicial da busca.
 - As demais páginas têm um só visual. Só a abertura e a lista de cursos mudam entre as versões.
 - Página nova `/como-funciona/`.
 

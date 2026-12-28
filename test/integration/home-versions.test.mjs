@@ -75,14 +75,23 @@ test('origem http não marca o cookie como Secure', async t => {
   assert.doesNotMatch((await lab.get()).headers.get('set-cookie'), /Secure/);
 });
 
-test('robô recebe sempre a versão 1, sem cookie, e não conta', async t => {
-  const lab = await site(t); await lab.use('2');
+test('robô recebe a mesma página que as pessoas, sem cookie, e não conta', async t => {
+  const lab = await site(t);
   const robot = { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1)' };
-  for (let i = 0; i < 5; i++) {
-    const response = await lab.get('/', { ...robot, cookie: 'rogplabs_versao=2' });
-    assert.match(await response.text(), /data-v="1"/); assert.equal(response.headers.get('set-cookie'), null);
-  }
+  const visits = async times => {
+    const seen = { 1: 0, 2: 0 };
+    for (let i = 0; i < times; i++) {
+      const response = await lab.get('/', { ...robot, cookie: 'rogplabs_versao=2' });
+      seen[(await response.text()).match(/data-v="(\d)"/)[1]]++;
+      assert.equal(response.headers.get('set-cookie'), null);
+      assert.equal(response.headers.get('cache-control'), 'private, no-cache'); assert.match(response.headers.get('vary'), /Cookie/);
+    }
+    return seen;
+  };
+  await lab.use('1'); assert.deepEqual(await visits(5), { 1: 5, 2: 0 });
+  await lab.use('2'); assert.deepEqual(await visits(5), { 1: 0, 2: 5 });
   await lab.use('ambas');
+  const both = await visits(200); assert.ok(both[1] > 60 && both[2] > 60, JSON.stringify(both));
   const visitor = lab.browser({ cookies: { rogplabs_versao: '1' } });
   assert.equal((await visitor.write('/api/events', visitor.landing('1'), robot)).status, 202);
   assert.equal((await lab.line('1')).visitas, 0);

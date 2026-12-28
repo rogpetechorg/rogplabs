@@ -97,7 +97,10 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
       await funnel.emit('payment_confirmed', order.id, {
         form: 'checkout', offer: order.produto, campaign: order.atribuicao?.utm_campaign?.toLowerCase(), version: order.versaoPagina,
       }, `/recursos/${order.produto}/`, { recover: true });
-    } else await grants.revoke(order.email, order.produto, order.id);
+    } else {
+      await grants.revoke(order.email, order.produto, order.id);
+      if (order.paymentStatus === 'refunded' && order.paidAt) await outbox.enqueue('payments.reembolso', order.id);
+    }
     return save({ ...order, paymentEffect: undefined });
   }
 

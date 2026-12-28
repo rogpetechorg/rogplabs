@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { loadConfig } from '../../config/environment.mjs';
 import { verifyPaymentEvent } from '../../app/services/payments.mjs';
+import { withdrawalDeadline } from '../../app/models/withdrawal.mjs';
 import { createGrants } from '../../app/models/grant.mjs';
 import { createLocks } from '../../lib/locks.mjs';
 import { setup, post } from '../support.mjs';
@@ -193,6 +194,58 @@ test('contestação suspende só a compra afetada e exige GET atual para reativa
   assert.equal((await purchase()).estado, 'estornado');
   assert.equal((await entitlement()).origem, independent);
   assert.equal((await entitlement()).adicionais, undefined);
+});
+
+// Pedido já pago; `mail` responde ao envio do aviso (template 9). O link de acesso usa o template 7.
+async function pagoParaEstornar(t, { env = {}, mail = () => Response.json({ data: true }) } = {}) {
+  const id = randomUUID(), sent = [];
+  const identity = { charge_id: 'chg_reembolso', order_id: id, amount_cents: 3900, currency: 'BRL' };
+  const lab = await setup({
+    env: { ...payEnv, ACCESS_MAIL_REFUND_TEMPLATE_ID: '9', ...env },
+    async handle(url, init) {
+      if (!url.endsWith('/api/tx')) return null;
+      sent.push(JSON.parse(init.body)); return mail();
+    },
+  });
+  t.after(lab.close);
+  await lab.app.storage.create('orders', {
+    id, emissor: 'payments', estado: 'pago', valor: 3900, email: buyer.email, produto: buyer.produto, titulo: 'Kit de teste', paidAt: new Date().toISOString(),
+    chargeId: identity.charge_id, paymentSequence: 1, paymentStatus: 'received', refundedCents: 0, chargeAttempted: true,
+    paymentIdentity: payIdentity, paymentAttempt: { key: `rogplabs-${id}`, body: { order_id: id, expected_account_ref: 'lab' } },
+  });
+  const send = (status, sequence, total) => signedEvent(lab, { ...identity, sequence, type: `charge.${status}`, refunded_amount_cents: total });
+  const job = async () => (await lab.app.storage.all('outbox')).find(entry => entry.topic === 'payments.reembolso');
+  const settled = async () => { for (let i = 0; i < 100; i++) { const entry = await job(); if (entry && (entry.state !== 'pendente' || entry.attempts)) return entry; await new Promise(r => setTimeout(r, 20)); } throw new Error('aviso não processado'); };
+  return { id, lab, sent, send, job, settled, order: () => lab.app.storage.get('orders', id) };
+}
+
+test('reembolso total avisa o comprador uma única vez, com recurso, valor e pedido', async t => {
+  const refund = await pagoParaEstornar(t);
+  assert.equal((await refund.send('disputed', 2, 0)).status, 204);
+  assert.equal(await refund.job(), undefined); assert.equal(refund.sent.length, 0);
+  for (let i = 0; i < 3; i++) assert.equal((await refund.send('refunded', 3, 3900)).status, 204);
+  assert.equal((await refund.settled()).state, 'feito');
+  await refund.lab.app.retry();
+  assert.equal(refund.sent.length, 1);
+  const [message] = refund.sent;
+  assert.deepEqual([message.subscriber_email, message.template_id], [buyer.email, 9]);
+  assert.deepEqual({ ...message.data, valor: message.data.valor.replace(/\s/g, ' ') }, { titulo: 'Kit de teste', valor: 'R$ 39,00', pedido: refund.id });
+  const order = await refund.order(); assert.deepEqual([order.estado, order.refundMail], ['estornado', 'enviado']);
+});
+
+test('sem o modelo o reembolso encerra o acesso sem aviso, e resposta incerta do e-mail não é repetida', async t => {
+  const off = await pagoParaEstornar(t, { env: { ACCESS_MAIL_REFUND_TEMPLATE_ID: '' } });
+  assert.equal((await off.send('refunded', 2, 3900)).status, 204);
+  assert.equal((await off.settled()).state, 'ignorado'); assert.equal(off.sent.length, 0);
+  assert.equal((await off.order()).estado, 'estornado');
+  assert.equal((await (await fetch(`${off.lab.base}/healthz`)).json()).recursos.emailReembolso, false);
+
+  const lost = await pagoParaEstornar(t, { mail: () => new Response('', { status: 502 }) });
+  assert.equal((await lost.send('refunded', 2, 3900)).status, 204);
+  const job = await lost.settled(); assert.equal(job.lastError, 'aviso_incerto_revisao');
+  await lost.lab.app.storage.save('outbox', { ...job, nextAt: new Date(0).toISOString() });
+  await lost.lab.app.retry();
+  assert.equal(lost.sent.length, 1); assert.equal((await lost.order()).refundMail, 'revisao');
 });
 
 test('troca de vínculo entre leitura e POST mantém o pedido em revisão', async t => {
@@ -495,18 +548,19 @@ test('com a venda fechada só o admin compra, e o pedido dele continua se a sess
     return (await post(lab.base, '/api/admin/sessao/entrar', { token })).headers.get('set-cookie').split(';')[0];
   };
   const [chefe, editor] = [await enter('chefe@example.com'), await enter('ed@example.com')];
-  const page = async cookie => { const response = await fetch(`${lab.base}/recursos/kit-teste/`, { headers: cookie ? { cookie } : {} }); return { cache: response.headers.get('cache-control'), ...await response.json() }; };
+  const page = async cookie => { const response = await fetch(`${lab.base}/recursos/kit-teste/`, { headers: cookie ? { cookie } : {} }); return { cache: response.headers.get('cache-control'), vary: response.headers.get('vary'), ...await response.json() }; };
   const { recursos } = await (await fetch(`${lab.base}/healthz`)).json();
   assert.deepEqual([recursos.pagamento, recursos.metodos, recursos.vendaPara, recursos.metodosEquipe], [false, [], 'equipe', ['pix']]);
   for (const cookie of [undefined, editor, 'labs_admin=falso', 'labs_acesso=falso']) {
-    assert.deepEqual((await page(cookie)).metodos, []);
+    const closed = await page(cookie);
+    assert.deepEqual([closed.metodos, closed.cache, closed.vary], [[], 'private, no-cache', 'Cookie']);
     const refused = await post(lab.base, '/api/pedidos', buyer, { 'x-idempotency-key': randomUUID(), ...(cookie && { cookie }) });
     assert.equal(refused.status, 503); assert.equal((await refused.json()).error, 'pagamento_indisponivel');
   }
   assert.equal(writes, 0); assert.deepEqual(await lab.app.storage.all('orders'), []);
 
   const open = await page(chefe);
-  assert.deepEqual([open.metodos, open.vendaPara, open.cache], [['pix'], 'equipe', 'private, no-cache']);
+  assert.deepEqual([open.metodos, open.vendaPara, open.cache, open.vary], [['pix'], 'equipe', 'private, no-cache', 'Cookie']);
   const attempt = { 'x-idempotency-key': randomUUID(), 'x-pedido-segredo': randomBytes(32).toString('hex') };
   assert.equal((await post(lab.base, '/api/pedidos', { ...buyer, metodo: 'cartao' }, { ...attempt, cookie: chefe })).status, 422);
   assert.equal((await post(lab.base, '/api/pedidos', buyer, { ...attempt, cookie: chefe })).status, 202);
@@ -592,6 +646,18 @@ test('o comprador recebe o vencimento do pedido, e não a validade do QR Code', 
     assert.deepEqual(pedido.pix, { copiaECola: '000201PIX', imagem: 'iVBORw==', vence: pix.due });
     assert.ok(!JSON.stringify(pedido).includes(pix.charge.pix.expires_at));
   }
+});
+
+test('o pedido guarda a regra de desistência da compra, e a administração vê o último dia depois do pagamento', async t => {
+  const pix = await pixEmitido(t);
+  const row = async () => (await (await pix.lab.admin('GET', '/pedidos')).json()).pedidos[0];
+  assert.deepEqual((await row()).desistencia, { dias: 7, contaDe: 'pagamento' });
+  assert.equal((await row()).desistenciaAte, undefined);
+  assert.equal(await pix.pay(), 204);
+  const { paidAt, desistenciaAte } = await row();
+  assert.equal(desistenciaAte, withdrawalDeadline({ paidAt }));
+  await pix.lab.app.storage.save('orders', { ...await pix.order(), desistencia: { dias: 30, contaDe: 'inicio', inicio: '2099-01-11' } });
+  assert.equal((await row()).desistenciaAte, '2099-02-10');
 });
 
 test('Pix pago depois do vencimento libera o acesso uma vez', async t => {

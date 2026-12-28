@@ -32,6 +32,7 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 | `ADMIN_EMAILS` | `email:papel,email:papel` com acesso a `/admin/` por link. O papel é relido a cada requisição |
 | `ACCESS_SECRET` | 32+ caracteres; assina links e sessões. Trocar desconecta todos |
 | `ACCESS_MAIL_BASE_URL`, `ACCESS_MAIL_CREDENTIALS`, `ACCESS_MAIL_TEMPLATE_ID` | Listmonk transacional (link de acesso) |
+| `ACCESS_MAIL_REFUND_TEMPLATE_ID` | Modelo do aviso de reembolso total. Vazio, o reembolso encerra o acesso sem avisar o comprador. Instale com `pnpm labs email instalar` e confira `emailReembolso` em `/healthz` |
 | `ASAAS_API_KEY`, `ASAAS_BASE_URL`, `ASAAS_WEBHOOK_TOKEN` | Pagamentos. Gravadas por `pnpm labs asaas conectar` |
 | `PAYMENTS_ENABLED` | Use `true` para encaminhar novos pedidos pagos ao rogp-payments. O padrão é desligado. |
 | `PAYMENTS_METHODS` | Formas que a loja vende pelo Pay: `pix`, `cartao` ou as duas, separadas por vírgula. Sem a variável, produção vende só por Pix e homologação aceita as duas. O cartão só entra em produção com autorização do Rodolfo. |
@@ -211,9 +212,21 @@ Pela API, com chave: `GET /api/admin/versoes` e `PUT /api/admin/versoes` com `{ 
 - **Arquivos:** a versão 1 é `/index.html` e a 2 é `/inicio/2/index.html` no build, cada uma com `<html data-v="1|2">` e canônico em `/`.
   Sem a versão 2 no build, todos veem a 1. `/inicio/2/` aberto direto volta para `/`.
 - **Conferir sem contar:** `/?versao=1` e `/?versao=2`. A aba fica em conferência até ser fechada.
-- **Escolha definitiva:** robôs sempre recebem a versão 1. Se a 2 vencer, torne-a o `/index.html` no código, para a busca mostrar a
-  mesma página que as pessoas veem.
+- **Busca:** as duas versões podem ser indexadas, com canônico em `/`. O robô entra no mesmo sorteio das pessoas, sem cookie e fora da
+  conta. Com uma versão só no ar, ele recebe essa versão. É o que o Google pede em
+  [testes de página](https://developers.google.com/search/docs/crawling-indexing/website-testing): canônico em vez de `noindex` e a
+  mesma página para robôs e pessoas.
 - Contagem e regra da vencedora: [medicao.md](medicao.md#página-inicial-em-duas-versões).
+
+## Prazo de desistência
+
+`config/desistencia.json` guarda a regra. `dias` é o prazo geral, contado do pagamento. `prevenda.dias` vale para quem compra antes do
+início da turma, contado de `prevenda.contaDe`: `"pagamento"` ou `"inicio"`. Com `null`, a pré-venda segue o prazo geral e o site não anuncia
+outro. Mudar esse valor e publicar atualiza os termos e a página do curso. Rodolfo escolheu `"inicio"` em
+28/12/2026.
+
+Cada pedido guarda a regra do dia da compra, então a mudança não altera compras antigas. `/admin/` e `pnpm labs pedidos listar` mostram o
+último dia para desistir. O reembolso continua manual: a loja não recusa nem faz estorno sozinha.
 
 ## Teste com a loja fechada, abertura e volta
 
