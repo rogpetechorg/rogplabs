@@ -9,7 +9,7 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 
 1. **Segredos e administradores.** Gera `ACCESS_SECRET` e `ADMIN_TOKEN` se faltarem e define quem entra em `/admin/`:
    `pnpm labs app configurar --app homologacao --admins "voce@exemplo.com:admin"`
-2. **E-mail do link de acesso.** Instala `app/mailers/access-mailer.html` como modelo transacional no Listmonk e grava o id:
+2. **E-mail do link de acesso.** Instala `app/mailers/access-mailer.txt` e o aviso de reembolso como modelos transacionais no Listmonk e grava os ids:
    `LISTMONK_URL=… LISTMONK_CREDENTIALS=usuario:token pnpm labs email instalar --app homologacao`
    Grave também `ACCESS_MAIL_CREDENTIALS`: conta de API só do rogpLabs, com `tx:send`, `subscribers:get` e `subscribers:manage`.
    Ela não precisa de `templates`; a instalação do modelo usa outra credencial, uma vez. Em homologação a conta é
@@ -20,6 +20,17 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
    A chave diz o ambiente (`_hmlg_` sandbox, `_prod_` produção); o comando recusa chave de produção em homologação e vice-versa.
 4. **Produtos.** `pnpm labs produtos importar db/seeds/produtos.json`, conteúdo, arquivos e publicar ([produtos.md](produtos.md)).
 5. **Teste com dinheiro real** em homologação (ver checklist abaixo) e repita 1–4 com `--app producao`.
+
+## E-mail que dá acesso
+
+Entrada, senha, convite e confirmação saem só em texto simples, sem parte HTML nem botão. A Brevo troca os links do HTML pelo contador de
+cliques dela e não deixa desligar isso por mensagem. O link de entrada é de uso único e abre a conta, então não pode passar por ali. Vale
+para todas as marcas. O aviso de reembolso continua em HTML porque não leva link de acesso. `test/integration/checkout.test.mjs` recusa a volta do HTML.
+
+**Ao publicar esta mudança, instale o modelo antes, em cada ambiente:** anote o `ACCESS_MAIL_TEMPLATE_ID` atual, rode
+`pnpm labs email instalar --app <app>` e só depois publique. O modelo novo se chama "rogpLabs · link de acesso em texto". O antigo fica no
+Listmonk e atende a versão no ar até a troca. Sem esse passo, o cliente recebe o código HTML do modelo antigo como texto. Para voltar à
+versão anterior do código, restaure também o id anotado.
 
 ## Variáveis
 
@@ -87,6 +98,10 @@ pnpm labs pay conectar --app homologacao --deploy
 
 A cobrança vence no dia seguinte ao pedido, e a tela do Pix mostra essa data. O QR Code do Asaas pode valer até um
 ano, mas a loja não mostra essa validade. Um Pix pago depois do vencimento libera o acesso normalmente.
+
+**Pix sem QR Code.** Em casos raros o Pay devolve a cobrança pendente sem o bloco `pix` e o entrega até 20 segundos depois. A página mostra
+"Estamos gerando o seu Pix", consulta o mesmo pedido a cada 5 segundos e troca sozinha para o QR Code. Depois de 60 segundos avisa da
+demora e oferece o WhatsApp. Ela nunca cria outro pedido por isso. A página de cobrança do Asaas só é oferecida no cartão.
 
 A loja consulta `GET /v1/account` a cada minuto. A compra só abre com a conta esperada disponível, e a página
 mostra apenas os métodos de `allowed_methods` que a loja conhece (Pix e cartão). Conta divergente ou fechada

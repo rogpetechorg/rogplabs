@@ -14,6 +14,9 @@ const { chromium } = require('@playwright/test');
 const output = process.env.ARTIFACT_DIR || resolve('.launch-local/artifacts/e2e');
 await mkdir(output, { recursive: true });
 
+// QR Code legível com o texto "Teste da loja rogpLabs. Nao e uma cobranca.", para as capturas mostrarem a tela real.
+const QR = 'iVBORw0KGgoAAAANSUhEUgAAAJQAAACUCAYAAAB1PADUAAAAAklEQVR4AewaftIAAAXhSURBVO3BQY4cy5LAQDJR978yR0tfRSNR0XpfAzezP1jrkoe1LnpY66KHtS56WOuih7Uueljrooe1LvrwA5W/qeINlaliUpkqfpPKGxWTyknFpPI3VZw8rHXRw1oXPax10YeXKm5SuUllqnhD5aRiUpkqTlROKr5RcZPKGw9rXfSw1kUPa1304Usqb1S8oXJS8Q2Vb1RMKlPFicpUMalMFW+ovFHxjYe1LnpY66KHtS768I9TeaNiqphUpooTlanijYr/Tx7WuuhhrYse1rrowz+u4hsqJypTxVRxonKiMlVMFf+Sh7Uueljrooe1LvrwpYr/kspU8UbFGypvVEwqU8WkclLxRsXf9LDWRQ9rXfSw1kUfXlL5L1VMKicqU8WkMlVMKlPFpDJVTCpTxaQyVUwqb6j8lx7WuuhhrYse1rrI/uB/mMo3Kr6hMlWcqLxRMalMFf+Sh7Uueljrooe1LrI/OFCZKiaVmypOVH5TxYnKGxUnKm9UTCo3VXzjYa2LHta66GGtiz78oOKkYlI5qThRmSreqDhReUPlGypTxRsVb1ScqLyhMlWcPKx10cNaFz2sddGHH6hMFd9Q+ZtU3lCZKiaVqeJE5Y2KSWWqmComlaniGxVvPKx10cNaFz2sdZH9wS9SOamYVN6omFTeqJhUpopJ5aTiGypvVLyh8kbFGw9rXfSw1kUPa1304QcqU8WJylRxovJGxaQyVUwqU8WkcqIyVbyh8jepvFFx08NaFz2sddHDWhfZH7ygclLxDZWp4kTlGxWTylQxqZxUnKhMFScqU8WkMlW8oTJVTCpTxcnDWhc9rHXRw1oXffiBylTxDZWbKiaVm1ROKk5UpoqbKiaVk4oTlanijYe1LnpY66KHtS768CWVk4qTijdUTireUDmpOFGZKqaKSWWqmFSmikllqjipmFROKr7xsNZFD2td9LDWRR9+UPFGxaQyVUwqU8WkclLxhspUMamcqHyjYlI5UZkq3lCZKk5Upoo3Hta66GGtix7WuujDD1SmipsqfpPKVDGpTBUnFZPKpPJGxaQyVZyoTBVvqEwVk8pUcfKw1kUPa130sNZFH15SeaNiUvlGxaTyhspUMamcVJxUnKicVJyonKhMFZPKVDGpTBVvPKx10cNaFz2sddGHlyomlUllqjipmFTeqPiGylQxqZxUnKicqJxUTBWTyjdUbnpY66KHtS56WOsi+4OLVL5RMam8UTGpnFR8Q+WkYlKZKiaVNypOVE4qJpWTipOHtS56WOuih7Uusj84UDmpOFE5qZhUpoo3VH5TxRsqU8Wk8kbFpDJVvKFyUvHGw1oXPax10cNaF314qeJE5aRiUjlROamYKiaVqWJSmSreUDmpeKPijYpJ5Y2KSeUbD2td9LDWRQ9rXfThSyrfqPiGylRxovKGylTxhso3VKaKNyomlUnlRGWqOHlY66KHtS56WOuiD1+qeEPlpOI3VbxRcVIxqUwVJypvqLyhMlW8ofLGw1oXPax10cNaF334QcVNFW+oTBU3qUwVk8obFZPKVDFVvFHxhsqkclLxjYe1LnpY66KHtS768AOVv6liqphUvqEyVUwqb1ScVJyofENlqjipmFQmlanijYe1LnpY66KHtS768FLFTSonKlPFpDKpTBUnKicVk8qkMlW8UTGpvFHxhspveljrooe1LnpY66IPX1J5o+I3VbxRMalMKlPFGypvVEwqk8o3Kk5UvvGw1kUPa130sNZFH/4xKlPFicpJxUnFpHJSMVVMKlPFNyomlROVqWKqmFSmipOHtS56WOuih7Uu+vCPqThRmSomlTdUTipOVKaKSeWk4kTlpGJSeaPijYe1LnpY66KHtS768KWK31TxDZUTlZOKE5WpYqqYVE4q3qj4hspU8Y2HtS56WOuih7Uu+vCSyt+kclLxjYpJ5URlqjhRmSomlUnlGxUnFScqU8UbD2td9LDWRQ9rXWR/sNYlD2td9LDWRQ9rXfSw1kUPa130sNZFD2td9H/8yQ9G8CDLKgAAAABJRU5ErkJggg==';
+
 const freePort = () => new Promise(done => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
 
 async function abrir(t, { viewport = { width: 1440, height: 900 }, env = {}, handle } = {}) {
@@ -97,7 +100,8 @@ describe('loja no navegador', { concurrency: 4 }, () => {
 
   it('curso em pré-venda: da home ao Pix pago e à área do cliente', async t => {
     const { origin, page, errors, asaas, foto, browser } = await abrir(t);
-    await page.goto(origin); await semMedicao(page);
+    // Versão fixa: `/` sorteia, e na versão 2 este link fica dentro de uma aba.
+    await page.goto(`${origin}/?versao=1`); await semMedicao(page);
     await page.locator('main a[href="/recursos/curso-ia-para-negocios/"]:visible').first().click();
     await page.waitForURL('**/recursos/curso-ia-para-negocios/');
     assert.match(await page.locator('.checkout-price').textContent(), /99,90/);
@@ -200,7 +204,7 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     const pay = { origem: 'http://127.0.0.1:3100', envios: [], recusar: 'emissao', recusas: 0, estado: 'pending', sequencia: 0 };
     const cobranca = () => ({ charge_id: 'chg_limite', order_id: pay.pedido, account_ref: conta.account_ref, amount_cents: 9990, currency: 'BRL', status: pay.estado, sequence: pay.sequencia,
       pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: '2030-01-01T00:00:00Z' } });
-    const recusa = () => { pay.recusas++; return Response.json({ code: 'rate_limited', retryable: true }, { status: 429, headers: { 'retry-after': '2' } }); };
+    const recusa = () => { pay.recusas++; return Response.json({ code: 'rate_limited', retryable: true }, { status: 429, headers: { 'retry-after': '4' } }); };
     const { origin, page, errors, foto } = await abrir(t, {
       viewport: { width: 390, height: 844 },
       env: {
@@ -213,7 +217,7 @@ describe('loja no navegador', { concurrency: 4 }, () => {
         if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), account_ref: conta.account_ref, status: 'linked' });
         if (init.method === 'POST') {
           pay.envios.push(init.headers['idempotency-key'] + init.body);
-          if (pay.recusar === 'emissao') return recusa();
+          if (pay.recusar === 'emissao') { pay.recusar = 'consulta'; return recusa(); } // recusa uma vez, por mais lenta que a máquina esteja
           pay.pedido = JSON.parse(init.body).order_id;
           return Response.json(cobranca(), { status: 201 });
         }
@@ -234,7 +238,6 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     assert.match(await form.locator('[data-checkout-message]').textContent(), /Nada foi cobrado/);
     await semEstouro(page); await foto('curso-limite-390');
 
-    pay.recusar = 'consulta';
     const pix = page.locator('[data-pix]:not([hidden])');
     await pix.waitFor();
     while (pay.recusas < 3) { assert.ok(await pix.isVisible(), 'QR Code sumiu'); await page.waitForTimeout(100); }
@@ -275,6 +278,139 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     assert.equal(pay.envios.length, 2);
     assert.equal(pay.envios[0], pay.envios[1]);
     assert.deepEqual(errors, []);
+  });
+
+  // Cobrança Pix pendente que nasce sem o QR Code, como o rogpay devolve em casos raros.
+  async function pixSemQr(t, { viewport = { width: 390, height: 844 } } = {}) {
+    const conta = { product_ref: 'rogplabs', environment: 'sandbox', account_ref: 'conta-teste' };
+    const pay = { origem: 'http://127.0.0.1:3100', pedidos: [], consultas: [], estado: 'pending', sequencia: 0, qr: false };
+    const cobranca = () => ({ charge_id: 'chg_tardio', order_id: pay.pedidos[0], account_ref: conta.account_ref, amount_cents: 9990, currency: 'BRL', status: pay.estado, sequence: pay.sequencia,
+      checkout_url: 'https://sandbox.asaas.com/i/chg_tardio', ...(pay.qr && { pix: { payload: '000201PIX', encoded_image: QR, expires_at: '2030-01-01T00:00:00Z' } }) });
+    const loja = await abrir(t, {
+      viewport,
+      env: {
+        ASAAS_API_KEY: '', PAYMENTS_ENABLED: 'true', PAYMENTS_BASE_URL: pay.origem, PAYMENTS_TOKEN: 'fixture', PAYMENTS_WEBHOOK_SECRET: 'p'.repeat(40),
+        PAYMENTS_EXPECTED_PRODUCT_REF: conta.product_ref, PAYMENTS_EXPECTED_ENVIRONMENT: conta.environment, PAYMENTS_EXPECTED_ACCOUNT_REF: conta.account_ref,
+      },
+      async handle(url, init) {
+        if (!url.startsWith(`${pay.origem}/`)) return null;
+        if (url.endsWith('/v1/account')) return Response.json({ ...conta, available: true, allowed_methods: ['pix'] });
+        if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), account_ref: conta.account_ref, status: 'linked' });
+        if (init.method === 'POST') { pay.pedidos.push(JSON.parse(init.body).order_id); return Response.json(cobranca(), { status: 201 }); }
+        pay.consultas.push(Date.now());
+        return Response.json(cobranca());
+      },
+    });
+    const { page, origin } = loja;
+    await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);
+    const form = page.locator('[data-checkout-form]');
+    await form.getByLabel('Nome completo').fill('Pessoa de Teste');
+    await form.getByLabel('E-mail').fill('qr@example.com');
+    await form.getByLabel('CPF ou CNPJ').fill('529.982.247-25');
+    await form.locator('[name=aceite]').check();
+    await form.getByRole('button', { name: 'Gerar cobrança' }).press('Enter');
+    const gerando = page.locator('[data-gerando]:not([hidden])'), aviso = page.locator('[data-pagamento-aviso]');
+    await gerando.waitFor();
+    assert.match(await gerando.textContent(), /Estamos gerando o seu Pix/);
+    assert.ok(await page.locator('[data-card]').isHidden(), 'a página do cartão apareceu no Pix');
+    assert.ok(await page.locator('[data-gerando-ajuda]').isHidden());
+    const umPedido = async () => {
+      assert.equal(pay.pedidos.length, 1);
+      assert.equal((await loja.app.storage.all('orders')).length, 1);
+      assert.deepEqual(loja.errors, []);
+    };
+    return { ...loja, pay, gerando, aviso, form, umPedido, pix: page.locator('[data-pix]:not([hidden])') };
+  }
+
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    it(`Pix sem QR Code em ${viewport.width}px: mostra que está gerando e troca sozinho quando ele chega`, async t => {
+      const { page, pay, gerando, aviso, pix, foto, umPedido } = await pixSemQr(t, { viewport });
+      assert.ok(await gerando.evaluate(el => el === document.activeElement), 'foco perdido ao enviar pelo teclado');
+      assert.match(await aviso.textContent(), /Estamos gerando o seu Pix/);
+      await semEstouro(page); await foto(`pix-gerando-${viewport.width}`);
+      await page.waitForTimeout(10000);
+      assert.ok(await gerando.isVisible());
+      const espacos = pay.consultas.slice(1).map((em, i) => em - pay.consultas[i]);
+      assert.ok(espacos.length >= 1 && espacos.every(ms => ms >= 4900 && ms < 10000), `consultas a cada ${espacos} ms`);
+      pay.qr = true;
+      await pix.waitFor();
+      assert.equal(await page.locator('[data-pix-code]').inputValue(), '000201PIX');
+      assert.ok(await gerando.isHidden());
+      assert.match(await aviso.textContent(), /QR Code do Pix está pronto/);
+      assert.ok(await pix.evaluate(el => el === document.activeElement), 'foco perdido na troca');
+      await page.keyboard.press('Tab');
+      assert.ok(await page.locator('[data-pix-code]').evaluate(el => el === document.activeElement));
+      await semEstouro(page); await foto(`pix-chegou-${viewport.width}`);
+      await umPedido();
+    });
+  }
+
+  it('Pix sem QR Code: recarregar no meio continua o mesmo pedido, e depois de 60 s avisa da demora com o WhatsApp', async t => {
+    const { page, pay, gerando, aviso, pix, foto, umPedido } = await pixSemQr(t);
+    const guardado = () => page.evaluate(() => JSON.parse(localStorage.getItem('rogplabs:pedido')));
+    const { desde } = await guardado();
+    // A primeira consulta depois de recarregar falha: o pedido guardado continua, sem formulário pronto para gerar outro.
+    let falhas = 0;
+    await page.route('**/api/pedidos/*', route => falhas++ ? route.continue() : route.abort());
+    await page.reload();
+    await gerando.waitFor();
+    assert.equal((await guardado()).desde, desde);
+    assert.ok(await page.evaluate(() => document.activeElement === document.body), 'recarregar puxou o foco');
+    await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('rogplabs:pedido')); localStorage.setItem('rogplabs:pedido', JSON.stringify({ ...p, desde: p.desde - 61000 })); });
+    await page.reload();
+    await gerando.filter({ hasText: 'O seu Pix está demorando' }).waitFor();
+    assert.match(await gerando.textContent(), /pedido está guardado e nada foi cobrado/);
+    assert.match(await aviso.textContent(), /demorando/);
+    assert.match(await gerando.getByRole('link', { name: 'Falar no WhatsApp' }).getAttribute('href'), /^https:\/\/wa\.me\//);
+    await semEstouro(page); await foto('pix-demorando-390');
+    pay.qr = true;
+    await pix.waitFor();
+    await umPedido();
+  });
+
+  it('Pix sem QR Code: pagamento confirmado antes de o QR Code aparecer libera o recurso', async t => {
+    const { page, pay, gerando, aviso, umPedido } = await pixSemQr(t);
+    pay.estado = 'received'; pay.sequencia = 1;
+    await page.locator('[data-paid]:not([hidden])').waitFor();
+    assert.ok(await gerando.isHidden());
+    assert.equal(await aviso.textContent(), 'Pagamento confirmado');
+    await umPedido();
+  });
+
+  for (const [estado, texto] of [['canceled', 'Esta cobrança foi cancelada e nada foi cobrado. Recarregue a página para gerar outra.'], ['overdue', 'Esta cobrança não está mais válida. Recarregue a página para gerar outra']]) {
+    it(`cobrança ${estado} sem pagamento mostra o próprio texto`, async t => {
+      const { page, pay, gerando, pix, umPedido } = await pixSemQr(t);
+      pay.qr = estado === 'canceled';
+      if (pay.qr) await pix.waitFor();
+      pay.estado = estado; pay.sequencia = 1;
+      if (pay.qr) await page.locator('[data-pix-status]').filter({ hasText: texto }).waitFor({ timeout: 20000 });
+      else await gerando.filter({ hasText: 'Esta cobrança não está mais válida' }).waitFor();
+      assert.equal((await page.locator('[data-pix-status]').textContent()).trim(), texto);
+      await umPedido();
+    });
+  }
+
+  it('Pix sem QR Code: em segundo plano com o relógio atrasado, voltar para a aba consulta na hora; movimento reduzido fica parado', async t => {
+    const { page, pay, gerando, pix, umPedido } = await pixSemQr(t);
+    const animacoes = () => gerando.evaluate(el => el.getAnimations({ subtree: true }).length);
+    assert.equal(await animacoes(), 3);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.equal(await animacoes(), 0);
+    // O navegador segura os temporizadores da aba escondida: os próximos só venceriam em dez minutos.
+    await page.evaluate(() => {
+      window.relogio = window.setTimeout; const real = window.setTimeout.bind(window);
+      window.setTimeout = (fn, ms, ...args) => real(fn, ms >= 1000 ? 600000 : ms, ...args);
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.escondida });
+      window.escondida = true;
+    });
+    await page.waitForTimeout(11000);
+    const antes = pay.consultas.length;
+    pay.qr = true;
+    await page.waitForTimeout(1000);
+    assert.equal(pay.consultas.length, antes);
+    await page.evaluate(() => { window.escondida = false; window.setTimeout = window.relogio; document.dispatchEvent(new Event('visibilitychange')); });
+    await pix.waitFor();
+    await umPedido();
   });
 
   it('502 do proxy depois de a cobrança nascer: o novo clique segue o mesmo pedido, com uma cobrança só', async t => {

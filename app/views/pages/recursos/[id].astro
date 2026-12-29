@@ -60,7 +60,7 @@ const opcoes = [{ id: 'pix', nome: 'Pix' }, { id: 'cartao', nome: 'Cartão' }].f
           <strong class="checkout-price">{formatPreco(item.preco)}</strong>
           {item.prevenda?.inicio && <p class="checkout-hint">Pré-venda. A primeira aula é liberada na área do cliente em {formatDia(item.prevenda.inicio)}.</p>}
           {desistencia && <p class="checkout-hint">{desistencia}</p>}
-          {item.estado === 'rascunho' && <p class="checkout-hint">Rascunho em homologação: preço ainda não publicado</p>}
+          {item.estado === 'rascunho' && <p class="checkout-hint">Rascunho em ambiente de teste. O preço ainda não foi publicado</p>}
         </section>
         <section>
           {vendaAberta ? <>
@@ -104,7 +104,16 @@ const opcoes = [{ id: 'pix', nome: 'Pix' }, { id: 'cartao', nome: 'Cartão' }].f
             <p class="form-message" data-checkout-message role="status" aria-live="polite"></p>
           </form>
 
-          <div class="pix-box" data-pix hidden>
+          <p class="sr-only" data-pagamento-aviso role="status" aria-live="polite"></p>
+          <div class="pix-box" data-gerando role="group" aria-labelledby="gerando-titulo" tabindex="-1" hidden>
+            <div class="pix-espera" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div>
+              <p class="pix-titulo" id="gerando-titulo" data-gerando-titulo>Estamos gerando o seu Pix</p>
+              <p data-gerando-texto></p>
+            </div>
+            <a class="button button-secondary" data-gerando-ajuda data-cta="pix-whatsapp" href={whatsappUrl(`Pix demorando em ${item.titulo}`)} target="_blank" rel="noreferrer" hidden>Falar no WhatsApp</a>
+          </div>
+          <div class="pix-box" data-pix role="group" aria-label="Pagamento por Pix" tabindex="-1" hidden>
             <p class="pix-status" data-pix-status role="status" aria-live="polite">Aguardando o pagamento</p>
             <img data-pix-img alt="QR Code Pix da cobrança" width="200" height="200" />
             <label for="pix-code">Pix copia e cola</label>
@@ -114,7 +123,7 @@ const opcoes = [{ id: 'pix', nome: 'Pix' }, { id: 'cartao', nome: 'Cartão' }].f
             </div>
             <p class="checkout-hint" data-pix-vence></p>
           </div>
-          <div class="pix-box" data-card hidden>
+          <div class="pix-box" data-card role="group" aria-label="Pagamento por cartão" tabindex="-1" hidden>
             <p role="status">Pague na página segura da cobrança. Volte aqui depois de pagar.</p>
             <a class="button button-secondary" data-card-link target="_blank" rel="noopener">Abrir a página de pagamento</a>
             <p class="pix-status" data-card-status aria-live="polite">Aguardando a confirmação do cartão</p>

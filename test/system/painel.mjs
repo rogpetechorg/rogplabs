@@ -118,7 +118,7 @@ it('quem já pagou neste navegador vai para a área do cliente em vez do formul�
   await form.locator('[name=nome]').fill('Ana Teste'); await form.locator('[name=email]').fill('ana@example.com'); await form.locator('[name=cpfCnpj]').fill('52998224725');
   await form.locator('[name=metodo][value=pix]').check({ force: true }); await form.locator('[name=aceite]').check(); await form.locator('button[type=submit]').click();
   await page.locator('[data-pix]').waitFor(); lab.asaas.status = 'RECEIVED';
-  await page.getByText('Pagamento confirmado').waitFor({ timeout: 20000 });
+  await page.locator('[data-paid]').getByText('Pagamento confirmado').waitFor({ timeout: 20000 });
   await page.goto(url); await page.getByText('Você já comprou este recurso').waitFor(); assert.equal(await form.isHidden(), true);
   const saved = await page.evaluate(() => JSON.stringify(localStorage)); assert.match(saved, /comprados.*kit-teste/); assert.doesNotMatch(saved, /segredo|ana@/);
   await page.getByRole('button', { name: 'Fazer outra compra' }).click(); assert.equal(await form.isVisible(), true); assert.equal(await page.locator('[data-paid]').isHidden(), true);

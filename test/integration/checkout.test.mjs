@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
 import { setup, post, ORIGIN } from '../support.mjs';
 
 const buyer = { produto: 'kit-teste', nome: 'Ana Teste', email: 'ana@example.com', cpfCnpj: '529.982.247-25', metodo: 'pix', aceite: true };
@@ -120,4 +121,43 @@ test('sem remetente a loja não envia e-mail nenhum, para nunca usar o padrão d
   await post(lab.base, '/api/acesso/link', { email: 'cliente@example.com' });
   await new Promise(r => setTimeout(r, 100));
   assert.equal(lab.asaas.mails.length, 0);
+});
+
+test('e-mail que dá acesso sai só em texto simples: compra, gratuito, área do cliente e administração', async t => {
+  const lab = await setup(); t.after(lab.close);
+  const id = randomUUID();
+  await post(lab.base, '/api/pedidos', buyer, { 'x-idempotency-key': id });
+  await post(lab.base, '/webhooks/asaas', { id: 'evt_t', event: 'PAYMENT_RECEIVED', payment: { id: 'pay_1', status: 'RECEIVED', externalReference: id } }, { 'asaas-access-token': lab.config.ASAAS_WEBHOOK_TOKEN });
+  await post(lab.base, '/api/pedidos', { produto: 'aula-livre', email: 'b@example.com', aceite: true });
+  await post(lab.base, '/api/acesso/link', { email: buyer.email });
+  await post(lab.base, '/api/admin/sessao/link', { email: 'chefe@example.com' });
+  for (let i = 0; i < 50 && lab.asaas.mails.length < 4; i++) await new Promise(r => setTimeout(r, 20));
+  assert.equal(lab.asaas.mails.length, 4);
+  for (const mail of lab.asaas.mails) {
+    assert.match(mail.data.link, /\?entrar=/);
+    assert.equal(mail.content_type, 'plain');
+    assert.equal(mail.template_id, 7);
+    // O Listmonk junta uma segunda parte ao e-mail por `altbody`; `body` e `subject` trocariam o modelo.
+    assert.deepEqual(Object.keys(mail).sort(), ['content_type', 'data', 'from_email', 'headers', 'subscriber_email', 'template_id']);
+    assert.deepEqual([mail.from_email, mail.headers, mail.data.validade], ['rogpLabs <loja@example.com>', [{ 'Reply-To': 'contato@example.com' }], '30 minutos']);
+  }
+});
+
+test('modelos de e-mail: o de acesso não tem HTML, e nenhum modelo em HTML leva link de acesso', async () => {
+  const folder = new URL('../../app/mailers/', import.meta.url);
+  const text = await readFile(new URL('access-mailer.txt', folder), 'utf8');
+  assert.doesNotMatch(text, /<[a-z!/]/i);
+  assert.match(text, /^\{\{ \.Tx\.Data\.link \| Safe \}\}$/m); // sozinho na linha, para o cliente de e-mail reconhecer o endereço
+  for (const name of (await readdir(folder)).filter(file => file.endsWith('.html'))) {
+    assert.doesNotMatch(await readFile(new URL(name, folder), 'utf8'), /Data\.link|entrar=|token|senha|convite/i, name);
+  }
+});
+
+test('telas não mostram nome de variável nem de sistema interno', async () => {
+  const folder = new URL('../../app/views/', import.meta.url);
+  for (const name of (await readdir(folder, { recursive: true })).filter(file => file.endsWith('.astro'))) {
+    const page = (await readFile(new URL(name, folder), 'utf8')).replace(/^---[\s\S]*?\n---/, '').replace(/<(script|style)[\s\S]*?<\/\1>|<!--[\s\S]*?-->|href="[^"]*"/g, '');
+    assert.doesNotMatch(page, /\b[A-Z]{2,}(?:_[A-Z]+)+\b/, name);
+    assert.doesNotMatch(page, /listmonk|dokploy|chatwoot|rogp-?pay\b|sandbox|homologação/i, name);
+  }
 });

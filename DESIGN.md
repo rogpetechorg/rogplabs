@@ -40,6 +40,7 @@ As fontes de reserva têm medidas ajustadas para a troca não mover a página.
   mensagens do servidor em `app/javascript/checkout.ts`.
 - Menu do celular: `<details>`. Fecha com Esc e com toque fora, e o foco volta ao botão.
 - Animação só com conteúdo real, uma vez, em até 5 segundos. Com movimento reduzido, a página sai no estado final.
+  A exceção é a espera do QR Code do Pix: os três cantos do código pulsam devagar até ele chegar, e ficam parados com movimento reduzido.
 
 ## Página inicial
 
