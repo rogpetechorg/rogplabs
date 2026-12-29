@@ -97,7 +97,8 @@ describe('loja no navegador', { concurrency: 4 }, () => {
 
   it('curso em pré-venda: da home ao Pix pago e à área do cliente', async t => {
     const { origin, page, errors, asaas, foto, browser } = await abrir(t);
-    await page.goto(origin); await semMedicao(page);
+    // A home sorteia a versão; na 2, o link deste curso fica na aba fechada.
+    await page.goto(`${origin}/?versao=1`); await semMedicao(page);
     await page.locator('main a[href="/recursos/curso-ia-para-negocios/"]:visible').first().click();
     await page.waitForURL('**/recursos/curso-ia-para-negocios/');
     assert.match(await page.locator('.checkout-price').textContent(), /99,90/);
