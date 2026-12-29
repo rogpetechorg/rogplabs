@@ -42,3 +42,8 @@ export async function setup({ env = {}, publish = ['kit-teste', 'aula-livre'], h
 }
 
 export const post = (base, path, body, extra = {}) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', ...extra }, body: JSON.stringify(body) });
+
+// Espera a condição, e não um tempo fixo: a máquina carregada demora mais. Sem ela, o teste segue e a conferência falha.
+export async function until(ready, limit = 10000) {
+  for (const end = Date.now() + limit; !(await ready()) && Date.now() < end;) await new Promise(r => setTimeout(r, 20));
+}

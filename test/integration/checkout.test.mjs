@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
-import { setup, post, ORIGIN } from '../support.mjs';
+import { setup, post, until, ORIGIN } from '../support.mjs';
 
 const buyer = { produto: 'kit-teste', nome: 'Ana Teste', email: 'ana@example.com', cpfCnpj: '529.982.247-25', metodo: 'pix', aceite: true };
 
@@ -27,7 +27,7 @@ test('compra Pix: validação, cobrança, webhook idempotente, sessão restrita 
     const evt = { id: 'evt_1', event: 'PAYMENT_RECEIVED', payment: { id: 'pay_1', status: 'RECEIVED', externalReference: id } };
     assert.equal((await hook(evt)).status, 200);
     assert.equal((await (await hook(evt)).json()).duplicate, true);
-    await new Promise(r => setTimeout(r, 20));
+    await until(() => asaas.mails.length);
     assert.equal(asaas.mails.length, 1); assert.deepEqual([asaas.mails[0].from_email, asaas.mails[0].headers], ['rogpLabs <loja@example.com>', [{ 'Reply-To': 'contato@example.com' }]]); assert.match(asaas.mails[0].data.link, /\/acesso\/\?entrar=/);
     const paid = await status(); const cookie = paid.headers.get('set-cookie');
     assert.equal((await paid.json()).estado, 'pago'); assert.match(cookie, /labs_acesso=.*HttpOnly.*Secure/);
@@ -62,12 +62,12 @@ test('consulta reconcilia com o Asaas quando o webhook não chega; gratuito e pe
     asaas.status = 'CONFIRMED';
     const result = await (await fetch(`${base}/api/pedidos/${id}`, { headers: { 'x-pedido-segredo': order.segredo } })).json();
     assert.equal(result.estado, 'pago');
-    await new Promise(r => setTimeout(r, 20));
+    await until(() => asaas.mails.length);
     const before = asaas.mails.length;
     assert.equal((await post(base, '/api/acesso/link', { email: 'ninguem@example.com' })).status, 202);
     assert.equal(asaas.mails.length, before);
     assert.equal((await post(base, '/api/acesso/link', { email: 'ana@example.com' })).status, 202);
-    await new Promise(r => setTimeout(r, 50));
+    await until(() => asaas.mails.length > before);
     assert.equal(asaas.mails.length, before + 1);
     assert.equal((await post(base, '/api/pedidos', { produto: 'aula-livre', email: 'b@example.com', aceite: true })).status, 202);
     assert.equal((await post(base, '/api/pedidos', { produto: 'aula-livre', email: 'b@example.com' })).status, 422);
@@ -102,7 +102,7 @@ test('pedido de link responde igual e sem esperar o e-mail, e a falha do envio f
   const failures = async () => (await lab.app.storage.all('audit')).filter(item => item.acao === 'acesso.link_falhou');
   assert.equal((await failures()).length, 0);
   release(); mode = 'recusa';
-  for (let i = 0; i < 50 && !(await failures()).length; i++) await new Promise(r => setTimeout(r, 20));
+  await until(async () => (await failures()).length);
   const [failure, ...others] = await failures(); assert.equal(others.length, 0);
   assert.equal(JSON.stringify(failure).includes('cliente@'), false);
 });
@@ -131,7 +131,7 @@ test('e-mail que dá acesso sai só em texto simples: compra, gratuito, área do
   await post(lab.base, '/api/pedidos', { produto: 'aula-livre', email: 'b@example.com', aceite: true });
   await post(lab.base, '/api/acesso/link', { email: buyer.email });
   await post(lab.base, '/api/admin/sessao/link', { email: 'chefe@example.com' });
-  for (let i = 0; i < 50 && lab.asaas.mails.length < 4; i++) await new Promise(r => setTimeout(r, 20));
+  await until(() => lab.asaas.mails.length >= 4);
   assert.equal(lab.asaas.mails.length, 4);
   for (const mail of lab.asaas.mails) {
     assert.match(mail.data.link, /\?entrar=/);
