@@ -1,3 +1,6 @@
+---
+import PhoneField from './PhoneField.astro';
+---
 <form class="request-form com-erros contact-form" method="post" action="/api/leads" data-contact-form novalidate>
   <div class="field">
     <label for="contact-name">Nome</label>
@@ -9,11 +12,7 @@
     <input id="contact-email" name="email" type="email" autocomplete="email" required maxlength="180" data-error="contact-email-erro" />
     <p id="contact-email-erro" class="field-error">Informe um e-mail válido, como nome@exemplo.com.</p>
   </div>
-  <div class="field">
-    <label for="contact-whatsapp">WhatsApp com DDD (se quiser retorno por lá)</label>
-    <input id="contact-whatsapp" name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="(11) 90000-0000" data-error="contact-whatsapp-erro" />
-    <p id="contact-whatsapp-erro" class="field-error">Informe o WhatsApp com DDD, como (11) 90000-0000.</p>
-  </div>
+  <PhoneField id="contact-whatsapp" name="whatsapp" label="WhatsApp (se quiser retorno por lá)" />
   <div class="field">
     <label for="contact-company">Empresa ou organização (opcional)</label>
     <input id="contact-company" name="company" autocomplete="organization" maxlength="160" />
@@ -42,6 +41,7 @@
 </form>
 <script>
   import { bridgeValidity } from '../../javascript/validity';
+  import { phoneValue } from '../../javascript/phone';
 
   document.querySelectorAll<HTMLFormElement>('[data-contact-form]').forEach(form => {
     if (new URLSearchParams(location.search).get('assunto') === 'capacitacao') {
@@ -55,11 +55,8 @@
     const emailConsent = form.querySelector<HTMLInputElement>('[name=emailConsent]')!;
     const whatsappConsent = form.querySelector<HTMLInputElement>('[name=whatsappConsent]')!;
     const whatsapp = form.querySelector<HTMLInputElement>('[name=whatsapp]')!;
-    // O servidor aceita o número com ou sem +55, espaços e parênteses. Aqui só se confere a quantidade de dígitos.
     const validateChannels = () => {
-      const digits = whatsapp.value.replace(/\D/g, '').length;
       whatsapp.required = whatsappConsent.checked;
-      whatsapp.setCustomValidity(!whatsapp.value.trim() || (digits >= 10 && digits <= 15) ? '' : 'Informe o WhatsApp com DDD.');
       emailConsent.setCustomValidity(emailConsent.checked || whatsappConsent.checked ? '' : 'Escolha pelo menos um canal de retorno.');
     };
     form.addEventListener('input', validateChannels, true);
@@ -71,7 +68,7 @@
       pending = true; button.disabled = true; button.textContent = 'Enviando…'; message.textContent = ''; signal('submit');
       try {
         const data = Object.fromEntries(new FormData(form));
-        const response = await fetch('/api/leads', { method: 'POST', headers: { 'content-type': 'application/json', 'x-idempotency-key': key }, body: JSON.stringify({ ...data, emailConsent: emailConsent.checked, whatsappConsent: whatsappConsent.checked }) });
+        const response = await fetch('/api/leads', { method: 'POST', headers: { 'content-type': 'application/json', 'x-idempotency-key': key }, body: JSON.stringify({ ...data, whatsapp: phoneValue(whatsapp), emailConsent: emailConsent.checked, whatsappConsent: whatsappConsent.checked }) });
         const result = await response.json();
         if (response.status === 422) {
           message.textContent = Object.values(result.campos ?? {}).join(' ') || 'Confira os campos: algum dado não foi aceito. No WhatsApp, inclua o DDD.';

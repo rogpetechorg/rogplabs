@@ -13,6 +13,7 @@ export const routes = [
   ['POST', '/api/events', 'events#create', { ...form, limit: ['events', 120] }],
   ['POST', '/api/newsletter/subscribe', 'newsletter#create', { ...form, limit: ['forms', 10] }],
   ['POST', '/api/fila', 'waitlist#create', { ...form, limit: ['forms', 10] }],
+  ['POST', '/api/sugestoes', 'suggestions#create', { ...form, limit: ['forms', 10] }],
   ['GET', '/api/fila/eu', 'waitlist#show', { limit: ['fila', 60] }],
 
   // Loja
@@ -56,6 +57,8 @@ export const routes = [
   ['GET', '/api/admin/fila/:id/consentimentos', 'admin/waitlist#consents', { can: 'fila:ler' }],
   ['POST', '/api/admin/fila/:id/confirmar', 'admin/waitlist#confirm', { can: 'fila:escrever' }],
   ['POST', '/api/admin/fila/whatsapp', 'admin/waitlist#whatsapp', { json: true, can: 'fila:escrever' }],
+  ['GET', '/api/admin/sugestoes', 'admin/suggestions#index', { can: 'fila:ler' }],
+  ['DELETE', '/api/admin/sugestoes/:id', 'admin/suggestions#destroy', { can: 'fila:escrever' }],
   ['GET', '/api/admin/outbox', 'admin/outbox#index', { can: 'fila:ler' }],
   ['POST', '/api/admin/outbox/:id/repetir', 'admin/outbox#retry', { can: 'fila:escrever' }],
 

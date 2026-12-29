@@ -1,0 +1,28 @@
+---
+// Telefone de qualquer país: bandeira e código à esquerda, máscara enquanto a pessoa digita (app/javascript/phone.ts).
+// Todos os países da libphonenumber entram na lista. O Brasil vem primeiro.
+import { getCountries, getCountryCallingCode } from 'libphonenumber-js/min';
+interface Props { id: string; name: string; label: string }
+const { id, name, label } = Astro.props;
+const nomes = new Intl.DisplayNames('pt-BR', { type: 'region' });
+const bandeira = (iso: string) => String.fromCodePoint(...[...iso].map((letra) => 0x1f1a5 + letra.charCodeAt(0)));
+const paises = getCountries()
+  .map((iso) => ({ iso, nome: nomes.of(iso) ?? iso, ddi: getCountryCallingCode(iso), bandeira: bandeira(iso) }))
+  .sort((a, b) => Number(b.iso === 'BR') - Number(a.iso === 'BR') || a.nome.localeCompare(b.nome, 'pt-BR'));
+---
+<div class="field">
+  <label for={id}>{label}</label>
+  <div class="telefone" data-telefone>
+    <span class="telefone-pais">
+      <span data-telefone-pais aria-hidden="true">{paises[0].bandeira} +{paises[0].ddi}</span>
+      <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="m2.5 4.5 3.5 3.5 3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+      <select aria-label="País do WhatsApp" autocomplete="off">
+        {paises.map((pais) => <option value={pais.iso} data-ddi={pais.ddi} data-bandeira={pais.bandeira}>{pais.bandeira} {pais.nome} +{pais.ddi}</option>)}
+      </select>
+    </span>
+    <input id={id} name={name} type="tel" inputmode="tel" autocomplete="tel" maxlength="32" placeholder="(21) 99999-9999" data-error={`${id}-erro`} />
+  </div>
+  <p id={`${id}-erro`} class="field-error">Confira o número. No Brasil, inclua o DDD.</p>
+</div>
+
+<script>import '../../javascript/phone';</script>

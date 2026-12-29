@@ -1,42 +1,43 @@
 ---
 // Captura única da home: nome, e-mail, WhatsApp opcional, interesses e um consentimento por canal.
 // Textos de consentimento e interesses vêm de config/lancamento.json (a mesma fonte que o servidor valida).
+import PhoneField from './PhoneField.astro';
 import launch from '../../../config/lancamento.json';
 const { consentimento, fila } = launch;
 ---
 <form class="request-form com-erros waitlist-form" method="post" action="/api/fila" data-waitlist-form novalidate>
-  <div class="field">
-    <label for="fila-nome">Nome</label>
-    <input id="fila-nome" name="nome" autocomplete="name" required minlength="2" maxlength="120" data-error="fila-nome-erro" />
-    <p id="fila-nome-erro" class="field-error">Informe seu nome.</p>
+  <div class="fila-dupla">
+    <div class="field">
+      <label for="fila-nome">Nome</label>
+      <input id="fila-nome" name="nome" autocomplete="name" required minlength="2" maxlength="120" data-error="fila-nome-erro" />
+      <p id="fila-nome-erro" class="field-error">Informe seu nome.</p>
+    </div>
+    <div class="field">
+      <label for="fila-email">E-mail</label>
+      <input id="fila-email" name="email" type="email" inputmode="email" autocomplete="email" required maxlength="180" data-error="fila-email-erro" />
+      <p id="fila-email-erro" class="field-error">Informe um e-mail válido, como nome@exemplo.com.</p>
+    </div>
   </div>
-  <div class="field">
-    <label for="fila-email">E-mail</label>
-    <input id="fila-email" name="email" type="email" inputmode="email" autocomplete="email" required maxlength="180" data-error="fila-email-erro" />
-    <p id="fila-email-erro" class="field-error">Informe um e-mail válido, como nome@exemplo.com.</p>
-  </div>
-  <div class="field">
-    <label for="fila-telefone">WhatsApp com DDD (opcional)</label>
-    <input id="fila-telefone" name="telefone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" pattern="\+?[0-9 \(\)\-]{10,20}" placeholder="(21) 99999-9999" data-error="fila-telefone-erro" />
-    <p id="fila-telefone-erro" class="field-error">Informe o WhatsApp com DDD, como (21) 99999-9999.</p>
-  </div>
-  <fieldset>
+  <PhoneField id="fila-telefone" name="telefone" label="WhatsApp (opcional)" />
+  <fieldset class="fila-temas">
     <legend>O que você quer acompanhar?</legend>
     <div>
       {fila.interesses.map((item) => (
-        <label><input type="checkbox" name="interesses" value={item.id} /> {item.rotulo}</label>
+        <label><input type="checkbox" name="interesses" value={item.id} /> {item.rotulo.replace(/^Curso /, '')}</label>
       ))}
     </div>
   </fieldset>
   <div class="contact-trap" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off" /></label></div>
-  <fieldset>
-    <legend>Como você quer receber o aviso? Escolha pelo menos um.</legend>
-    <label class="contact-consent"><input type="checkbox" name="consentimentoEmail" data-error="fila-canal-erro" /> <span>{consentimento.email}</span></label>
-    <label class="contact-consent"><input type="checkbox" name="consentimentoWhatsapp" /> <span>{consentimento.whatsapp}</span></label>
+  <fieldset class="fila-canais">
+    <legend>Por onde avisamos? Escolha pelo menos um.</legend>
+    <label><input type="checkbox" name="consentimentoEmail" data-error="fila-canal-erro" /> <span>{consentimento.email}</span></label>
+    <label><input type="checkbox" name="consentimentoWhatsapp" /> <span>{consentimento.whatsapp}</span></label>
     <p id="fila-canal-erro" class="field-error">Escolha e-mail, WhatsApp ou os dois.</p>
   </fieldset>
-  <p class="form-note">Os dois canais são independentes e você pode sair de cada um quando quiser. Veja a <a href="/privacidade/#fila">política de privacidade</a>.</p>
-  <button class="button button-primary" type="submit" data-cta="entrar-fila">Entrar na lista</button>
+  <div class="fila-fim">
+    <button class="button button-primary" type="submit" data-cta="entrar-fila">Entrar na lista</button>
+    <p class="form-note">Você pode sair quando quiser. <a href="/privacidade/#fila">Privacidade</a></p>
+  </div>
   <p class="form-message" data-waitlist-message role="status" aria-live="polite"></p>
 </form>
 
@@ -52,12 +53,20 @@ const { consentimento, fila } = launch;
 </section>
 
 <style>
-  .waitlist-form { display: grid; gap: 1.5rem; }
+  .waitlist-form { display: grid; gap: 1.125rem; }
   .waitlist-form fieldset { margin: 0; }
-  .waitlist-form .contact-consent { width: 100%; }
-  .waitlist-form .contact-consent + .contact-consent { margin-top: 0.5rem; }
-  .waitlist-form .form-note { margin-top: 0; }
-  .waitlist-form .form-message:empty { min-height: 0; margin: 0; }
+  .fila-dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 1.125rem 1rem; }
+  .fila-temas div { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+  .waitlist-form fieldset label { display: flex; width: 100%; min-height: 2.5rem; align-items: center; padding: 0.25rem 0; border: 0; background: none; line-height: 1.3; }
+  .waitlist-form .fila-canais label { align-items: flex-start; font-size: 0.9375rem; line-height: 1.4; }
+  .fila-fim { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: center; }
+  .fila-fim .form-note { margin: 0; }
+
+  @media (max-width: 30rem) {
+    .fila-dupla { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  .waitlist-form .form-message:empty { margin-top: -1.125rem; }
   .waitlist-result { display: grid; gap: 0.75rem; }
   .waitlist-link { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
   .waitlist-link code { overflow-wrap: anywhere; }
@@ -67,6 +76,7 @@ const { consentimento, fila } = launch;
 <script>
   import { firstVisit, track } from '../../javascript/attribution';
   import { bridgeValidity } from '../../javascript/validity';
+  import { phoneValue } from '../../javascript/phone';
 
   type Result = { posicao: number | null; codigo: string; confirmado: boolean; link: string; whatsappLink: string; segredo?: string; created?: boolean };
   const SAVED = 'rogplabs_fila';
@@ -118,7 +128,7 @@ const { consentimento, fila } = launch;
       pending = true; button.disabled = true; message.textContent = 'Enviando…';
       const data = new FormData(form);
       const body = {
-        nome: data.get('nome'), email: data.get('email'), telefone: data.get('telefone'), website: data.get('website'),
+        nome: data.get('nome'), email: data.get('email'), telefone: phoneValue(phone), website: data.get('website'),
         interesses: data.getAll('interesses'), consentimentoEmail: emailConsent.checked, consentimentoWhatsapp: whatsappConsent.checked,
         atribuicao: firstVisit(),
       };

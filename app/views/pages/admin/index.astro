@@ -11,8 +11,8 @@
   <meta name="description" content="Administração de produtos, pedidos e acessos do rogpLabs." />
   <meta name="robots" content="noindex, nofollow" />
   <link rel="canonical" href="https://rogplabs.rogpe.tech/admin/" />
-  <meta name="color-scheme" content="light dark" />
-  <script is:inline>try { const tema = localStorage.getItem('rogplabs_tema'); if (tema === 'light' || tema === 'dark') document.querySelector('meta[name="color-scheme"]').content = tema; } catch {}</script>
+  <meta name="color-scheme" content="light" />
+  <script is:inline>try { const tema = localStorage.getItem('rogplabs_tema'); if (tema === 'dark') document.querySelector('meta[name="color-scheme"]').content = tema; } catch {}</script>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 </head>
 <body>
@@ -39,6 +39,7 @@
         <button type="button" data-tab="versoes" aria-current="true">Página inicial</button>
         <button type="button" data-tab="produtos">Produtos</button>
         <button type="button" data-tab="pedidos">Pedidos</button>
+        <button type="button" data-tab="sugestoes">Pedidos de teste</button>
         <button type="button" data-tab="chaves">Chaves de API</button>
         <button type="button" data-tab="auditoria">Auditoria</button>
       </nav>
@@ -96,6 +97,14 @@
         </div>
       </section>
 
+      <section data-panel="sugestoes" hidden aria-labelledby="sug-t">
+        <h1 id="sug-t">Pedidos de teste</h1>
+        <p>O que as pessoas pediram na página inicial, do mais novo para o mais antigo.</p>
+        <div class="scroll" role="region" aria-labelledby="sug-t" tabindex="0">
+          <table><thead><tr><th>data</th><th>pedido</th><th>links</th><th>formato</th><th>e-mail</th><th></th></tr></thead><tbody data-sugestoes></tbody></table>
+        </div>
+      </section>
+
       <section data-panel="chaves" hidden aria-labelledby="key-t">
         <h1 id="key-t">Chaves de API</h1>
         <p>Para agentes e scripts (<code>pnpm labs</code>). A chave completa aparece uma única vez.</p>
@@ -116,8 +125,7 @@
   </main>
   <script>import '../../../javascript/admin';</script>
   <style is:global>
-    :root { color-scheme: light dark; --fundo: light-dark(#fff, #19112f); --faixa: light-dark(#f1edff, #241a42); --texto: light-dark(#1c1433, #f5f2ff); --linha: light-dark(#d6cdf0, #43356b); --borda: light-dark(#7a6e9c, #9488bb); --acao: light-dark(#5a35c8, #bcabff); --erro: light-dark(#b02a1e, #ffa99f); accent-color: var(--acao); }
-    :root:has(> head > meta[name="color-scheme"][content="light"]) { color-scheme: light; }
+    :root { color-scheme: light; --fundo: light-dark(#fff, #121214); --faixa: light-dark(#f5f5f7, #1d1d20); --texto: light-dark(#17161a, #f7f7f8); --linha: light-dark(#dededf, #37373c); --borda: light-dark(#77767d, #8e8d96); --acao: light-dark(#5a35c8, #c3b5ff); --erro: light-dark(#b02a1e, #ffa99f); accent-color: var(--acao); }
     :root:has(> head > meta[name="color-scheme"][content="dark"]) { color-scheme: dark; }
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
@@ -134,7 +142,7 @@
     button, input, select, textarea { color: inherit; border: 1px solid var(--borda); border-radius: 8px; background: var(--fundo); }
     button, input, select { font: inherit; min-height: 44px; padding: 0 .875rem; } button { cursor: pointer; } input[type="file"] { padding-block: .5rem; }
     button:hover { border-color: var(--acao); color: var(--acao); }
-    [data-usar][aria-pressed="true"] { border-color: var(--acao); background: var(--acao); color: light-dark(#fff, #19112f); font-weight: 700; }
+    [data-usar][aria-pressed="true"] { border-color: var(--acao); background: var(--acao); color: light-dark(#fff, #121214); font-weight: 700; }
     .scroll { max-width: 100%; overflow-x: auto; }
     .tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; }
     .tabs [aria-current="true"] { font-weight: 700; border-bottom-color: var(--acao); }

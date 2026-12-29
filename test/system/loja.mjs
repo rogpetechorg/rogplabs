@@ -97,7 +97,8 @@ describe('loja no navegador', { concurrency: 4 }, () => {
 
   it('curso em pré-venda: da home ao Pix pago e à área do cliente', async t => {
     const { origin, page, errors, asaas, foto, browser } = await abrir(t);
-    await page.goto(origin); await semMedicao(page);
+    // A home sorteia a versão; na 2, o link deste curso fica na aba fechada.
+    await page.goto(`${origin}/?versao=1`); await semMedicao(page);
     await page.locator('main a[href="/recursos/curso-ia-para-negocios/"]:visible').first().click();
     await page.waitForURL('**/recursos/curso-ia-para-negocios/');
     assert.match(await page.locator('.checkout-price').textContent(), /99,90/);
@@ -385,6 +386,55 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     });
   }
 
+  it('telefone: máscara do Brasil, código colado troca o país, e apagar anda pela máscara', async t => {
+    const { origin, page, errors, admin } = await abrir(t);
+    await page.goto(`${origin}/#fila`); await semMedicao(page);
+    const fila = page.locator('[data-waitlist-form]'), campo = fila.locator('[name=telefone]'), pais = fila.getByLabel('País do WhatsApp'), face = fila.locator('[data-telefone-pais]');
+    const biblioteca = page.waitForResponse(r => /\/_astro\/.*\.js$/.test(r.url()));
+    await campo.click(); await biblioteca;
+    const digitar = async (texto, esperado) => { await campo.fill(''); await campo.pressSequentially(texto); await page.waitForFunction(([el, v]) => el.value === v, [await campo.elementHandle(), esperado]); };
+    await digitar('21999998888', '(21) 99999-8888');
+    await campo.fill(''); await campo.pressSequentially('123123123123123');
+    assert.ok((await campo.inputValue()).replace(/\D/g, '').length <= 13, 'número maior que o do país');
+    await campo.fill('+351912345678');
+    assert.equal(await pais.inputValue(), 'PT'); assert.match(await face.textContent(), /\+351/);
+    assert.equal((await campo.inputValue()).replace(/\D/g, ''), '912345678');
+    await pais.selectOption('US'); await digitar('4155552671', '(415) 555-2671');
+    await pais.selectOption('BR'); await digitar('2199', '(21) 99');
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace');
+    assert.equal((await campo.inputValue()).replace(/\D/g, ''), '');
+    await campo.fill('+351912345678');
+    await fila.getByLabel('Nome').fill('Pessoa de Teste'); await fila.getByLabel('E-mail', { exact: true }).fill('fora@example.com');
+    await fila.locator('[name=consentimentoWhatsapp]').check();
+    await fila.getByRole('button', { name: 'Entrar na lista' }).click();
+    await page.locator('[data-waitlist-result]').waitFor();
+    const { inscricoes } = await (await admin('GET', '/fila')).json();
+    assert.equal(inscricoes[0].telefone, '+351912345678');
+    assert.deepEqual(errors, []);
+  });
+
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) it(`pedido de teste: escreve, cola links e envia sem sair do site em ${viewport.width}px`, async t => {
+    const { origin, page, errors, admin, foto } = await abrir(t, { viewport });
+    await page.goto(`${origin}/#pedidos`); await semMedicao(page);
+    const form = page.locator('[data-request-form]'), link = form.getByLabel('Links de referência'), itens = form.locator('[data-links] li');
+    await form.getByRole('button', { name: 'Enviar pedido' }).click();
+    await page.locator('#pedido-pergunta-erro').waitFor();
+    await form.getByLabel('O que você quer ver testado?').fill('Dá para fechar o caixa com um agente?');
+    await link.fill('youtube.com/watch?v=abc https://exemplo.com/artigo'); await link.press('Enter');
+    assert.equal(await itens.count(), 2);
+    await link.fill('isto-nao-e-link'); await form.getByRole('button', { name: 'Adicionar' }).click();
+    assert.match(await form.locator('[data-link-aviso]').textContent(), /não parece um link/);
+    await link.fill(''); await form.getByRole('button', { name: /Remover exemplo.com/ }).click();
+    assert.equal(await itens.count(), 1);
+    await semEstouro(page); await foto(`pedido-${viewport.width}`);
+    await form.getByRole('button', { name: 'Enviar pedido' }).click();
+    await form.getByText(/Pedido recebido. Protocolo TESTE-/).waitFor();
+    assert.equal(await itens.count(), 0);
+    const { sugestoes } = await (await admin('GET', '/sugestoes')).json();
+    assert.deepEqual(sugestoes.map(s => [s.pergunta, s.links]), [['Dá para fechar o caixa com um agente?', ['https://youtube.com/watch?v=abc']]]);
+    assert.deepEqual(errors, []);
+  });
+
   it('menu do celular fecha com Esc e com toque fora, e o tema escolhido continua na página seguinte', async t => {
     const { origin, page, errors } = await abrir(t, { viewport: { width: 390, height: 844 } });
     await page.goto(origin); await semMedicao(page);
@@ -398,6 +448,9 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     }
     const fundo = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     const claro = await fundo();
+    assert.equal(claro, 'rgb(255, 255, 255)', 'a página não abriu no tema claro');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    assert.equal(await fundo(), claro, 'o tema do aparelho mudou a página');
     await page.getByRole('button', { name: /Trocar entre tema/ }).click();
     const escuro = await fundo();
     assert.notEqual(escuro, claro);
@@ -435,7 +488,7 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     await telefone.fill('(11) 90000-0000');
     await page.locator('#contact-whatsapp-erro').waitFor({ state: 'hidden' });
     const [pedido] = await Promise.all([page.waitForRequest('**/api/leads'), enviar.click()]);
-    assert.equal(pedido.postDataJSON().whatsapp, '(11) 90000-0000');
+    assert.equal(pedido.postDataJSON().whatsapp, '+5511900000000');
     await semEstouro(page);
     assert.deepEqual(errors, []);
   });

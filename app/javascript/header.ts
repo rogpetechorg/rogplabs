@@ -1,25 +1,20 @@
 // Cabeçalho: troca de tema e menu do celular.
-// O tema segue o sistema. A escolha manual fica neste navegador e some quando volta a coincidir com o sistema.
+// O site abre no claro para todo mundo. O escuro é escolha da pessoa e fica guardado neste navegador.
 const KEY = 'rogplabs_tema';
 const scheme = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
-const system = matchMedia('(prefers-color-scheme: dark)');
 
-function apply(value: string | null) {
-  if (!scheme) return;
-  scheme.content = value === 'light' || value === 'dark' ? value : 'light dark';
-  for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
-    meta.content = (value ?? meta.dataset.esquema) === 'dark' ? '#19112f' : '#ffffff';
-  }
+function apply(dark: boolean) {
+  if (scheme) scheme.content = dark ? 'dark' : 'light';
+  const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (bar) bar.content = dark ? '#121214' : '#ffffff';
 }
 
 document.querySelector('[data-tema]')?.addEventListener('click', () => {
-  const current = scheme?.content === 'light dark' ? (system.matches ? 'dark' : 'light') : scheme?.content;
-  const next = current === 'dark' ? 'light' : 'dark';
-  const saved = next === (system.matches ? 'dark' : 'light') ? null : next;
-  try { if (saved) localStorage.setItem(KEY, saved); else localStorage.removeItem(KEY); } catch { /* Sem armazenamento, vale só nesta página. */ }
-  apply(saved);
+  const dark = scheme?.content !== 'dark';
+  try { if (dark) localStorage.setItem(KEY, 'dark'); else localStorage.removeItem(KEY); } catch { /* Sem armazenamento, vale só nesta página. */ }
+  apply(dark);
 });
-addEventListener('storage', (event) => { if (event.key === KEY || event.key === null) apply(event.key ? event.newValue : null); });
+addEventListener('storage', (event) => { if (event.key === KEY || event.key === null) apply(event.newValue === 'dark'); });
 
 const menu = document.querySelector<HTMLDetailsElement>('.mobile-menu');
 menu?.addEventListener('click', (event) => { if ((event.target as Element).closest('nav a')) menu.open = false; });
