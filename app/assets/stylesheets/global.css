@@ -1,35 +1,35 @@
 /* Tokens e componentes comuns. Decisões em DESIGN.md. */
 :root {
-  color-scheme: light dark;
+  /* Claro para todo mundo. O escuro só entra quando a pessoa escolhe no cabeçalho. */
+  color-scheme: light;
 
-  &:has(> head > meta[name="color-scheme"][content="light"]) { color-scheme: light; }
   &:has(> head > meta[name="color-scheme"][content="dark"]) { color-scheme: dark; }
 
   /* Superfícies */
-  --color-canvas: light-dark(#ffffff, #19112f);
-  --color-surface: light-dark(#f1edff, #241a42);
-  --color-surface-hover: light-dark(#e6dffc, #2f2354);
-  --color-field: light-dark(#ffffff, #19112f);
-  --color-campo: light-dark(#bcabff, #42279f);
-  --color-on-campo: light-dark(#1c1433, #ffffff);
-  --color-code: light-dark(#1c1433, #0f0920);
-  --color-on-code: #efeaff;
+  --color-canvas: light-dark(#ffffff, #121214);
+  --color-surface: light-dark(#f5f5f7, #1d1d20);
+  --color-surface-hover: light-dark(#eaeaed, #29292d);
+  --color-field: light-dark(#ffffff, #121214);
+  --color-campo: light-dark(#e9e9ec, #2a2a2f);
+  --color-on-campo: light-dark(#17161a, #f7f7f8);
+  --color-code: light-dark(#1b1a1f, #0a0a0b);
+  --color-on-code: #f2f2f4;
 
   /* Texto */
-  --color-ink: light-dark(#1c1433, #f5f2ff);
-  --color-ink-muted: light-dark(#544a70, #c6bee0);
-  --color-border: light-dark(#d6cdf0, #43356b);
-  --color-border-strong: light-dark(#7a6e9c, #9488bb);
+  --color-ink: light-dark(#17161a, #f7f7f8);
+  --color-ink-muted: light-dark(#55545c, #c2c1c9);
+  --color-border: light-dark(#dededf, #37373c);
+  --color-border-strong: light-dark(#77767d, #8e8d96);
 
   /* Roxo: ação, seleção, foco */
-  --color-accent: light-dark(#5a35c8, #bcabff);
-  --color-accent-hover: light-dark(#42279f, #d7ccff);
-  --color-on-accent: light-dark(#ffffff, #1c1433);
+  --color-accent: light-dark(#5a35c8, #c3b5ff);
+  --color-accent-hover: light-dark(#42279f, #ddd5ff);
+  --color-on-accent: light-dark(#ffffff, #17161a);
   --color-logo: light-dark(#42279f, #ffffff);
 
   --color-positive: light-dark(#0f6b46, #86e0b2);
   --color-error: light-dark(#b02a1e, #ffa99f);
-  --color-error-tint: light-dark(#fdeeec, #3a1a2b);
+  --color-error-tint: light-dark(#fdeeec, #361d1b);
 
   /* Famílias OFL. A de código aparece só em código e nome de arquivo. */
   --font-body: "Bricolage Grotesque Variable", "Bricolage reserva", system-ui, sans-serif;
@@ -312,8 +312,44 @@ input:is([type="checkbox"], [type="radio"]) { width: 1.25rem; height: 1.25rem; f
   &:has(input:checked) { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
 }
 
+.request-form.waitlist-form label:has(input) { box-shadow: none; }
+
 .request-form fieldset .contact-consent { width: 100%; align-items: flex-start; padding-block: 0.75rem; font-size: 0.9375rem; line-height: 1.45; }
 .request-form fieldset .contact-consent + .contact-consent { margin-top: 0.5rem; }
+
+/* Telefone: a lista de países cobre a bandeira, então o toque e o teclado usam o seletor do próprio aparelho. */
+.telefone {
+  display: flex;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-field);
+
+  &:has(input:focus-visible) { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+  &:has(:user-invalid) { border-color: var(--color-error); }
+}
+
+.telefone-pais {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.375rem;
+  padding-inline: 0.875rem 0.625rem;
+  border-right: 1px solid var(--color-border);
+  font-variant-numeric: tabular-nums;
+
+  &:hover { background: var(--color-surface-hover); }
+  &:has(select:focus-visible) { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+}
+
+.field .telefone-pais select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; opacity: 0; cursor: pointer; }
+.telefone-pais option { background: var(--color-field); color: var(--color-ink); }
+.field .telefone > input { flex: 1; min-width: 0; border: 0; background: none; outline: 0; }
+
+/* Links adicionados ao pedido de teste */
+.pedido-links li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--color-border); }
+.pedido-links span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pedido-links button { min-height: 2.75rem; flex: none; padding: 0; border: 0; background: none; color: var(--color-accent); text-decoration: underline; text-underline-offset: 0.2rem; }
 
 /* Erro no próprio campo, mostrado depois da interação */
 .com-erros .field { display: flex; flex-direction: column; gap: 0.375rem; }

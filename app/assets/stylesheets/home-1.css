@@ -3,8 +3,8 @@
 .hero { position: relative; overflow: hidden; background: var(--color-campo); color: var(--color-on-campo); }
 .hero h1 { font-size: clamp(2.75rem, 1.2rem + 6.4vw, 6.25rem); line-height: 0.97; }
 .hero-copy { position: relative; z-index: 1; max-width: 41rem; padding-block: 2.5rem 9.5rem; }
-.hero .button-primary { background: var(--color-on-campo); color: light-dark(#ffffff, #42279f); }
-.hero .button-primary:hover { background: light-dark(#352a57, #e6dffc); }
+.hero .button-primary { background: var(--color-on-campo); color: light-dark(#ffffff, #17161a); }
+.hero .button-primary:hover { background: light-dark(#35343b, #dcdce0); }
 .hero :focus-visible, .site-header :focus-visible { outline-color: currentColor; }
 .hero > .container > img { position: absolute; right: max(2.5rem, calc(50% - 36.25rem)); bottom: 0; width: min(41vw, 36.25rem); height: auto; }
 

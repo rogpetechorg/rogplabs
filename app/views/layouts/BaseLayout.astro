@@ -53,17 +53,15 @@ const organization = {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
-    <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" data-esquema="light" />
-    <meta name="theme-color" content="#19112f" media="(prefers-color-scheme: dark)" data-esquema="dark" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#ffffff" />
     <script is:inline>
       try {
-        const tema = localStorage.getItem('rogplabs_tema');
-        if (tema === 'light' || tema === 'dark') {
-          document.querySelector('meta[name="color-scheme"]').content = tema;
-          for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.content = tema === 'dark' ? '#19112f' : '#ffffff';
+        if (localStorage.getItem('rogplabs_tema') === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = 'dark';
+          document.querySelector('meta[name="theme-color"]').content = '#121214';
         }
-      } catch {}
+      } catch { /* Sem armazenamento, fica no claro. */ }
     </script>
     <meta name="robots" content={noindex ? 'noindex,follow' : 'index,follow,max-image-preview:large'} />
     <link rel="canonical" href={canonical} />

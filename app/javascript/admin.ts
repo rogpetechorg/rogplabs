@@ -1,4 +1,6 @@
 // Tela /admin: cliente fino da API /api/admin. Sem estado próprio além do que a API devolve.
+import { FORMATS } from '../helpers/suggestion.mjs';
+
 // biome-ignore lint/suspicious/noExplicitAny: respostas JSON da API de admin, validadas no servidor.
 type Json = any;
 const $ = <T extends HTMLElement = HTMLElement>(sel: string): T => {
@@ -79,6 +81,19 @@ async function pedidos() {
   const body = $('[data-pedidos]'); body.replaceChildren();
   for (const o of pedidos) { const row = body.insertRow(); for (const v of [new Date(o.createdAt).toLocaleString('pt-BR'), o.produto, o.email, o.metodo, brl(o.valor), o.estado, o.desistenciaAte ? o.desistenciaAte.split('-').reverse().join('/') : '']) cell(row, v); }
 }
+async function sugestoes() {
+  const { sugestoes: itens } = await api('GET', '/sugestoes');
+  const body = $<HTMLTableSectionElement>('[data-sugestoes]'); body.replaceChildren();
+  for (const s of itens) {
+    const row = body.insertRow();
+    cell(row, new Date(s.createdAt).toLocaleString('pt-BR')); cell(row, s.pergunta);
+    const links = cell(row, '');
+    for (const link of s.links) { const a = document.createElement('a'); a.href = link; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = new URL(link).hostname; links.append(a, ' '); }
+    cell(row, FORMATS[s.formato as keyof typeof FORMATS] ?? s.formato); cell(row, s.email);
+    const td = cell(row, '');
+    if (permissions.has('fila:escrever')) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Apagar'; b.onclick = () => { if (confirm('Apagar este pedido de teste?')) api('DELETE', `/sugestoes/${s.id}`).then(sugestoes).then(() => say('Pedido de teste apagado')).catch(explain); }; td.append(b); }
+  }
+}
 async function chaves() {
   const { chaves: itens } = await api('GET', '/chaves');
   const body = $('[data-chaves]'); body.replaceChildren();
@@ -92,7 +107,7 @@ async function auditoria() {
   const body = $('[data-auditoria]'); body.replaceChildren();
   for (const r of registros) { const row = body.insertRow(); for (const v of [new Date(r.em).toLocaleString('pt-BR'), r.quem, r.acao, r.alvo]) cell(row, v); }
 }
-const loaders: Record<string, () => Promise<void>> = { versoes, produtos, pedidos, chaves, auditoria };
+const loaders: Record<string, () => Promise<void>> = { versoes, produtos, pedidos, sugestoes, chaves, auditoria };
 
 for (const tab of document.querySelectorAll<HTMLButtonElement>('[data-tab]')) tab.addEventListener('click', () => {
   for (const t of document.querySelectorAll<HTMLButtonElement>('[data-tab]')) t.setAttribute('aria-current', String(t === tab));

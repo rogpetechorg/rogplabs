@@ -48,4 +48,4 @@ Radar, registro e vídeos são Content Collections do Astro em `app/content/`, v
 
 ## Comunidade
 
-Discussões no [GitHub Discussions](https://github.com/rogpetechorg/rogplabs/discussions). Pedidos concretos começam pelo formulário da home, que abre uma issue preenchida para revisão.
+Discussões no [GitHub Discussions](https://github.com/rogpetechorg/rogplabs/discussions). Pedidos de teste chegam pelo formulário da home e aparecem em `/admin/`, na aba Pedidos de teste.
