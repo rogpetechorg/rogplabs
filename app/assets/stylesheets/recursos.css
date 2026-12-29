@@ -46,6 +46,24 @@ form:not(.com-erros) .field:has(.field-error:not([hidden])) { padding-left: 0.75
 .pix-box img { width: 12.5rem; height: 12.5rem; justify-self: center; border-radius: var(--radius); background: #fff; }
 .pix-box label { margin-bottom: -0.75rem; font-weight: 600; }
 .pix-status { padding-left: 0.75rem; border-left: 3px solid var(--color-accent); }
+.pix-box:focus-visible { border-radius: var(--radius); outline-offset: 0.5rem; }
+.pix-titulo { font-size: 1.375rem; font-weight: 600; }
+
+/* Lugar do QR Code enquanto ele é gerado: mesmo tamanho, para a troca não mover a página. */
+.pix-espera { position: relative; width: 12.5rem; height: 12.5rem; justify-self: center; overflow: hidden; border-radius: var(--radius); background: var(--color-canvas); color: var(--color-accent); }
+.pix-espera i { position: absolute; width: 3.25rem; height: 3.25rem; border: 0.5rem solid; border-radius: 0.375rem; }
+.pix-espera i::after { position: absolute; inset: 0.5rem; border-radius: 0.125rem; background: currentColor; content: ""; }
+.pix-espera i:nth-child(1) { top: 1rem; left: 1rem; }
+.pix-espera i:nth-child(2) { top: 1rem; right: 1rem; }
+.pix-espera i:nth-child(3) { bottom: 1rem; left: 1rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-gerando]:not([data-parado]) .pix-espera i { animation: pix-espera 2.4s ease-in-out infinite; }
+  [data-gerando]:not([data-parado]) .pix-espera i:nth-child(2) { animation-delay: 0.3s; }
+  [data-gerando]:not([data-parado]) .pix-espera i:nth-child(3) { animation-delay: 0.6s; }
+}
+
+@keyframes pix-espera { 50% { opacity: 0.35; } }
 .paid-title { color: var(--color-positive); font-size: 1.375rem; font-weight: 600; }
 .copy-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; }
 .copy-row input { font-family: var(--font-mono); font-size: 0.875rem; }

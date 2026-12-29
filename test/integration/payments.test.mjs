@@ -228,6 +228,7 @@ test('reembolso total avisa o comprador uma única vez, com recurso, valor e ped
   await refund.lab.app.retry();
   assert.equal(refund.sent.length, 1);
   const [message] = refund.sent;
+  assert.equal(message.content_type, 'html'); // aviso sem link de acesso
   assert.deepEqual([message.subscriber_email, message.template_id, message.from_email, message.headers], [buyer.email, 9, 'rogpLabs <loja@example.com>', [{ 'Reply-To': 'contato@example.com' }]]);
   assert.deepEqual({ ...message.data, valor: message.data.valor.replace(/\s/g, ' ') }, { titulo: 'Kit de teste', valor: 'R$ 39,00', pedido: refund.id });
   const order = await refund.order(); assert.deepEqual([order.estado, order.refundMail], ['estornado', 'enviado']);
@@ -604,11 +605,11 @@ test('em produção a compra fica fechada com VENDA_PARA vazio ou desconhecido, 
 
 const umAno = () => new Date(Date.now() + 365 * 86400000).toISOString();
 
-async function pixEmitido(t) {
+async function pixEmitido(t, { semQr = false } = {}) {
   const id = randomUUID(), secret = randomBytes(32).toString('hex');
   const headers = { 'x-idempotency-key': id, 'x-pedido-segredo': secret };
   const charge = { charge_id: 'chg_vencimento', order_id: id, amount_cents: 3900, currency: 'BRL', account_ref: 'lab', status: 'pending', sequence: 0,
-    pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: umAno() } };
+    checkout_url: 'https://sandbox.asaas.com/i/chg_vencimento', ...(!semQr && { pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: umAno() } }) };
   let due;
   const lab = await setup({
     env: { ...payEnv, PAYMENTS_ENABLED: 'true' },
@@ -645,6 +646,37 @@ test('o comprador recebe o vencimento do pedido, e não a validade do QR Code', 
   for (const pedido of [pix.created, await pix.show()]) {
     assert.deepEqual(pedido.pix, { copiaECola: '000201PIX', imagem: 'iVBORw==', vence: pix.due });
     assert.ok(!JSON.stringify(pedido).includes(pix.charge.pix.expires_at));
+  }
+});
+
+test('Pix pendente sem QR Code: o pedido fica guardado, sem página do Asaas, e o código chega na mesma cobrança', async t => {
+  const pix = await pixEmitido(t, { semQr: true });
+  assert.deepEqual([pix.created.estado, pix.created.metodo, pix.created.pix, pix.created.invoiceUrl], ['aguardando', 'pix', undefined, undefined]);
+  assert.equal((await pix.show()).pix, undefined);
+  pix.charge.pix = { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: umAno() };
+  await pix.lab.app.storage.save('orders', { ...await pix.order(), checkedAt: undefined });
+  const pronto = await pix.show();
+  assert.deepEqual([pronto.pedido, pronto.pix.copiaECola, pronto.invoiceUrl], [pix.id, '000201PIX', undefined]);
+  assert.equal((await pix.lab.app.storage.all('orders')).length, 1);
+});
+
+test('só o cancelamento sem pagamento diz que nada foi cobrado', async t => {
+  const consultar = async (pix, mudanca) => {
+    Object.assign(pix.charge, { pix: undefined }, mudanca);
+    await pix.lab.app.storage.save('orders', { ...await pix.order(), checkedAt: undefined });
+    const { estado, semPagamento } = await pix.show(); return [estado, semPagamento];
+  };
+  const novo = await pixEmitido(t);
+  assert.equal(novo.created.semPagamento, undefined);
+  assert.deepEqual(await consultar(novo, { status: 'overdue', sequence: 1 }), ['vencido', undefined]);
+  assert.deepEqual(await consultar(novo, { status: 'canceled', sequence: 2 }), ['cancelado', true]);
+  const pago = await pixEmitido(t);
+  await pago.pay();
+  assert.deepEqual(await consultar(pago, { status: 'canceled', sequence: 2 }), ['cancelado', undefined]);
+  for (const [status, estado] of [['disputed', 'em_revisao'], ['refunded', 'estornado']]) {
+    const outro = await pixEmitido(t);
+    await outro.pay();
+    assert.deepEqual(await consultar(outro, { status, sequence: 2, ...(status === 'refunded' && { refunded_amount_cents: 3900 }) }), [estado, undefined]);
   }
 });
 
