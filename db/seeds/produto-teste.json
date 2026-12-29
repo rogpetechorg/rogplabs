@@ -1,0 +1,19 @@
+{
+  "produtos": [
+    {
+      "id": "teste-da-equipe",
+      "teste": true,
+      "tipo": "kit",
+      "titulo": "Teste da equipe",
+      "resumo": "Compra de teste da equipe, para conferir o pagamento e a entrega.",
+      "preco": 500,
+      "ordem": 999,
+      "entregaveis": ["Um texto curto que confirma a liberação do acesso"],
+      "conteudo": {
+        "prompts": [
+          { "titulo": "Acesso confirmado", "uso": "Se você está lendo isto, o pagamento foi confirmado e o acesso abriu.", "texto": "Acesso de teste liberado. Pode pedir o reembolso." }
+        ]
+      }
+    }
+  ]
+}

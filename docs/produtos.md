@@ -35,6 +35,7 @@ o exemplo completo está em `db/seeds/produtos.json`.
 | `conteudo.aulas[].video` | ID do vídeo **não listado** no YouTube |
 | `conteudo.arquivos[].arquivo` | Nome de um arquivo enviado para o produto |
 | `prevenda.inicio` | Opcional. Produto vendido antes do conteúdo existir; a data `AAAA-MM-DD` aparece na página e na área do cliente |
+| `teste` | Opcional. `true` cria o produto de teste da equipe ([abaixo](#produto-de-teste-da-equipe)). Não muda depois de criado |
 | `estado` | `rascunho` → `publicado` → `arquivado`. Muda só pelas ações publicar, despublicar e arquivar |
 
 Campos desconhecidos são recusados, com a lista do que corrigir.
@@ -48,6 +49,25 @@ Campos desconhecidos são recusados, com a lista do que corrigir.
 - **Despublicar** devolve a rascunho um produto publicado ou arquivado.
 - A importação confere o arquivo inteiro, inclusive se um produto já publicado continua publicável, e grava tudo ou nada. `--simular` faz
   a mesma conferência e mostra o que seria criado ou atualizado.
+
+## Produto de teste da equipe
+
+Todo teste em produção usa um produto com `"teste": true`, de valor baixo, pago pelo rogpay. Ele segue o caminho do curso: formulário, QR Code,
+aviso, acesso, e-mail de compra e reembolso.
+
+- **Quem vê:** só quem entrou em `/admin/` com papel `admin`, no mesmo navegador, em `/recursos/<id>/`. Para os outros, a página e o pedido
+  respondem 404, mesmo com a venda aberta ao público. Ele não entra na lista, na API pública, no mapa do site nem nas métricas de venda.
+- **Valor:** vem do campo `preco` do cadastro, de 500 a 1000 centavos. O teto de R$ 10,00 está em `app/models/product.mjs`. O mínimo é o de
+  todos os produtos: em 29/12/2026 o Asaas de testes recusou R$ 1,00 e R$ 4,99 e aceitou R$ 5,00 em Pix, boleto e cartão. O pedido usa sempre o preço do cadastro, nunca um valor enviado pelo navegador.
+- **Id próprio:** `teste` não muda depois de criado, para quem pagou o valor de teste nunca ganhar acesso a um curso.
+
+```bash
+pnpm labs produtos importar db/seeds/produto-teste.json   # ou depois de mudar "preco", para atualizar o valor
+pnpm labs produtos publicar teste-da-equipe
+pnpm labs produtos despublicar teste-da-equipe            # quando o teste acabar
+```
+
+O valor é R$ 5,00. A cobrança ainda vai ao rogpay sem marca de teste, que só a versão 0.5.4 dele vai conhecer.
 
 ## Três jeitos de cadastrar
 

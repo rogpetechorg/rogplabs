@@ -576,6 +576,70 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     assert.deepEqual(errors, []);
   });
 
+  it('produto de teste: 404 e fora da lista e do mapa para o público; a equipe compra em 390 e 1440; trocar o produto no formulário não funciona', async t => {
+    const conta = { product_ref: 'rogplabs', environment: 'sandbox', account_ref: 'conta-teste' };
+    const pay = { origem: 'http://127.0.0.1:3100', cobrancas: new Map() };
+    const { browser, origin, page, errors, asaas, admin } = await abrir(t, {
+      env: {
+        ASAAS_API_KEY: '', PAYMENTS_ENABLED: 'true', PAYMENTS_BASE_URL: pay.origem, PAYMENTS_TOKEN: 'fixture', PAYMENTS_WEBHOOK_SECRET: 'p'.repeat(40),
+        PAYMENTS_EXPECTED_PRODUCT_REF: conta.product_ref, PAYMENTS_EXPECTED_ENVIRONMENT: conta.environment, PAYMENTS_EXPECTED_ACCOUNT_REF: conta.account_ref,
+      },
+      async handle(url, init) {
+        if (!url.startsWith(`${pay.origem}/`)) return null;
+        if (url.endsWith('/v1/account')) return Response.json({ ...conta, available: true, allowed_methods: ['pix'] });
+        if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), account_ref: conta.account_ref, status: 'linked' });
+        if (init.method === 'POST') {
+          const { order_id, amount_cents } = JSON.parse(init.body);
+          pay.cobrancas.set(order_id, { charge_id: `chg_${pay.cobrancas.size}`, order_id, amount_cents, account_ref: conta.account_ref, currency: 'BRL', status: 'pending', sequence: 0,
+            pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: '2030-01-01T00:00:00Z' } });
+          return Response.json(pay.cobrancas.get(order_id), { status: 201 });
+        }
+        return Response.json(pay.cobrancas.get(url.split('/').at(-1)));
+      },
+    });
+    const { produtos: [teste] } = JSON.parse(await readFile('db/seeds/produto-teste.json', 'utf8'));
+    assert.equal((await admin('POST', '/produtos/importar', { produtos: [teste] })).status, 200);
+    assert.equal((await admin('POST', `/produtos/${teste.id}/publicar`)).status, 200);
+    const endereco = `${origin}/recursos/${teste.id}/`;
+
+    // Público, com a venda aberta: igual a um produto que não existe.
+    const [oculto, inexistente] = [await page.request.get(endereco), await page.request.get(`${origin}/recursos/nao-existe/`)];
+    assert.deepEqual([oculto.status(), await oculto.text()], [404, await inexistente.text()]);
+    for (const caminho of ['/', '/?versao=2', '/recursos/', '/sitemap.xml', '/llms.txt', '/api/produtos']) assert.doesNotMatch(await (await page.request.get(origin + caminho)).text(), new RegExp(`${teste.id}|${teste.titulo}`), caminho);
+    await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);
+    await page.locator('[data-checkout-form]').evaluate((form, id) => { form.dataset.produto = id; }, teste.id);
+    await page.route('**/api/pedidos', route => route.continue({ postData: JSON.stringify({ ...route.request().postDataJSON(), produto: teste.id, preco: 1 }) }));
+    const form = page.locator('[data-checkout-form]');
+    await form.getByLabel('Nome completo').fill('Pessoa de Teste');
+    await form.getByLabel('E-mail').fill('comum@example.com');
+    await form.getByLabel('CPF ou CNPJ').fill('529.982.247-25');
+    await form.locator('[name=aceite]').check();
+    await form.getByRole('button', { name: 'Gerar cobrança' }).click();
+    await form.locator('[data-checkout-message]').filter({ hasText: 'não está disponível' }).waitFor();
+    assert.equal(pay.cobrancas.size, 0);
+
+    await fetch(`${origin}/api/admin/sessao/link`, { method: 'POST', headers: { 'content-type': 'application/json', origin }, body: JSON.stringify({ email: 'chefe@example.com' }) });
+    const equipe = await browser.newContext(), entrada = await equipe.newPage();
+    await Promise.all([entrada.waitForResponse(r => r.url().endsWith('/api/admin/sessao/entrar')), entrada.goto(asaas.mails.at(-1).data.link)]);
+    for (const [i, width] of [390, 1440].entries()) {
+      const tela = await equipe.newPage(); await tela.setViewportSize({ width, height: 900 });
+      await tela.goto(endereco);
+      if (!i) await semMedicao(tela);
+      await tela.evaluate(() => localStorage.removeItem('rogplabs:pedido')); await tela.reload();
+      await tela.getByText('Produto de teste da equipe').waitFor();
+      assert.match(await tela.locator('meta[name=robots]').getAttribute('content'), /noindex/);
+      await semEstouro(tela);
+      await tela.screenshot({ path: join(output, `produto-teste-${width}.png`), fullPage: true });
+      await comprar(tela);
+      assert.equal([...pay.cobrancas.values()].at(-1).amount_cents, teste.preco);
+      await tela.close();
+    }
+    assert.equal(pay.cobrancas.size, 2);
+    // A lista e o mapa não mostram o teste nem para a equipe.
+    for (const caminho of ['/recursos/', '/sitemap.xml']) assert.doesNotMatch(await (await equipe.request.get(origin + caminho)).text(), new RegExp(teste.id));
+    assert.deepEqual(errors, []);
+  });
+
   it('sem compra, a área do cliente pede o link e não mostra conteúdo', async t => {
     const { origin, page } = await abrir(t);
     await page.goto(`${origin}/acesso/`);

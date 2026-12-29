@@ -8,7 +8,7 @@ import { withdrawalFor } from '../models/withdrawal.mjs';
 
 const possession = /^(?:[a-f0-9]{64}|[A-Za-z0-9_-]{43})$/;
 
-export default ({ config, store, products, orders, grants, access, asaas, paymentOrders, paymentMethods, locked, homeVersions }) => ({
+export default ({ config, store, products, orders, grants, access, asaas, paymentOrders, paymentMethods, isTeam, locked, homeVersions }) => ({
   async create({ req, json }) {
     const input = await readJson(req);
     const id = String(req.headers['x-idempotency-key'] || '');
@@ -18,7 +18,7 @@ export default ({ config, store, products, orders, grants, access, asaas, paymen
       return json(409, { error: 'pedido_existente' });
     }
     const product = saved?.emissor === 'payments' ? { id: saved.produto, preco: saved.valor } : await products.get(String(input?.produto || ''));
-    if (saved?.emissor !== 'payments' && !products.visible(product)) throw new HttpError(404, 'produto_indisponivel');
+    if (saved?.emissor !== 'payments' && !products.visible(product, product?.teste && await isTeam(req))) throw new HttpError(404, 'produto_indisponivel');
     const free = product.preco === 0;
     const { buyer, errors } = validateBuyer(input, { free });
     if (Object.keys(errors).length) return json(422, { error: 'invalid_input', campos: errors });
@@ -33,6 +33,7 @@ export default ({ config, store, products, orders, grants, access, asaas, paymen
     if (!UUID.test(id)) return json(400, { error: 'idempotency_key' });
     // Pedido já criado continua, mesmo que a venda feche no meio.
     if (!saved) {
+      if (product.teste && !config.payments.enabled) return json(503, { error: 'pagamento_indisponivel' }); // o teste vale pelo rogpay
       const methods = await paymentMethods(req);
       if (!methods.length) return json(503, { error: 'pagamento_indisponivel' });
       if (!methods.includes(buyer.metodo)) return json(422, { error: 'invalid_input', campos: { metodo: 'Esta forma de pagamento não está disponível agora' } });
@@ -46,7 +47,7 @@ export default ({ config, store, products, orders, grants, access, asaas, paymen
       }
       if (emitter === 'payments' ? (!current && !paymentOrders.available) : !asaas) return json(503, { error: 'pagamento_indisponivel' });
       const secret = emitter === 'payments' && possession.test(supplied) ? supplied : newSecret();
-      const order = current || { id, emissor: emitter, produto: product.id, titulo: product.titulo, valor: product.preco, email: buyer.email, nome: buyer.nome, metodo: buyer.metodo, atribuicao: attribution(input.atribuicao), versaoPagina: await homeVersions.converted(req, input), estado: 'criando', secretHash: hashSecret(secret), createdAt: new Date().toISOString(), dueDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10), desistencia: withdrawalFor(product) };
+      const order = current || { id, emissor: emitter, produto: product.id, titulo: product.titulo, valor: product.preco, email: buyer.email, nome: buyer.nome, metodo: buyer.metodo, atribuicao: attribution(input.atribuicao), ...(product.teste ? { teste: true } : { versaoPagina: await homeVersions.converted(req, input) }), estado: 'criando', secretHash: hashSecret(secret), createdAt: new Date().toISOString(), dueDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10), desistencia: withdrawalFor(product) };
       if (emitter === 'payments') {
         if (!current) {
           Object.assign(order, {
