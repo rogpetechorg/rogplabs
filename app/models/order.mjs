@@ -39,7 +39,8 @@ export const publicOrder = order => ({
     !order.chargeAttempted && { repetir: true }),
   // Cancelado sem nenhum valor recebido ou devolvido: só assim a tela pode dizer que nada foi cobrado.
   ...(order.estado === 'cancelado' && order.paymentStatus === 'canceled' && !order.paidAt && !order.refundedCents && !order.paymentReview && { semPagamento: true }),
-  ...(order.paymentIssue === 'prazo_sem_cobranca' && { semCobranca: true }),
+  ...(['prazo_sem_cobranca', 'teste_fechado'].includes(order.paymentIssue) && { semCobranca: true }),
+  ...(order.paymentIssue === 'teste_fechado' && { testeFechado: true }),
 });
 
 // O que a administração vê (sem segredo nem documento).

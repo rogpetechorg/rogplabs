@@ -327,6 +327,17 @@ describe('loja no navegador', { concurrency: 4 }, () => {
       const { page, pay, gerando, aviso, pix, foto, umPedido } = await pixSemQr(t, { viewport });
       assert.ok(await gerando.evaluate(el => el === document.activeElement), 'foco perdido ao enviar pelo teclado');
       assert.match(await aviso.textContent(), /Estamos gerando o seu Pix/);
+      const folga = await gerando.evaluate(el => {
+        const { outlineOffset, outlineWidth } = getComputedStyle(el);
+        const duvida = el.parentElement.querySelector(':scope > .checkout-hint');
+        return duvida.getBoundingClientRect().top - el.getBoundingClientRect().bottom - parseFloat(outlineOffset) - parseFloat(outlineWidth);
+      });
+      assert.ok(folga >= 8, `contorno de foco a ${folga}px da dúvida`);
+      // Na página inteira o link fixo aparece solto no meio; o que vale é a janela.
+      const pular = page.locator('.skip-link');
+      const pularNaJanela = () => pular.evaluate(el => el.getBoundingClientRect().bottom > 0);
+      assert.equal(await pularNaJanela(), false, 'link de pular visível sem foco');
+      await page.screenshot({ path: join(output, `pix-gerando-janela-${viewport.width}.png`) });
       await semEstouro(page); await foto(`pix-gerando-${viewport.width}`);
       await page.waitForTimeout(10000);
       assert.ok(await gerando.isVisible());
@@ -341,6 +352,8 @@ describe('loja no navegador', { concurrency: 4 }, () => {
       await page.keyboard.press('Tab');
       assert.ok(await page.locator('[data-pix-code]').evaluate(el => el === document.activeElement));
       await semEstouro(page); await foto(`pix-chegou-${viewport.width}`);
+      await pular.focus();
+      assert.equal(await pularNaJanela(), true, 'link de pular escondido com foco');
       await umPedido();
     });
   }
@@ -578,7 +591,7 @@ describe('loja no navegador', { concurrency: 4 }, () => {
 
   it('produto de teste: 404 e fora da lista e do mapa para o público; a equipe compra em 390 e 1440; trocar o produto no formulário não funciona', async t => {
     const conta = { product_ref: 'rogplabs', environment: 'sandbox', account_ref: 'conta-teste' };
-    const pay = { origem: 'http://127.0.0.1:3100', cobrancas: new Map() };
+    const pay = { origem: 'http://127.0.0.1:3100', cobrancas: new Map(), marcas: [], fechado: false };
     const { browser, origin, page, errors, asaas, admin } = await abrir(t, {
       env: {
         ASAAS_API_KEY: '', PAYMENTS_ENABLED: 'true', PAYMENTS_BASE_URL: pay.origem, PAYMENTS_TOKEN: 'fixture', PAYMENTS_WEBHOOK_SECRET: 'p'.repeat(40),
@@ -589,7 +602,9 @@ describe('loja no navegador', { concurrency: 4 }, () => {
         if (url.endsWith('/v1/account')) return Response.json({ ...conta, available: true, allowed_methods: ['pix'] });
         if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), account_ref: conta.account_ref, status: 'linked' });
         if (init.method === 'POST') {
-          const { order_id, amount_cents } = JSON.parse(init.body);
+          const { order_id, amount_cents, test } = JSON.parse(init.body);
+          pay.marcas.push(test);
+          if (pay.fechado) return Response.json({ code: 'test_window_closed', retryable: false }, { status: 409 });
           pay.cobrancas.set(order_id, { charge_id: `chg_${pay.cobrancas.size}`, order_id, amount_cents, account_ref: conta.account_ref, currency: 'BRL', status: 'pending', sequence: 0,
             pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: '2030-01-01T00:00:00Z' } });
           return Response.json(pay.cobrancas.get(order_id), { status: 201 });
@@ -630,11 +645,25 @@ describe('loja no navegador', { concurrency: 4 }, () => {
       assert.match(await tela.locator('meta[name=robots]').getAttribute('content'), /noindex/);
       await semEstouro(tela);
       await tela.screenshot({ path: join(output, `produto-teste-${width}.png`), fullPage: true });
+      if (!i) {
+        pay.fechado = true;
+        const compra = tela.locator('[data-checkout-form]');
+        await compra.getByLabel('Nome completo').fill('Pessoa de Teste');
+        await compra.getByLabel('E-mail').fill('compra@example.com');
+        await compra.getByLabel('CPF ou CNPJ').fill('529.982.247-25');
+        await compra.locator('[name=aceite]').check();
+        await compra.getByRole('button', { name: 'Gerar cobrança' }).click();
+        await compra.locator('[data-checkout-message]').filter({ hasText: 'O teste está fechado agora' }).waitFor();
+        await semEstouro(tela); await tela.screenshot({ path: join(output, 'produto-teste-fechado-390.png'), fullPage: true });
+        pay.fechado = false;
+        await tela.reload();
+      }
       await comprar(tela);
       assert.equal([...pay.cobrancas.values()].at(-1).amount_cents, teste.preco);
       await tela.close();
     }
     assert.equal(pay.cobrancas.size, 2);
+    assert.deepEqual(pay.marcas, [true, true, true]);
     // A lista e o mapa não mostram o teste nem para a equipe.
     for (const caminho of ['/recursos/', '/sitemap.xml']) assert.doesNotMatch(await (await equipe.request.get(origin + caminho)).text(), new RegExp(teste.id));
     assert.deepEqual(errors, []);

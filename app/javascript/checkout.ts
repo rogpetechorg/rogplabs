@@ -7,7 +7,7 @@ const bought = (): string[] => { try { const saved = JSON.parse(localStorage.get
 const rememberBought = (produto: string) => { try { localStorage.setItem(BOUGHT_KEY, JSON.stringify([...new Set([...bought(), produto])])); } catch { /* armazenamento indisponível */ } };
 // `desde`: quando o Pix começou a ser gerado, para a espera não recomeçar do zero se a página recarregar.
 type Pending = { pedido: string; segredo: string; produto: string; desde?: number };
-type Order = { estado: string; metodo?: string; repetir?: boolean; semCobranca?: boolean; semPagamento?: boolean; pix?: { imagem: string; copiaECola: string; vence?: string }; invoiceUrl?: string } | null;
+type Order = { estado: string; metodo?: string; repetir?: boolean; semCobranca?: boolean; testeFechado?: boolean; semPagamento?: boolean; pix?: { imagem: string; copiaECola: string; vence?: string }; invoiceUrl?: string } | null;
 
 const one = <T extends Element>(root: ParentNode, sel: string): T => {
   const el = root.querySelector<T>(sel);
@@ -35,6 +35,7 @@ const messages: Record<string, string> = {
   sem_resposta: 'Não recebemos a resposta do pagamento. Clique de novo: vamos continuar o mesmo pedido, sem gerar outra cobrança.',
   pedido_existente: 'O pedido anterior não pode continuar com estes dados. Confira o formulário e clique de novo para fazer outro.',
   pedido_vencido: 'O prazo deste pedido passou antes de a cobrança ser criada. Nada foi cobrado. Clique de novo para gerar outra.',
+  teste_fechado: 'O teste está fechado agora. Nada foi cobrado. Tente de novo depois.',
   rate_limited: 'Muitas tentativas seguidas. Aguarde um minuto e tente de novo.',
 };
 
@@ -275,7 +276,7 @@ export function mountCheckout(form: HTMLFormElement) {
         if (response.status === 409 && result.error === 'pedido_existente') renew();
         return;
       }
-      if (result.semCobranca) { renew(); message.textContent = messages.pedido_vencido; return; }
+      if (result.semCobranca) { renew(); message.textContent = result.testeFechado ? messages.teste_fechado : messages.pedido_vencido; return; }
       if (free) { form.reset(); message.textContent = 'Enviamos o link de acesso. Confira sua caixa de entrada e o spam'; key = crypto.randomUUID(); return; }
       const pending = { pedido: result.pedido, segredo: result.segredo, produto };
       try { localStorage.setItem(PENDING_KEY, JSON.stringify(pending)); } catch { /* segue sem retomada */ }

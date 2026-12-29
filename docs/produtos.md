@@ -67,7 +67,11 @@ pnpm labs produtos publicar teste-da-equipe
 pnpm labs produtos despublicar teste-da-equipe            # quando o teste acabar
 ```
 
-O valor é R$ 5,00. A cobrança ainda vai ao rogpay sem marca de teste, que só a versão 0.5.4 dele vai conhecer.
+O valor é R$ 5,00. O servidor manda `test: true` ao rogpay só neste produto; nos outros o campo não existe. **Publique só com o
+rogpay 0.5.4 ou mais novo no mesmo ambiente**, porque os anteriores recusam o campo.
+
+O rogpay aceita o teste enquanto o operador dele deixa uma janela aberta. Sem janela, no limite de compras ou acima de R$ 10,00, a página
+mostra "O teste está fechado agora", o pedido termina sem cobrança e um novo clique, mais tarde, faz outro.
 
 ## Três jeitos de cadastrar
 

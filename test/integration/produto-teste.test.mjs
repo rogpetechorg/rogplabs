@@ -19,7 +19,7 @@ async function loja(t, env = {}) {
   const root = await mkdtemp(join(tmpdir(), 'labs-teste-')); t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(join(root, 'server')); await writeFile(join(root, 'package.json'), '{"type":"module"}');
   await writeFile(join(root, 'server', 'entry.mjs'), 'export const handler = (req, res, next, locals) => res.end(JSON.stringify(locals));');
-  const charges = new Map(), bodies = [];
+  const charges = new Map(), bodies = [], keys = [], refuse = [];
   const lab = await setup({
     root,
     env: {
@@ -31,11 +31,15 @@ async function loja(t, env = {}) {
       if (url.endsWith('/v1/account')) return Response.json({ ...account, available: true, allowed_methods: ['pix'] });
       if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), account_ref: 'lab', status: 'linked' }, { status: 201 });
       if (init.method === 'POST') {
-        const body = JSON.parse(init.body); bodies.push(body);
-        charges.set(body.order_id, { charge_id: `chg_${charges.size + 1}`, order_id: body.order_id, amount_cents: body.amount_cents, currency: 'BRL', account_ref: 'lab', status: 'pending', sequence: 0,
+        const body = JSON.parse(init.body); bodies.push(body); keys.push(init.headers['idempotency-key']);
+        const reply = refuse.shift();
+        if (reply === 'perdida') throw new Error('resposta perdida');
+        if (reply) return Response.json({ code: reply, request_id: 'req_fixture', retryable: false }, { status: reply === 'test_amount_too_high' ? 422 : 409 });
+        charges.set(body.order_id, { charge_id: `chg_${charges.size + 1}`, order_id: body.order_id, amount_cents: body.amount_cents, currency: 'BRL', account_ref: 'lab', status: 'pending', sequence: 0, ...(body.test && { test: true }),
           pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: '2030-01-01T00:00:00Z' } });
         return Response.json(charges.get(body.order_id), { status: 201 });
       }
+      if (url.endsWith('/verify')) return Response.json({ code: 'not_found' }, { status: 404 });
       return Response.json(charges.get(url.split('/').at(-1)));
     },
   });
@@ -57,7 +61,7 @@ async function loja(t, env = {}) {
   };
   const orders = () => lab.app.storage.all('orders');
   const locals = async cookie => (await fetch(`${lab.base}/recursos/`, { headers: cookie ? { cookie } : {} })).json();
-  return { ...lab, charges, bodies, enter, pay, orders, locals };
+  return { ...lab, charges, bodies, keys, refuse, enter, pay, orders, locals };
 }
 
 test('preço: o produto de teste custa de R$ 5,00 a R$ 10,00, e o mínimo da loja vale para todos', () => {
@@ -96,8 +100,8 @@ test('a equipe compra pelo rogpay: QR Code, aviso, acesso, e-mail e reembolso, s
   assert.equal(created.status, 201);
   const order = await created.json();
   assert.deepEqual([order.valor, order.pix.copiaECola, lab.charges.get(id).amount_cents], [seed.preco, '000201PIX', seed.preco]);
-  // O rogpay no ar não conhece marca de teste: a cobrança leva os mesmos campos de qualquer curso.
-  assert.deepEqual(Object.keys(lab.bodies[0]).sort(), ['amount_cents', 'currency', 'customer_ref', 'due_date', 'expected_account_ref', 'method', 'order_id']);
+  assert.deepEqual(Object.keys(lab.bodies[0]).sort(), ['amount_cents', 'currency', 'customer_ref', 'due_date', 'expected_account_ref', 'method', 'order_id', 'test']);
+  assert.equal(lab.bodies[0].test, true);
   assert.equal(await lab.pay(id, 'received', 1), 204);
   const paid = await fetch(`${lab.base}/api/pedidos/${id}`, { headers });
   assert.equal((await paid.json()).estado, 'pago');
@@ -124,6 +128,7 @@ test('cliente comum nunca paga o valor de teste por um curso, trocando o produto
   const direct = attempt();
   const tampered = await (await post(lab.base, '/api/pedidos', { ...buyer, produto: 'kit-teste', preco: 1, valor: 1, teste: true }, direct)).json();
   assert.deepEqual([tampered.valor, lab.charges.get(direct['x-idempotency-key']).amount_cents], [3900, 3900]);
+  assert.equal('test' in lab.bodies[0], false); // nos outros produtos o campo nem existe
   // Pedido de teste reaproveitado com outro produto, e pedido de curso reaproveitado com o de teste.
   const team = attempt();
   assert.equal((await post(lab.base, '/api/pedidos', buyer, { ...team, cookie })).status, 201);
@@ -143,6 +148,39 @@ test('cliente comum nunca paga o valor de teste por um curso, trocando o produto
   const kit = { id: 'kit-teste', tipo: 'kit', titulo: 'Kit de teste', resumo: 'Resumo do kit de teste', conteudo: { prompts: [{ titulo: 'P1', texto: 'texto' }] } };
   assert.deepEqual(await change('kit-teste', { ...kit, preco: 500, teste: true }), [422, ['teste']]);
   assert.deepEqual(await change('kit-teste', { ...kit, preco: 100 }), [422, ['preco']]);
+});
+
+test('janela fechada, cheia ou valor recusado: o pedido termina sem cobrança e o próximo segue', async t => {
+  const lab = await loja(t);
+  const cookie = await lab.enter('chefe@example.com');
+  for (const code of ['test_window_closed', 'test_window_full', 'test_amount_too_high']) {
+    lab.refuse.push(code);
+    const headers = attempt();
+    const refused = await (await post(lab.base, '/api/pedidos', buyer, { ...headers, cookie })).json();
+    assert.deepEqual([refused.estado, refused.semCobranca, refused.testeFechado, refused.repetir], ['vencido', true, true, undefined], code);
+    const seen = await (await fetch(`${lab.base}/api/pedidos/${headers['x-idempotency-key']}`, { headers })).json();
+    assert.deepEqual([seen.estado, seen.testeFechado], ['vencido', true]);
+    // Repetir o pedido encerrado não chama o rogpay de novo.
+    const sent = lab.bodies.length;
+    await post(lab.base, '/api/pedidos', buyer, { ...headers, cookie });
+    assert.equal(lab.bodies.length, sent);
+  }
+  assert.equal(lab.charges.size, 0);
+  assert.equal((await post(lab.base, '/api/pedidos', buyer, { ...attempt(), cookie })).status, 201);
+  // Fora do produto de teste, o mesmo código não encerra nada: vai para revisão, como toda recusa desconhecida.
+  lab.refuse.push('test_window_closed');
+  const course = await (await post(lab.base, '/api/pedidos', { ...buyer, produto: 'kit-teste' }, attempt())).json();
+  assert.deepEqual([course.estado, course.testeFechado], ['em_revisao', undefined]);
+});
+
+test('a repetição da compra de teste leva a mesma chave e o mesmo corpo, com a marca', async t => {
+  const lab = await loja(t);
+  const headers = { ...attempt(), cookie: await lab.enter('chefe@example.com') };
+  lab.refuse.push('perdida');
+  for (let i = 0; i < 4 && lab.charges.size === 0; i++) await post(lab.base, '/api/pedidos', buyer, headers);
+  assert.equal(lab.bodies.length, 2);
+  assert.deepEqual(lab.bodies[0], lab.bodies[1]); assert.equal(lab.bodies[1].test, true);
+  assert.equal(lab.keys[0], lab.keys[1]);
 });
 
 test('sem o rogpay ligado, o produto de teste não vende por outro caminho', async t => {
