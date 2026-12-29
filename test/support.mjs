@@ -28,7 +28,7 @@ export async function setup({ env = {}, publish = ['kit-teste', 'aula-livre'], h
     if (url.endsWith('/api/tx')) { asaas.mails.push(JSON.parse(init.body)); return Response.json({ data: true }); }
     return new Response('{}', { status: 404 });
   };
-  const config = { PUBLIC_ORIGIN: ORIGIN, ADMIN_TOKEN, ADMIN_EMAILS: 'chefe@example.com:admin,ed@example.com:editor', ASAAS_API_KEY: 'k', ASAAS_BASE_URL: 'https://api-sandbox.asaas.com/v3', ASAAS_WEBHOOK_TOKEN: 'w'.repeat(32), ACCESS_SECRET: 's'.repeat(40), ACCESS_MAIL_BASE_URL: 'http://listmonk', ACCESS_MAIL_CREDENTIALS: 'u:p', ACCESS_MAIL_TEMPLATE_ID: '7', RECURSOS_RASCUNHOS: 'false', ...env };
+  const config = { PUBLIC_ORIGIN: ORIGIN, ADMIN_TOKEN, ADMIN_EMAILS: 'chefe@example.com:admin,ed@example.com:editor', ASAAS_API_KEY: 'k', ASAAS_BASE_URL: 'https://api-sandbox.asaas.com/v3', ASAAS_WEBHOOK_TOKEN: 'w'.repeat(32), ACCESS_SECRET: 's'.repeat(40), ACCESS_MAIL_BASE_URL: 'http://listmonk', ACCESS_MAIL_CREDENTIALS: 'u:p', ACCESS_MAIL_TEMPLATE_ID: '7', ACCESS_MAIL_FROM: 'rogpLabs <loja@example.com>', ACCESS_MAIL_REPLY_TO: 'contato@example.com', RECURSOS_RASCUNHOS: 'false', ...env };
   const app = await createApp({ root: root ?? dir, dataDir: join(dir, 'data'), config, request });
   await new Promise(r => app.server.listen(port, '127.0.0.1', r));
   const base = `http://127.0.0.1:${app.server.address().port}`;

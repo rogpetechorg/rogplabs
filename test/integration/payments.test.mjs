@@ -228,7 +228,7 @@ test('reembolso total avisa o comprador uma única vez, com recurso, valor e ped
   await refund.lab.app.retry();
   assert.equal(refund.sent.length, 1);
   const [message] = refund.sent;
-  assert.deepEqual([message.subscriber_email, message.template_id], [buyer.email, 9]);
+  assert.deepEqual([message.subscriber_email, message.template_id, message.from_email, message.headers], [buyer.email, 9, 'rogpLabs <loja@example.com>', [{ 'Reply-To': 'contato@example.com' }]]);
   assert.deepEqual({ ...message.data, valor: message.data.valor.replace(/\s/g, ' ') }, { titulo: 'Kit de teste', valor: 'R$ 39,00', pedido: refund.id });
   const order = await refund.order(); assert.deepEqual([order.estado, order.refundMail], ['estornado', 'enviado']);
 });
@@ -656,6 +656,8 @@ test('o pedido guarda a regra de desistência da compra, e a administração vê
   assert.equal(await pix.pay(), 204);
   const { paidAt, desistenciaAte } = await row();
   assert.equal(desistenciaAte, withdrawalDeadline({ paidAt }));
+  // A entrega do e-mail também grava no pedido: espera ela terminar para não perder a mudança abaixo.
+  for (let i = 0; i < 200 && (await pix.order()).mailDelivery !== 'enviado'; i++) await new Promise(r => setTimeout(r, 20));
   await pix.lab.app.storage.save('orders', { ...await pix.order(), desistencia: { dias: 30, contaDe: 'inicio', inicio: '2099-01-11' } });
   assert.equal((await row()).desistenciaAte, '2099-02-10');
 });

@@ -27,7 +27,7 @@ test('compra Pix: validação, cobrança, webhook idempotente, sessão restrita 
     assert.equal((await hook(evt)).status, 200);
     assert.equal((await (await hook(evt)).json()).duplicate, true);
     await new Promise(r => setTimeout(r, 20));
-    assert.equal(asaas.mails.length, 1); assert.match(asaas.mails[0].data.link, /\/acesso\/\?entrar=/);
+    assert.equal(asaas.mails.length, 1); assert.deepEqual([asaas.mails[0].from_email, asaas.mails[0].headers], ['rogpLabs <loja@example.com>', [{ 'Reply-To': 'contato@example.com' }]]); assert.match(asaas.mails[0].data.link, /\/acesso\/\?entrar=/);
     const paid = await status(); const cookie = paid.headers.get('set-cookie');
     assert.equal((await paid.json()).estado, 'pago'); assert.match(cookie, /labs_acesso=.*HttpOnly.*Secure/);
     const session = { cookie: cookie.split(';')[0] };
@@ -110,4 +110,14 @@ test('CPF inválido explica o motivo sem citar o provedor de pagamento', async t
   const lab = await setup(); t.after(lab.close);
   const { campos } = await (await post(lab.base, '/api/pedidos', { ...buyer, cpfCnpj: '123' }, { 'x-idempotency-key': randomUUID() })).json();
   assert.match(campos.cpfCnpj, /CPF ou CNPJ/); assert.doesNotMatch(campos.cpfCnpj, /asaas/i);
+});
+
+test('sem remetente a loja não envia e-mail nenhum, para nunca usar o padrão do Listmonk', async t => {
+  const lab = await setup({ env: { ACCESS_MAIL_FROM: ' ', ACCESS_MAIL_REFUND_TEMPLATE_ID: '9' } }); t.after(lab.close);
+  const { recursos } = await (await fetch(`${lab.base}/healthz`)).json();
+  assert.deepEqual([recursos.email, recursos.emailReembolso], [false, false]);
+  await lab.admin('POST', '/acessos/conceder', { email: 'cliente@example.com', produto: 'kit-teste' });
+  await post(lab.base, '/api/acesso/link', { email: 'cliente@example.com' });
+  await new Promise(r => setTimeout(r, 100));
+  assert.equal(lab.asaas.mails.length, 0);
 });

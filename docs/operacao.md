@@ -32,6 +32,8 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 | `ADMIN_EMAILS` | `email:papel,email:papel` com acesso a `/admin/` por link. O papel é relido a cada requisição |
 | `ACCESS_SECRET` | 32+ caracteres; assina links e sessões. Trocar desconecta todos |
 | `ACCESS_MAIL_BASE_URL`, `ACCESS_MAIL_CREDENTIALS`, `ACCESS_MAIL_TEMPLATE_ID` | Listmonk transacional (link de acesso) |
+| `ACCESS_MAIL_FROM` | Remetente dos três e-mails da loja (link de acesso, entrada no `/admin/` e reembolso): `rogpLabs <noreply@notify.rogpe.tech>`, autorizado na Brevo. **Obrigatória:** vazia, a loja não envia e o `/healthz` mostra `email: false`. Grave antes de publicar |
+| `ACCESS_MAIL_REPLY_TO` | Endereço que recebe as respostas a esses e-mails: `contato@rogpe.tech` |
 | `ACCESS_MAIL_REFUND_TEMPLATE_ID` | Modelo do aviso de reembolso total. Vazio, o reembolso encerra o acesso sem avisar o comprador. Instale com `pnpm labs email instalar` e confira `emailReembolso` em `/healthz` |
 | `ASAAS_API_KEY`, `ASAAS_BASE_URL`, `ASAAS_WEBHOOK_TOKEN` | Pagamentos. Gravadas por `pnpm labs asaas conectar` |
 | `PAYMENTS_ENABLED` | Use `true` para encaminhar novos pedidos pagos ao rogp-payments. O padrão é desligado. |
