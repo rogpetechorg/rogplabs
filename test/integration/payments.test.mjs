@@ -229,8 +229,16 @@ test('reembolso total avisa o comprador uma única vez, com recurso, valor e ped
   assert.equal(refund.sent.length, 1);
   const [message] = refund.sent;
   assert.equal(message.content_type, 'html'); // aviso sem link de acesso
-  assert.deepEqual([message.subscriber_email, message.template_id, message.from_email, message.headers], [buyer.email, 9, 'rogpLabs <loja@example.com>', [{ 'Reply-To': 'contato@example.com' }]]);
+  assert.deepEqual(
+    [message.subscriber_email, message.template_id, message.from_email, message.headers],
+    [buyer.email, 9, 'rogpLabs <loja@example.com>', [{ 'Reply-To': 'contato@example.com' }, { 'X-Mailin-Tag': 'marca:rogplabs,reembolso' }]],
+  );
   assert.deepEqual({ ...message.data, valor: message.data.valor.replace(/\s/g, ' ') }, { titulo: 'Kit de teste', valor: 'R$ 39,00', pedido: refund.id });
+  assert.equal(typeof message.altbody, 'string');
+  assert.doesNotMatch(message.altbody, /<[a-z!/]/i);
+  for (const expected of ['rogpLabs', 'Kit de teste', 'R$ 39,00', refund.id, 'contato@example.com', 'R.G.P. Tecnologia Ltda · CNPJ 44.264.280/0001-10 · Rua Sete de Abril, 264, Centro, São Paulo, SP']) {
+    assert.ok(message.altbody.replace(/\s/g, ' ').includes(expected), `altbody sem ${expected}`);
+  }
   const order = await refund.order(); assert.deepEqual([order.estado, order.refundMail], ['estornado', 'enviado']);
 });
 
@@ -690,6 +698,10 @@ test('o pedido guarda a regra de desistência da compra, e a administração vê
   assert.equal(desistenciaAte, withdrawalDeadline({ paidAt }));
   // A entrega do e-mail também grava no pedido: espera ela terminar para não perder a mudança abaixo.
   for (let i = 0; i < 200 && (await pix.order()).mailDelivery !== 'enviado'; i++) await new Promise(r => setTimeout(r, 20));
+  const deliveryMail = pix.lab.asaas.mails.at(-1);
+  assert.equal(deliveryMail.content_type, 'plain');
+  assert.equal('altbody' in deliveryMail, false);
+  assert.deepEqual(deliveryMail.headers, [{ 'Reply-To': 'contato@example.com' }, { 'X-Mailin-Tag': 'marca:rogplabs,magic_link' }]);
   await pix.lab.app.storage.save('orders', { ...await pix.order(), desistencia: { dias: 30, contaDe: 'inicio', inicio: '2099-01-11' } });
   assert.equal((await row()).desistenciaAte, '2099-02-10');
 });

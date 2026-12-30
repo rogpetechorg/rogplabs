@@ -21,16 +21,22 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 4. **Produtos.** `pnpm labs produtos importar db/seeds/produtos.json`, conteúdo, arquivos e publicar ([produtos.md](produtos.md)).
 5. **Teste com dinheiro real** em homologação (ver checklist abaixo) e repita 1–4 com `--app producao`.
 
-## E-mail que dá acesso
+## E-mail que dá acesso e avisos transacionais
 
-Entrada, senha, convite e confirmação saem só em texto simples, sem parte HTML nem botão. A Brevo troca os links do HTML pelo contador de
-cliques dela e não deixa desligar isso por mensagem. O link de entrada é de uso único e abre a conta, então não pode passar por ali. Vale
-para todas as marcas. O aviso de reembolso continua em HTML porque não leva link de acesso. `test/integration/checkout.test.mjs` recusa a volta do HTML.
+Entrada, senha, convite e confirmação saem só em texto simples, sem parte HTML nem botão, com rodapé institucional e o cabeçalho
+`X-Mailin-Tag: marca:rogplabs,magic_link` (para o painel de métricas excluir esses envios da taxa de cliques e proteger o destinatário em
+falhas). A Brevo troca os links do HTML pelo contador de cliques dela e não deixa desligar isso por mensagem. O link de entrada é de uso
+único e abre a conta, então não pode passar por ali. Vale para todas as marcas.
 
-**Ao publicar esta mudança, instale o modelo antes, em cada ambiente:** anote o `ACCESS_MAIL_TEMPLATE_ID` atual, rode
-`pnpm labs email instalar --app <app>` e só depois publique. O modelo novo se chama "rogpLabs · link de acesso em texto". O antigo fica no
-Listmonk e atende a versão no ar até a troca. Sem esse passo, o cliente recebe o código HTML do modelo antigo como texto. Para voltar à
-versão anterior do código, restaure também o id anotado.
+O aviso de reembolso não leva link de acesso e sai em HTML na cor da marca `rogpLabs` (`app/mailers/refund-mailer.html`), com versão
+alternativa em texto simples (`altbody`), cabeçalho `X-Mailin-Tag: marca:rogplabs,reembolso`, `Reply-To` para o atendimento e rodapé
+institucional completo. `test/integration/checkout.test.mjs` e `test/integration/payments.test.mjs` garantem essas regras.
+
+**Ao publicar esta mudança, instale os modelos antes, em cada ambiente:** anote o `ACCESS_MAIL_TEMPLATE_ID` atual, rode
+`pnpm labs email instalar --app <app>` e só depois publique. O modelo de acesso se chama "rogpLabs · link de acesso em texto", e o de
+reembolso é atualizado no lugar ("rogpLabs · reembolso"). O modelo de acesso antigo fica no Listmonk e atende a versão no ar até a troca.
+Sem esse passo, o cliente recebe o código HTML do modelo antigo como texto. Para voltar à versão anterior do código, restaure também o id
+anotado.
 
 ## Variáveis
 
@@ -44,7 +50,7 @@ versão anterior do código, restaure também o id anotado.
 | `ACCESS_SECRET` | 32+ caracteres; assina links e sessões. Trocar desconecta todos |
 | `ACCESS_MAIL_BASE_URL`, `ACCESS_MAIL_CREDENTIALS`, `ACCESS_MAIL_TEMPLATE_ID` | Listmonk transacional (link de acesso) |
 | `ACCESS_MAIL_FROM` | Remetente dos três e-mails da loja (link de acesso, entrada no `/admin/` e reembolso): `rogpLabs <noreply@notify.rogpe.tech>`, autorizado na Brevo. **Obrigatória:** vazia, a loja não envia e o `/healthz` mostra `email: false`. Grave antes de publicar |
-| `ACCESS_MAIL_REPLY_TO` | Endereço que recebe as respostas a esses e-mails: `contato@rogpe.tech` |
+| `ACCESS_MAIL_REPLY_TO` | Endereço que recebe as respostas a esses e-mails. Padrão: `contato@rogpe.tech` (atendimento) |
 | `ACCESS_MAIL_REFUND_TEMPLATE_ID` | Modelo do aviso de reembolso total. Vazio, o reembolso encerra o acesso sem avisar o comprador. Instale com `pnpm labs email instalar` e confira `emailReembolso` em `/healthz` |
 | `ASAAS_API_KEY`, `ASAAS_BASE_URL`, `ASAAS_WEBHOOK_TOKEN` | Pagamentos. Gravadas por `pnpm labs asaas conectar` |
 | `PAYMENTS_ENABLED` | Use `true` para encaminhar novos pedidos pagos ao rogp-payments. O padrão é desligado. |

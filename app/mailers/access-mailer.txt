@@ -9,4 +9,8 @@ Abra o endereço abaixo para entrar em {{ .Tx.Data.titulo | Safe }}. Não há se
 
 Se o endereço não abrir com um toque, copie e cole no navegador.
 
-Você recebeu este e-mail porque alguém pediu acesso com este endereço em rogplabs.rogpe.tech. Se não foi você, ignore: nada muda sem abrir o link.
+Você recebeu este e-mail porque alguém pediu acesso com este endereço em rogplabs.rogpe.tech. Se não foi você, ignore esta mensagem: nada muda sem abrir o link.
+
+--
+rogpLabs
+R.G.P. Tecnologia Ltda · CNPJ 44.264.280/0001-10

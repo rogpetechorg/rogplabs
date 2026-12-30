@@ -78,7 +78,7 @@ test('sessão de admin por link de e-mail: só ADMIN_EMAILS, papel do e-mail e p
     assert.equal((await post(base, '/api/admin/sessao/link', { email: 'intruso@example.com' })).status, 202);
     assert.equal(asaas.mails.length, 0);
     assert.equal((await post(base, '/api/admin/sessao/link', { email: 'ed@example.com' })).status, 202);
-    assert.deepEqual([asaas.mails.at(-1).from_email, asaas.mails.at(-1).headers], ['rogpLabs <loja@example.com>', [{ 'Reply-To': 'contato@example.com' }]]);
+    assert.deepEqual([asaas.mails.at(-1).from_email, asaas.mails.at(-1).headers], ['rogpLabs <loja@example.com>', [{ 'Reply-To': 'contato@example.com' }, { 'X-Mailin-Tag': 'marca:rogplabs,magic_link' }]]);
     const link = asaas.mails.at(-1).data.link; assert.match(link, /\/admin\/\?entrar=/);
     const token = decodeURIComponent(link.split('entrar=')[1]);
     assert.equal((await post(base, '/api/acesso/entrar', { token })).status, 401);

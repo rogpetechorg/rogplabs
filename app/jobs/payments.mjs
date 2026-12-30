@@ -1,6 +1,8 @@
+import { renderRefundText } from '../mailers/refund-mailer.mjs';
+
 const reais = centavos => (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-export default ({ store, access, refundMailer, locked }) => ({
+export default ({ config, store, access, refundMailer, locked }) => ({
   async entrega(id) {
     return locked(`order:${id}`, async () => {
       const order = await store.get('orders', id);
@@ -28,8 +30,10 @@ export default ({ store, access, refundMailer, locked }) => ({
       if (['enviando', 'revisao'].includes(order.refundMail)) throw new Error('aviso_incerto_revisao');
       if (!refundMailer) return 'ignorar';
       await store.save('orders', { ...order, refundMail: 'enviando' });
+      const data = { titulo: order.titulo, valor: reais(order.valor), pedido: order.id };
+      const altbody = renderRefundText({ ...data, replyTo: config.mail.replyTo });
       let sent;
-      try { sent = await refundMailer.send(order.email, { titulo: order.titulo, valor: reais(order.valor), pedido: order.id }, { conservative: true }); } catch {
+      try { sent = await refundMailer.send(order.email, data, { conservative: true, altbody }); } catch {
         await store.save('orders', { ...order, refundMail: 'revisao' });
         throw new Error('aviso_incerto_revisao');
       }

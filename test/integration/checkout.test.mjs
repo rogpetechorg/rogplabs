@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
+import { accessMailer } from '../../app/mailers/access-mailer.mjs';
+import { INSTITUTIONAL_FOOTER, renderRefundHtml, renderRefundText } from '../../app/mailers/refund-mailer.mjs';
 import { setup, post, until, ORIGIN } from '../support.mjs';
 
 const buyer = { produto: 'kit-teste', nome: 'Ana Teste', email: 'ana@example.com', cpfCnpj: '529.982.247-25', metodo: 'pix', aceite: true };
@@ -28,7 +30,7 @@ test('compra Pix: validação, cobrança, webhook idempotente, sessão restrita 
     assert.equal((await hook(evt)).status, 200);
     assert.equal((await (await hook(evt)).json()).duplicate, true);
     await until(() => asaas.mails.length);
-    assert.equal(asaas.mails.length, 1); assert.deepEqual([asaas.mails[0].from_email, asaas.mails[0].headers], ['rogpLabs <loja@example.com>', [{ 'Reply-To': 'contato@example.com' }]]); assert.match(asaas.mails[0].data.link, /\/acesso\/\?entrar=/);
+    assert.equal(asaas.mails.length, 1); assert.deepEqual([asaas.mails[0].from_email, asaas.mails[0].headers], ['rogpLabs <loja@example.com>', [{ 'Reply-To': 'contato@example.com' }, { 'X-Mailin-Tag': 'marca:rogplabs,magic_link' }]]); assert.match(asaas.mails[0].data.link, /\/acesso\/\?entrar=/);
     const paid = await status(); const cookie = paid.headers.get('set-cookie');
     assert.equal((await paid.json()).estado, 'pago'); assert.match(cookie, /labs_acesso=.*HttpOnly.*Secure/);
     const session = { cookie: cookie.split(';')[0] };
@@ -123,7 +125,7 @@ test('sem remetente a loja não envia e-mail nenhum, para nunca usar o padrão d
   assert.equal(lab.asaas.mails.length, 0);
 });
 
-test('e-mail que dá acesso sai só em texto simples: compra, gratuito, área do cliente e administração', async t => {
+test('e-mail que dá acesso sai só em texto simples com tag de segurança: compra, gratuito, área do cliente, administração e suporte', async t => {
   const lab = await setup(); t.after(lab.close);
   const id = randomUUID();
   await post(lab.base, '/api/pedidos', buyer, { 'x-idempotency-key': id });
@@ -131,25 +133,73 @@ test('e-mail que dá acesso sai só em texto simples: compra, gratuito, área do
   await post(lab.base, '/api/pedidos', { produto: 'aula-livre', email: 'b@example.com', aceite: true });
   await post(lab.base, '/api/acesso/link', { email: buyer.email });
   await post(lab.base, '/api/admin/sessao/link', { email: 'chefe@example.com' });
-  await until(() => lab.asaas.mails.length >= 4);
-  assert.equal(lab.asaas.mails.length, 4);
+  await lab.admin('POST', '/acessos/conceder', { email: 'manual@example.com', produto: 'kit-teste', enviarLink: true });
+  await lab.admin('POST', '/acessos/link', { email: 'manual@example.com' });
+  await until(() => lab.asaas.mails.length >= 6);
+  assert.equal(lab.asaas.mails.length, 6);
   for (const mail of lab.asaas.mails) {
     assert.match(mail.data.link, /\?entrar=/);
     assert.equal(mail.content_type, 'plain');
     assert.equal(mail.template_id, 7);
     // O Listmonk junta uma segunda parte ao e-mail por `altbody`; `body` e `subject` trocariam o modelo.
     assert.deepEqual(Object.keys(mail).sort(), ['content_type', 'data', 'from_email', 'headers', 'subscriber_email', 'template_id']);
-    assert.deepEqual([mail.from_email, mail.headers, mail.data.validade], ['rogpLabs <loja@example.com>', [{ 'Reply-To': 'contato@example.com' }], '30 minutos']);
+    assert.deepEqual(
+      [mail.from_email, mail.headers, mail.data.validade],
+      ['rogpLabs <loja@example.com>', [{ 'Reply-To': 'contato@example.com' }, { 'X-Mailin-Tag': 'marca:rogplabs,magic_link' }], '30 minutos'],
+    );
   }
+
+  // Sem ACCESS_MAIL_REPLY_TO explícita, Reply-To cai no atendimento padrão (contato@rogpe.tech).
+  const fallback = await setup({ env: { ACCESS_MAIL_REPLY_TO: '' } }); t.after(fallback.close);
+  await post(fallback.base, '/api/admin/sessao/link', { email: 'chefe@example.com' });
+  assert.deepEqual(fallback.asaas.mails.at(-1).headers, [{ 'Reply-To': 'contato@rogpe.tech' }, { 'X-Mailin-Tag': 'marca:rogplabs,magic_link' }]);
+
+  // Mesmo se alguém passar altbody para um mailer de acesso (html: false), ele é ignorado.
+  const sent = [];
+  const plainMailer = accessMailer({ baseUrl: 'http://listmonk', credentials: 'u:p', templateId: 7, from: 'rogpLabs <loja@example.com>', replyTo: 'contato@rogpe.tech' }, async (_, init) => {
+    sent.push(JSON.parse(init.body));
+    return Response.json({ data: true });
+  });
+  assert.equal(await plainMailer.send('x@example.com', { link: 'https://rogplabs.rogpe.tech/acesso/?entrar=tok' }, { altbody: '<a href="x">nao</a>' }), true);
+  assert.equal(sent[0].content_type, 'plain');
+  assert.equal('altbody' in sent[0], false);
+  assert.deepEqual(sent[0].headers, [{ 'Reply-To': 'contato@rogpe.tech' }, { 'X-Mailin-Tag': 'marca:rogplabs,magic_link' }]);
 });
 
-test('modelos de e-mail: o de acesso não tem HTML, e nenhum modelo em HTML leva link de acesso', async () => {
+test('modelos de e-mail: acesso só em texto com rodapé, reembolso na cor da marca com escape contra XSS e versão em texto', async () => {
   const folder = new URL('../../app/mailers/', import.meta.url);
   const text = await readFile(new URL('access-mailer.txt', folder), 'utf8');
   assert.doesNotMatch(text, /<[a-z!/]/i);
+  assert.doesNotMatch(text, /<a\s+href/i);
   assert.match(text, /^\{\{ \.Tx\.Data\.link \| Safe \}\}$/m); // sozinho na linha, para o cliente de e-mail reconhecer o endereço
+  assert.match(text, /^rogpLabs$/m);
+  assert.match(text, /R\.G\.P\. Tecnologia Ltda · CNPJ 44\.264\.280\/0001-10/);
+
   for (const name of (await readdir(folder)).filter(file => file.endsWith('.html'))) {
-    assert.doesNotMatch(await readFile(new URL(name, folder), 'utf8'), /Data\.link|entrar=|token|senha|convite/i, name);
+    const html = await readFile(new URL(name, folder), 'utf8');
+    assert.doesNotMatch(html, /Data\.link|entrar=|token|senha|convite/i, name);
+    assert.doesNotMatch(html, /\|\s*Safe\b/, `${name}: modelo HTML não pode desativar o escape do Go html/template`);
+    assert.doesNotMatch(html, /<script\b/i, name);
+  }
+
+  const refundHtml = await readFile(new URL('refund-mailer.html', folder), 'utf8');
+  for (const token of ['#5a35c8', '#42279f', '#f1edff', '#1c1433', '#544a70', '#d6cdf0', 'rogpLabs', 'Recurso', 'Valor reembolsado', 'Pedido', INSTITUTIONAL_FOOTER]) {
+    assert.ok(refundHtml.includes(token), `refund-mailer.html sem ${token}`);
+  }
+  assert.doesNotMatch(refundHtml, /\b(?:Rogp Labs|ROGPLABS|CanaBiz|Cannabiz|Canabiz|ROGP Pay|ROGP Payments)\b/);
+  assert.doesNotMatch(refundHtml, /\b(?:rogppay|checkout|webhook|deploy)\b/i);
+
+  const malicious = { titulo: '<script>alert("xss")</script> & Curso "A"', valor: 'R$ 99,90', pedido: '"><img src=x onerror=alert(1)>' };
+  const renderedHtml = renderRefundHtml(malicious);
+  assert.doesNotMatch(renderedHtml, /<script>|<img\s+src=x/i);
+  assert.ok(renderedHtml.includes('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt; &amp; Curso &quot;A&quot;'));
+  assert.ok(renderedHtml.includes('&quot;&gt;&lt;img src=x onerror=alert(1)&gt;'));
+  assert.ok(renderedHtml.includes(INSTITUTIONAL_FOOTER));
+
+  const renderedText = renderRefundText({ titulo: 'Curso de Agentes', valor: 'R$ 99,90', pedido: 'ped-123' });
+  assert.doesNotMatch(renderedText, /<[a-z!/]/i);
+  for (const part of ['rogpLabs', 'Curso de Agentes', 'R$ 99,90', 'ped-123', 'contato@rogpe.tech', INSTITUTIONAL_FOOTER]) {
+    assert.ok(renderedText.includes(part), `renderRefundText sem ${part}`);
   }
 });
 
