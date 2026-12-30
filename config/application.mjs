@@ -42,7 +42,7 @@ export async function createApp({ root = resolve('dist'), ssrEntry, dataDir, con
   const refundMailer = accessMailer({ ...config.mail, templateId: config.mail.refundTemplateId, html: true }, request);
   const accessService = createAccess({ config, store, mailer });
   const outbox = createOutbox({ store, locked });
-  const funnel = createFunnel({ store, outbox });
+  const funnel = createFunnel({ store, outbox, products });
   const orderService = createOrders({ store, grants, access: accessService, asaas, locked, funnel });
   const slots = createSlots(join(store.root, 'emissoes.sqlite'), EMISSIONS);
   const paymentOrders = createPaymentsOrders({ client: paymentsClient(config.payments, request), store, grants, outbox, locked, funnel, slots });
@@ -50,22 +50,23 @@ export async function createApp({ root = resolve('dist'), ssrEntry, dataDir, con
   // Formas de pagamento que o emissor das compras novas aceita agora.
   const openMethods = async () => config.payments.enabled
     ? (await paymentOrders.methods()).filter(method => config.payments.methods.includes(method)) : asaas ? ['pix', 'cartao'] : [];
+  const isTeam = async req => Boolean(req) && (await authenticate(req))?.papel === 'admin';
   // As que esta pessoa pode usar. Lista vazia: a loja mostra o preço e leva à fila. Sem `req`, responde pelo público.
   const paymentMethods = async req => {
     const methods = await openMethods();
     if (config.salesTo === 'publico' || !methods.length) return methods;
-    return req && (await authenticate(req))?.papel === 'admin' ? methods : [];
+    return await isTeam(req) ? methods : [];
   };
   const newsletter = createNewsletter(config, request);
   const waitlist = createWaitlist({ config, store, locked, outbox, funnel });
 
   // Dados que as páginas renderizadas no servidor (app/views/pages/recursos) leem em Astro.locals.
-  const pages = await createPages({ root, ssrEntry, locals: async req => ({ catalogo: (await products.catalog()).map(publicView), rascunhos: config.showDrafts, metodos: await paymentMethods(req), vendaPara: config.salesTo }) });
+  const pages = await createPages({ root, ssrEntry, locals: async req => ({ catalogo: (await products.catalog()).map(publicView), testes: await isTeam(req) ? (await products.tests()).map(publicView) : [], rascunhos: config.showDrafts, metodos: await paymentMethods(req), vendaPara: config.salesTo }) });
   const knownPath = path => pages.known.has(path) || /^\/recursos\/[a-z0-9-]+\/$/.test(path);
 
   const homeVersions = createHomeVersions({ config, store, locked, available: pages.homes });
 
-  const context = { config, request, store, locked, products, grants, apiKeys, audit, asaas, access: accessService, refundMailer, orders: orderService, paymentOrders, openMethods, paymentMethods, newsletter, outbox, funnel, waitlist, knownPath, pages, homeVersions };
+  const context = { config, request, store, locked, products, grants, apiKeys, audit, asaas, access: accessService, refundMailer, orders: orderService, paymentOrders, openMethods, paymentMethods, isTeam, newsletter, outbox, funnel, waitlist, knownPath, pages, homeVersions };
   // app/jobs/listmonk.mjs com a função inscrever() atende o tópico 'listmonk.inscrever'.
   for (const [name, handlers] of Object.entries(await instantiate(new URL('../app/jobs/', import.meta.url), context))) {
     for (const [action, handler] of Object.entries(handlers)) outbox.register(`${name}.${action}`, handler);

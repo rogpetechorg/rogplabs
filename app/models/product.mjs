@@ -10,7 +10,9 @@ export const TYPES = { aula: 'Aula', curso: 'Curso', kit: 'Kit de prompts', pack
 export const STATES = ['rascunho', 'publicado', 'arquivado'];
 export const FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
-const FIELDS = ['id', 'tipo', 'titulo', 'resumo', 'descricao', 'preco', 'estado', 'ordem', 'radar', 'entregaveis', 'conteudo', 'prevenda'];
+const FIELDS = ['id', 'tipo', 'titulo', 'resumo', 'descricao', 'preco', 'estado', 'ordem', 'radar', 'entregaveis', 'conteudo', 'prevenda', 'teste'];
+// Teto do produto de teste da equipe (`teste: true`), em centavos. Ele também não pode ser gratuito.
+const TEST_MAX = 1000;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const str = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
@@ -40,11 +42,14 @@ export function validate(input) {
       arquivos: list(input.conteudo?.arquivos, 100, f => ({ titulo: str(f?.titulo, 160), arquivo: str(f?.arquivo, 120) })),
     },
   };
+  if (input.teste !== undefined && typeof input.teste !== 'boolean') errors.teste = 'Use true ou false';
+  if (input.teste === true) product.teste = true;
   if (!SLUG.test(product.id)) errors.id = 'Use letras minúsculas, números e hífens (2 a 80), como "kit-prompts-operacionais"';
   if (!Object.hasOwn(TYPES, product.tipo)) errors.tipo = `Use um de: ${Object.keys(TYPES).join(', ')}`;
   if (product.titulo.length < 3) errors.titulo = 'Informe um título';
   if (product.resumo.length < 10) errors.resumo = 'Informe um resumo de pelo menos 10 caracteres';
   if (!Number.isSafeInteger(product.preco) || product.preco < 0 || (product.preco > 0 && product.preco < 500) || product.preco > 10000000) errors.preco = 'Preço em centavos: 0 (gratuito) ou de 500 a 10000000';
+  else if (product.teste && (!product.preco || product.preco > TEST_MAX)) errors.preco = `Produto de teste custa de 500 a ${TEST_MAX} centavos`;
   if (!STATES.includes(product.estado)) errors.estado = `Use um de: ${STATES.join(', ')}`;
   if (!Number.isSafeInteger(product.ordem)) errors.ordem = 'Número inteiro (menor aparece antes)';
   if (product.prevenda?.inicio && (!DATE.test(product.prevenda.inicio) || Number.isNaN(Date.parse(product.prevenda.inicio)))) errors['prevenda.inicio'] = 'Data no formato AAAA-MM-DD';
@@ -81,6 +86,8 @@ export function createProducts({ store, locked, dataDir, showDrafts }) {
     if (expectedVersion !== undefined && (current?.versao ?? 0) !== expectedVersion) throw new HttpError(409, 'versao_desatualizada', { versaoAtual: current?.versao ?? 0 });
     if (current && current.estado !== product.estado) throw new HttpError(422, 'produto_invalido', { campos: { estado: `Para mudar de "${current.estado}" para "${product.estado}", use publicar, despublicar ou arquivar` } });
     if (!current && product.estado !== 'rascunho') throw new HttpError(422, 'produto_invalido', { campos: { estado: 'Produto novo entra como rascunho. Publique depois de enviar o conteúdo' } });
+    // Quem pagou o valor de teste guarda o acesso por id: o mesmo id nunca pode virar produto de verdade, nem o contrário.
+    if (current && Boolean(current.teste) !== Boolean(product.teste)) throw new HttpError(422, 'produto_invalido', { campos: { teste: 'Não muda depois de criado. Use outro id' } });
     const now = new Date().toISOString();
     const record = { ...product, versao: (current?.versao ?? 0) + 1, criadoEm: current?.criadoEm ?? now, atualizadoEm: now, ...(current?.publicadoEm ? { publicadoEm: current.publicadoEm } : {}) };
     if (record.estado === 'publicado') await api.assertPublishable(record);
@@ -94,8 +101,10 @@ export function createProducts({ store, locked, dataDir, showDrafts }) {
     async list() { return sorted(await load()); },
     async get(id) { return (await load()).get(id) || null; },
     // Visível na loja: publicado, ou rascunho quando a homologação permite.
-    visible: product => Boolean(product) && (product.estado === 'publicado' || (showDrafts && product.estado === 'rascunho')),
-    async catalog() { return (await api.list()).filter(api.visible); },
+    // O produto de teste só existe para a equipe: sem `team`, ele responde como um produto que não existe.
+    visible: (product, team = false) => Boolean(product) && (!product.teste || team) && (product.estado === 'publicado' || (showDrafts && product.estado === 'rascunho')),
+    async catalog() { return (await api.list()).filter(product => api.visible(product)); },
+    async tests() { return (await api.list()).filter(product => product.teste && api.visible(product, true)); },
     async files(id) { return storedFiles(id); },
 
     // Cria ou substitui. Mudança de estado passa por publish(). `versao` evita sobrescrever edição alheia.
@@ -207,5 +216,5 @@ export function createProducts({ store, locked, dataDir, showDrafts }) {
 // Forma pública (loja): nunca inclui o conteúdo protegido.
 export function publicView(product) {
   const { conteudo, ...rest } = product;
-  return { id: rest.id, tipo: rest.tipo, tipoLabel: TYPES[rest.tipo], titulo: rest.titulo, resumo: rest.resumo, descricao: rest.descricao, preco: rest.preco, estado: rest.estado, radar: rest.radar, entregaveis: rest.entregaveis, prevenda: rest.prevenda ?? null, aulas: conteudo.aulas.length, prompts: conteudo.prompts.length, arquivos: conteudo.arquivos.length };
+  return { id: rest.id, tipo: rest.tipo, tipoLabel: TYPES[rest.tipo], titulo: rest.titulo, resumo: rest.resumo, descricao: rest.descricao, preco: rest.preco, estado: rest.estado, radar: rest.radar, entregaveis: rest.entregaveis, prevenda: rest.prevenda ?? null, ...(rest.teste && { teste: true }), aulas: conteudo.aulas.length, prompts: conteudo.prompts.length, arquivos: conteudo.arquivos.length };
 }

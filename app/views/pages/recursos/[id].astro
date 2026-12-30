@@ -11,7 +11,8 @@ import { presaleNotice } from '../../../models/withdrawal.mjs';
 
 export const prerender = false;
 const { produtos, metodos, soEquipe } = catalogo(Astro.locals);
-const item = produtos.find((p) => p.id === Astro.params.id);
+// O produto de teste chega em `testes`, que o servidor só preenche para a equipe.
+const item = [...produtos, ...(Astro.locals.testes ?? [])].find((p) => p.id === Astro.params.id);
 if (!item) return new Response(null, { status: 404 });
 const exemplo = apresentacao[item.id];
 const captura = exemplo ? null : capturaDoProduto(item);
@@ -21,7 +22,7 @@ const desistencia = gratuito ? null : presaleNotice(item);
 const vendaAberta = gratuito || metodos.length > 0;
 const opcoes = [{ id: 'pix', nome: 'Pix' }, { id: 'cartao', nome: 'Cartão' }].filter((m) => metodos.includes(m.id));
 ---
-<BaseLayout title={item.titulo} description={item.resumo} noindex={item.estado !== 'publicado'}>
+<BaseLayout title={item.titulo} description={item.resumo} noindex={item.estado !== 'publicado' || item.teste}>
   <article class="recurso-detail">
     <div class="container detail-layout">
       <div class="detail-main">
@@ -64,7 +65,7 @@ const opcoes = [{ id: 'pix', nome: 'Pix' }, { id: 'cartao', nome: 'Cartão' }].f
         </section>
         <section>
           {vendaAberta ? <>
-          {soEquipe && !gratuito && <p class="field-hint">Venda fechada ao público. Só a administração vê este formulário.</p>}
+          {item.teste ? <p class="field-hint">Produto de teste da equipe. O público não vê esta página. A cobrança é de verdade.</p> : soEquipe && !gratuito && <p class="field-hint">Venda fechada ao público. Só a administração vê este formulário.</p>}
           <form class="checkout-form" data-checkout data-checkout-form data-produto={item.id} data-gratuito={String(gratuito)} novalidate>
             {!gratuito && (
               <div class="field">

@@ -46,6 +46,8 @@ form:not(.com-erros) .field:has(.field-error:not([hidden])) { padding-left: 0.75
 .pix-box img { width: 12.5rem; height: 12.5rem; justify-self: center; border-radius: var(--radius); background: #fff; }
 .pix-box label { margin-bottom: -0.75rem; font-weight: 600; }
 .pix-status { padding-left: 0.75rem; border-left: 3px solid var(--color-accent); }
+/* O contorno de foco passa da caixa; a dúvida abaixo precisa ficar fora dele. */
+.pix-box:not([hidden]) ~ .checkout-hint { margin-top: 1.75rem; }
 .pix-box:focus-visible { border-radius: var(--radius); outline-offset: 0.5rem; }
 .pix-titulo { font-size: 1.375rem; font-weight: 600; }
 
