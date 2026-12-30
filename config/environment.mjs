@@ -18,6 +18,7 @@ const parseMethods = value => value.split(',').map(part => part.trim()).filter(p
 
 // Dados do lançamento (abertura, fila, pré-venda): config/lancamento.json, versionado e sem segredos.
 export const launch = JSON.parse(readFileSync(new URL('./lancamento.json', import.meta.url), 'utf8'));
+const seller = JSON.parse(readFileSync(new URL('./vendedor.json', import.meta.url), 'utf8'));
 
 export function loadConfig(env = process.env) {
   const publicOrigin = (env.PUBLIC_ORIGIN || PRODUCTION_ORIGIN).replace(/\/$/, '');
@@ -58,7 +59,7 @@ export function loadConfig(env = process.env) {
       templateId: Number(env.ACCESS_MAIL_TEMPLATE_ID),
       refundTemplateId: Number(env.ACCESS_MAIL_REFUND_TEMPLATE_ID),
       from: (env.ACCESS_MAIL_FROM || '').trim(),
-      replyTo: (env.ACCESS_MAIL_REPLY_TO || '').trim(),
+      replyTo: (env.ACCESS_MAIL_REPLY_TO || '').trim() || seller.email,
     },
     // Homologação nunca herda o CRM de produção: fora da produção só valem as variáveis CRM_STAGE_*.
     crm: production

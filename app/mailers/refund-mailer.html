@@ -1,20 +1,65 @@
 <!doctype html>
 <html lang="pt-BR">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Seu reembolso do rogpLabs foi confirmado</title></head>
-<body style="margin:0;padding:0;background:#ffffff;color:#17181b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Seu reembolso do rogpLabs foi confirmado</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f1edff;color:#1c1433;font-family:'Bricolage Grotesque',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
   <!-- Modelo transacional do Listmonk. Dados: .Tx.Data.titulo, .Tx.Data.valor, .Tx.Data.pedido. Instalar: pnpm labs email instalar -->
-  <span style="display:none;max-height:0;overflow:hidden;">Reembolso de {{ .Tx.Data.valor }} confirmado.</span>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 16px;">
-    <tr><td align="center">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;text-align:left;">
-        <tr><td style="font-size:14px;letter-spacing:.02em;padding-bottom:24px;"><strong>rogpLabs</strong></td></tr>
-        <tr><td style="font-size:22px;line-height:1.3;font-weight:600;padding-bottom:12px;">Seu reembolso foi confirmado</td></tr>
-        <tr><td style="font-size:16px;line-height:1.6;padding-bottom:16px;">O reembolso total da sua compra de <strong>{{ .Tx.Data.titulo }}</strong>, no valor de <strong>{{ .Tx.Data.valor }}</strong>, foi confirmado. O acesso liberado por essa compra foi encerrado.</td></tr>
-        <tr><td style="font-size:16px;line-height:1.6;padding-bottom:16px;">O dinheiro volta pela mesma forma de pagamento. O prazo para ele aparecer depende do seu banco ou cartão.</td></tr>
-        <tr><td style="font-size:16px;line-height:1.6;padding-bottom:24px;">Se você não pediu o reembolso ou tem alguma dúvida, escreva para <a href="mailto:contato@rogpe.tech" style="color:#17181b;">contato@rogpe.tech</a> e informe o pedido {{ .Tx.Data.pedido }}.</td></tr>
-        <tr><td style="font-size:13px;line-height:1.6;color:#6b6d73;border-top:1px solid #e4e4e7;padding-top:16px;">Você recebeu este e-mail porque este endereço foi usado em uma compra em rogplabs.rogpe.tech.</td></tr>
-      </table>
-    </td></tr>
+  <span style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Reembolso de {{ .Tx.Data.valor }} confirmado para {{ .Tx.Data.titulo }}.</span>
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#f1edff;width:100%;border-collapse:collapse;">
+    <tr>
+      <td align="center" style="padding:24px 12px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #d6cdf0;border-radius:12px;border-collapse:separate;overflow:hidden;">
+          <tr>
+            <td style="background-color:#5a35c8;color:#ffffff;border-bottom:1px solid #d6cdf0;padding:22px 24px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;">
+                <tr>
+                  <td align="left" style="font-size:20px;font-weight:700;letter-spacing:-0.02em;color:#ffffff;">rogpLabs</td>
+                  <td align="right" style="font-size:12px;font-weight:600;"><span style="display:inline-block;background-color:#42279f;color:#ffffff;padding:4px 10px;border-radius:6px;">Reembolso</span></td>
+                </tr>
+              </table>
+              <h1 style="margin:14px 0 0;font-size:22px;font-weight:700;line-height:1.25;color:#ffffff;">Seu reembolso foi confirmado</h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px;color:#1c1433;font-size:15px;line-height:1.6;">
+              <p style="margin:0 0 18px;color:#1c1433;font-size:15px;line-height:1.6;">O reembolso total da sua compra no rogpLabs foi confirmado. O acesso liberado por essa compra foi encerrado.</p>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;border-collapse:collapse;margin:4px 0 20px;font-size:14px;">
+                <tr>
+                  <td style="padding:10px 8px 10px 0;border-top:1px solid #d6cdf0;color:#544a70;vertical-align:top;">Recurso</td>
+                  <td align="right" style="padding:10px 0 10px 12px;border-top:1px solid #d6cdf0;color:#1c1433;font-weight:700;vertical-align:top;">{{ .Tx.Data.titulo }}</td>
+                </tr>
+                <tr>
+                  <td style="padding:10px 8px 10px 0;border-top:1px solid #d6cdf0;color:#544a70;vertical-align:top;">Valor reembolsado</td>
+                  <td align="right" style="padding:10px 0 10px 12px;border-top:1px solid #d6cdf0;color:#1c1433;font-weight:700;vertical-align:top;">{{ .Tx.Data.valor }}</td>
+                </tr>
+                <tr>
+                  <td style="padding:10px 8px 10px 0;border-top:1px solid #d6cdf0;border-bottom:1px solid #d6cdf0;color:#544a70;vertical-align:top;">Pedido</td>
+                  <td align="right" style="padding:10px 0 10px 12px;border-top:1px solid #d6cdf0;border-bottom:1px solid #d6cdf0;color:#1c1433;font-weight:700;vertical-align:top;">{{ .Tx.Data.pedido }}</td>
+                </tr>
+              </table>
+              <p style="margin:0 0 18px;color:#1c1433;font-size:15px;line-height:1.6;">O valor volta pela mesma forma de pagamento usada na compra. O prazo para aparecer na conta ou na fatura depende do seu banco ou cartão.</p>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;">
+                <tr>
+                  <td style="background-color:#f1edff;border:1px solid #d6cdf0;border-radius:8px;padding:12px 16px;color:#1c1433;font-size:14px;line-height:1.55;">
+                    Se você não pediu o reembolso ou tiver alguma dúvida, responda este e-mail ou escreva para <a href="mailto:contato@rogpe.tech" style="color:#5a35c8;font-weight:600;text-decoration:underline;">contato@rogpe.tech</a> informando o pedido {{ .Tx.Data.pedido }}.
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:18px 24px 22px;border-top:1px solid #d6cdf0;font-size:12px;line-height:1.55;color:#544a70;">
+              <p style="margin:0 0 8px;color:#544a70;">Você recebeu este e-mail porque este endereço foi usado em uma compra em rogplabs.rogpe.tech.</p>
+              <p style="margin:0;color:#544a70;">R.G.P. Tecnologia Ltda · CNPJ 44.264.280/0001-10 · Rua Sete de Abril, 264, Centro, São Paulo, SP</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
   </table>
 </body>
 </html>
