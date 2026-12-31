@@ -43,9 +43,23 @@ function resolveInternalPath(href) {
   return join(dist, path.replace(/^\//, ''), 'index.html');
 }
 
+function verifyPublicBrand(file, text) {
+  const spelling = text.match(/\bROGPE\b|\bROGP(?:\s|&nbsp;)/);
+  if (spelling) throw new Error(`${file.slice(dist.length + 1)}: grafia pública em maiúsculas (${spelling[0].trim()}).`);
+}
+
 const htmlFiles = walk(dist).filter((file) => file.endsWith('.html'));
 for (const file of htmlFiles) {
   const html = readFileSync(file, 'utf8');
+  const publicText = html
+    .replace(/<!--[\s\S]*?-->|<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
+    .replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (_, attrs, body) =>
+      attrs.includes('type="application/ld+json"') ? `\n${body}\n` : '')
+    .replace(/<\/?[a-z][^>]*>/gi, (tag) => {
+      const labels = [...tag.matchAll(/\s(?:aria-label|alt|title|placeholder|content)="([^"]*)"/g)];
+      return ` ${labels.map(([, value]) => value).join('\n')} `;
+    });
+  verifyPublicBrand(file, publicText);
   for (const marker of ['<title>', 'name="description"', 'rel="canonical"', 'href="/favicon.svg"']) {
     if (!html.includes(marker)) throw new Error(`${file.replace(`${dist}/`, '')}: metadado ausente (${marker}).`);
   }
@@ -61,6 +75,12 @@ for (const file of htmlFiles) {
     if (target && !existsSync(target)) throw new Error(`${file.replace(`${dist}/`, '')}: link interno sem destino (${href}).`);
   }
 }
+
+const llms = join(dist, 'llms.txt');
+const manifest = join(dist, 'manifest.json');
+const { name, short_name, description } = JSON.parse(readFileSync(manifest, 'utf8'));
+verifyPublicBrand(llms, readFileSync(llms, 'utf8'));
+verifyPublicBrand(manifest, [name, short_name, description].join('\n'));
 
 // Quem vende: razão social, CNPJ, endereço e e-mail aparecem nos termos, na privacidade e no rodapé de todas as páginas.
 const vendedor = JSON.parse(readFileSync('config/vendedor.json', 'utf8'));

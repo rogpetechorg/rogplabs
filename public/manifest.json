@@ -1,7 +1,7 @@
 {
   "name": "rogpLabs",
   "short_name": "rogpLabs",
-  "description": "Laboratório aberto da ROGPE para testar tecnologia e registrar decisões.",
+  "description": "Laboratório aberto da rogpe.tech para testar tecnologia e registrar decisões.",
   "lang": "pt-BR",
   "start_url": "/",
   "display": "browser",
