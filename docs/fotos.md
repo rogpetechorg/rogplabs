@@ -16,6 +16,7 @@ edição liberados, crédito opcional. As mudanças foram só redução de taman
 | `cafe-papeis.webp` | c0fbf559 | [woman reading newspaper](https://nappy.co/photo/woman-reading-newspaper%2B9o-TBH8cgrxOeHHCPb2gz) |
 | `celular-rua.webp` | Jayson1 | [Man Checking His Phone in the City](https://nappy.co/photo/man-checking-his-phone-in-the-city%2Bz8ZXufcbGuwvVoMNyAqnG) |
 | `leitura-amarela.webp` | NappyStock | [Women in office](https://nappy.co/photo/women-in-office%2BmAGYwJlLqt8f39RxY8TYY) |
+| `livros.webp` | Planetnehemiah | [Woman reading](https://nappy.co/photo/woman-reading%2B-822pUCUdGNh78XOC0YEE) |
 | `maos-mesa.webp` | MetaLab | [Hands typing on laptop](https://nappy.co/photo/hands-typing-on-laptop%2B7Nu-gPtOmrB2RWskygfRe) |
 | `maos-teclado.webp` | NappyStock | [Work from home](https://nappy.co/photo/work-from-home%2B1UroPWws5JrOM1RyymiQ5) |
 | `mesa-janela.webp` | Aspen | [Work from Home: Woman at Table](https://nappy.co/photo/work-from-home-woman-at-table%2B8okMpb2z6aLhNgvES4pp0) |

@@ -1,6 +1,6 @@
 ---
 import Logo from './Logo.astro';
-interface Props { pathname: string; inicial?: boolean; /** Compra e área do cliente: só a marca, o tema e um link. */ atalho?: { href: string; label: string } | null }
+interface Props { pathname: string; inicial?: boolean; /** Compra e área do cliente: só a marca, o tema e um link. */ atalho?: { href: string; label: string; sair?: boolean } | null }
 const { pathname, inicial = false, atalho } = Astro.props;
 const links = [
   { href: '/#cursos', label: 'Cursos', active: false },
@@ -24,6 +24,7 @@ const links = [
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" /><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" /></svg>
     </button>
     {atalho && <a class="header-atalho" href={atalho.href}>{atalho.label}</a>}
+    {atalho?.sair && <button class="header-atalho" type="button" data-sair hidden>Sair</button>}
     {!inicial && atalho === undefined && <a class="button button-primary header-cta" href="/#fila" data-cta="header-fila">Entrar na lista</a>}
     {atalho === undefined && <details class="mobile-menu">
       <summary aria-label="Abrir menu"><span></span><span></span><span></span></summary>

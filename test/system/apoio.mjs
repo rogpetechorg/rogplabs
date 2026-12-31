@@ -86,6 +86,7 @@ export async function captura(page, nome) {
     for (let y = 0; y < document.body.scrollHeight; y += innerHeight) { scrollTo(0, y); await new Promise(r => setTimeout(r, 60)); }
     scrollTo(0, 0);
     await Promise.all([...document.images].filter(i => i.checkVisibility() && !i.complete).map(i => new Promise(r => { i.onload = i.onerror = r; })));
+    await Promise.all([...document.images].filter(i => i.checkVisibility()).map(i => i.decode().catch(() => {})));
   });
   // Na página inteira, o que é fixo cairia no meio da imagem.
   await page.screenshot({ path: join(output, `${nome}.png`), fullPage: true, style: '.skip-link { display: none !important; } .compra-fixa { position: static !important; }' });

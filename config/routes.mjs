@@ -29,6 +29,7 @@ export const routes = [
   ['GET', '/api/acesso/arquivos/:produto/:nome', 'access#file', { limit: ['download', 60] }],
   ['POST', '/api/acesso/link', 'access#requestLink', { ...form, limit: ['link', 6] }],
   ['POST', '/api/acesso/entrar', 'access#enter', { ...form, limit: ['link', 12] }],
+  ['POST', '/api/acesso/devolucao', 'access#withdraw', { ...form, limit: ['devolucao', 12] }],
   ['POST', '/api/acesso/sair', 'access#leave', form],
 
   // Administração (chave de API ou sessão de admin)

@@ -53,6 +53,15 @@ esquerda e a foto do momento à direita; no celular, a foto vira uma faixa no to
 - As três datas (`LinhaDatas.astro`) vêm da turma cadastrada e de `app/models/withdrawal.mjs`, a mesma conta do pedido. Nunca escreva o dia à mão.
 - Os blocos do curso entram ao rolar só com CSS. Sem suporte, sem JavaScript ou com movimento reduzido, já aparecem no lugar.
 
+## Área do cliente
+
+`/acesso/` é uma página só, com `area.css` e `member.ts`. O endereço depois do `#` diz a tela, então Voltar funciona.
+
+- O curso comprado é a primeira coisa da página. Recibo, devolução e ajuda ficam logo abaixo, em linhas.
+- As datas do painel vêm do pedido gravado, em ordem de calendário.
+- O guia da primeira visita (`guide.ts`) tem até três passos, aparece uma vez por navegador, fecha com Esc e abre de novo em "Ver o guia". Não
+  cobre a página nem toma o foco sozinho.
+
 ## Página inicial
 
 | Versão | Arquivo | Abertura | Cursos |

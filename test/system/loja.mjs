@@ -91,7 +91,7 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     asaas.status = 'RECEIVED';
     await page.locator('[data-paid]:not([hidden])').waitFor({ timeout: 30000 });
     await page.getByRole('link', { name: 'Abrir na área do cliente' }).click();
-    await page.getByRole('tab', { name: 'Arquivos' }).click();
+    await page.getByRole('link', { name: 'Abrir', exact: true }).click();
     const [arquivo] = await Promise.all([page.waitForEvent('download'), page.locator('.arquivo-list a').first().click()]);
     assert.equal(await readFile(await arquivo.path(), 'utf8'), 'ZIPDATA');
     await semEstouro(page); await foto('area-kit-390');
