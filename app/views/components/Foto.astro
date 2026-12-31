@@ -1,0 +1,6 @@
+---
+import { foto, type Foto } from '../../helpers/fotos';
+interface Props { nome: Foto; alt: string; sizes?: string; pos?: string; prioridade?: boolean }
+const { nome, alt, sizes = '100vw', pos, prioridade = false } = Astro.props;
+---
+<img {...foto(nome)} sizes={sizes} alt={alt} style={pos && `object-position: ${pos}`} loading={prioridade ? undefined : 'lazy'} fetchpriority={prioridade ? 'high' : undefined} decoding="async" />

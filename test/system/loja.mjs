@@ -2,68 +2,20 @@
 // A aplicação é a real, com o build de dist/. Asaas e Listmonk são simulados: nada é cobrado nem enviado.
 // Uso: pnpm build && TEST_TOOLS_PACKAGE=<pasta com @playwright/test>/package.json pnpm test:e2e
 import assert from 'node:assert/strict';
-import { mkdir, readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
-import { join, resolve } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { setup } from '../support.mjs';
-
-const require = createRequire(process.env.TEST_TOOLS_PACKAGE || resolve('.launch-local/tools/package.json'));
-const { chromium } = require('@playwright/test');
-const output = process.env.ARTIFACT_DIR || resolve('.launch-local/artifacts/e2e');
-await mkdir(output, { recursive: true });
-
-// QR Code legível com o texto "Teste da loja rogpLabs. Nao e uma cobranca.", para as capturas mostrarem a tela real.
-const QR = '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';
-
-const freePort = () => new Promise(done => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
-
-async function abrir(t, { viewport = { width: 1440, height: 900 }, env = {}, handle } = {}) {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const ctx = await setup({ root: resolve('dist'), port, handle, env: { PUBLIC_ORIGIN: origin, ...env } });
-  t.after(ctx.close);
-  const { produtos } = JSON.parse(await readFile('db/seeds/produtos.json', 'utf8'));
-  const { prevenda } = JSON.parse(await readFile('config/lancamento.json', 'utf8'));
-  assert.equal((await ctx.admin('POST', '/produtos/importar', { produtos })).status, 200);
-  for (const id of prevenda) assert.equal((await ctx.admin('POST', `/produtos/${id}/publicar`)).status, 200);
-  const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--disable-dev-shm-usage', '--no-sandbox'] });
-  t.after(() => browser.close());
-  const context = await browser.newContext({ viewport, timezoneId: 'America/Sao_Paulo' });
-  context.setDefaultTimeout(10000);
-  const errors = [];
-  const page = await context.newPage();
-  page.on('pageerror', error => errors.push(error.message));
-  page.on('response', r => { if (r.url().startsWith(origin) && r.status() >= 500) errors.push(`${r.status()} ${r.url()}`); });
-  const foto = nome => page.screenshot({ path: join(output, `${nome}.png`), fullPage: true });
-  return { ...ctx, origin, browser, page, errors, foto };
-}
-
-// O exemplo de negócios também tem um botão Recusar; aqui vale o do aviso de medição.
-const semMedicao = page => page.locator('.measurement-notice').getByRole('button', { name: 'Recusar', exact: true }).click();
-const semEstouro = async page => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `estouro horizontal em ${page.url()}`);
-
-// Contraste do texto com o fundo do próprio botão (WCAG AA). Pega cor herdada que apaga o rótulo.
-async function legivel(locator) {
-  const razao = await locator.evaluate(el => {
-    const lum = cor => { const v = cor.match(/[\d.]+/g).slice(0, 3).map(x => { const c = x / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
-    const { color, backgroundColor } = getComputedStyle(el);
-    const [a, b] = [lum(color), lum(backgroundColor)].sort((x, y) => y - x);
-    return (a + 0.05) / (b + 0.05);
-  });
-  assert.ok(razao >= 4.5, `texto do botão com contraste ${razao.toFixed(2)}`);
-}
+import { abrir, captura, legivel, output, QR, semEstouro, semMedicao } from './apoio.mjs';
 
 async function comprar(page) {
   const form = page.locator('[data-checkout-form]');
-  await form.getByRole('button', { name: 'Gerar cobrança' }).click();
+  await form.getByRole('button', { name: 'Gerar o Pix' }).click();
   await form.locator('[data-error=email]:not([hidden])').waitFor();
   await form.getByLabel('Nome completo').fill('Pessoa de Teste');
   await form.getByLabel('E-mail').fill('compra@example.com');
-  await form.getByLabel('CPF ou CNPJ').fill('529.982.247-25');
+  await form.getByLabel('CPF ou CNPJ', { exact: true }).fill('529.982.247-25');
   await form.locator('[name=aceite]').check();
-  await form.getByRole('button', { name: 'Gerar cobrança' }).click();
+  await form.getByRole('button', { name: 'Gerar o Pix' }).click();
   await page.locator('[data-pix]:not([hidden])').waitFor();
   assert.equal(await page.locator('[data-pix-code]').inputValue(), '000201PIX');
 }
@@ -105,6 +57,7 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     await page.locator('main a[href="/recursos/curso-ia-para-negocios/"]:visible').first().click();
     await page.waitForURL('**/recursos/curso-ia-para-negocios/');
     assert.match(await page.locator('.checkout-price').textContent(), /99,90/);
+    await page.getByRole('link', { name: 'Comprar o curso' }).click(); await page.waitForURL('**/comprar/');
     await comprar(page);
     await foto('curso-pix');
     assert.equal(asaas.charges, 1);
@@ -132,7 +85,8 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     await page.getByRole('navigation', { name: 'Menu móvel' }).getByRole('link', { name: 'Recursos' }).click();
     await page.waitForURL('**/recursos/'); await semEstouro(page);
     await page.locator('main a[href="/recursos/kit-teste/"]').first().click();
-    await page.waitForURL('**/recursos/kit-teste/');
+    await page.waitForURL('**/recursos/kit-teste/'); await semEstouro(page);
+    await page.locator('.compra-fixa a').click(); await page.waitForURL('**/comprar/');
     await comprar(page); await semEstouro(page);
     asaas.status = 'RECEIVED';
     await page.locator('[data-paid]:not([hidden])').waitFor({ timeout: 30000 });
@@ -146,9 +100,9 @@ describe('loja no navegador', { concurrency: 4 }, () => {
 
   it('venda fechada: o público não vê o formulário; quem entra na administração compra', async t => {
     const { browser, origin, page, errors, asaas, foto } = await abrir(t, { viewport: { width: 390, height: 844 }, env: { VENDA_PARA: 'equipe' } });
-    const curso = `${origin}/recursos/curso-ia-para-devs/`;
+    const curso = `${origin}/recursos/curso-ia-para-devs/comprar/`;
     await page.goto(curso); await semMedicao(page);
-    await page.getByText('Compra ainda não aberta').waitFor();
+    await page.getByRole('heading', { name: 'A compra ainda não abriu' }).waitFor();
     assert.equal(await page.locator('[data-checkout-form]').count(), 0);
     await fetch(`${origin}/api/admin/sessao/link`, { method: 'POST', headers: { 'content-type': 'application/json', origin }, body: JSON.stringify({ email: 'chefe@example.com' }) });
     const [entrada] = await Promise.all([page.waitForResponse(r => r.url().endsWith('/api/admin/sessao/entrar')), page.goto(asaas.mails.at(-1).data.link)]);
@@ -180,15 +134,15 @@ describe('loja no navegador', { concurrency: 4 }, () => {
         return Response.json(cobranca());
       },
     });
-    await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);
+    await page.goto(`${origin}/recursos/curso-ia-para-devs/comprar/`); await semMedicao(page);
     assert.deepEqual(await page.locator('[name=metodo]').evaluateAll(els => els.map(el => el.value)), ['pix']);
     await comprar(page); await semEstouro(page); await foto('curso-pay-pix-390');
-    const vencimento = `Vence em ${pay.vencimento.split('-').reverse().join('/')}`;
-    assert.equal(await page.locator('[data-pix-vence]').textContent(), vencimento);
+    const vencimento = pay.vencimento.split('-').reverse().join('/');
+    assert.ok((await page.locator('[data-pix-vence]').textContent()).endsWith(`${vencimento}.`));
     assert.doesNotMatch(await page.locator('[data-pix]').textContent(), /2030|Válido até/);
     await page.reload();
     await page.locator('[data-pix]:not([hidden])').waitFor();
-    assert.equal(await page.locator('[data-pix-vence]').textContent(), vencimento);
+    assert.ok((await page.locator('[data-pix-vence]').textContent()).endsWith(`${vencimento}.`));
     pay.estado = 'received'; pay.sequencia = 1;
     await page.locator('[data-paid]:not([hidden])').waitFor({ timeout: 30000 });
     await page.getByRole('link', { name: 'Abrir na área do cliente' }).click();
@@ -225,13 +179,13 @@ describe('loja no navegador', { concurrency: 4 }, () => {
       },
     });
     await page.addInitScript(() => { Math.random = () => 0; }); // sem o atraso sorteado
-    await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);
+    await page.goto(`${origin}/recursos/curso-ia-para-devs/comprar/`); await semMedicao(page);
     const form = page.locator('[data-checkout-form]');
     await form.getByLabel('Nome completo').fill('Pessoa de Teste');
     await form.getByLabel('E-mail').fill('limite@example.com');
-    await form.getByLabel('CPF ou CNPJ').fill('529.982.247-25');
+    await form.getByLabel('CPF ou CNPJ', { exact: true }).fill('529.982.247-25');
     await form.locator('[name=aceite]').check();
-    await form.getByRole('button', { name: 'Gerar cobrança' }).click();
+    await form.getByRole('button', { name: 'Gerar o Pix' }).click();
     const espera = form.getByRole('button', { name: 'Aguardando a vez…' });
     await espera.waitFor();
     assert.ok(await espera.isDisabled());
@@ -272,7 +226,7 @@ describe('loja no navegador', { concurrency: 4 }, () => {
           pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: '2030-01-01T00:00:00Z' } }, { status: init.method === 'POST' ? 201 : 200 });
       },
     });
-    await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);
+    await page.goto(`${origin}/recursos/curso-ia-para-devs/comprar/`); await semMedicao(page);
     await comprar(page);
     assert.equal(pay.provas, 1);
     assert.equal(pay.envios.length, 2);
@@ -302,13 +256,13 @@ describe('loja no navegador', { concurrency: 4 }, () => {
       },
     });
     const { page, origin } = loja;
-    await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);
+    await page.goto(`${origin}/recursos/curso-ia-para-devs/comprar/`); await semMedicao(page);
     const form = page.locator('[data-checkout-form]');
     await form.getByLabel('Nome completo').fill('Pessoa de Teste');
     await form.getByLabel('E-mail').fill('qr@example.com');
-    await form.getByLabel('CPF ou CNPJ').fill('529.982.247-25');
+    await form.getByLabel('CPF ou CNPJ', { exact: true }).fill('529.982.247-25');
     await form.locator('[name=aceite]').check();
-    await form.getByRole('button', { name: 'Gerar cobrança' }).press('Enter');
+    await form.getByRole('button', { name: 'Gerar o Pix' }).press('Enter');
     const gerando = page.locator('[data-gerando]:not([hidden])'), aviso = page.locator('[data-pagamento-aviso]');
     await gerando.waitFor();
     assert.match(await gerando.textContent(), /Estamos gerando o seu Pix/);
@@ -325,14 +279,8 @@ describe('loja no navegador', { concurrency: 4 }, () => {
   for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     it(`Pix sem QR Code em ${viewport.width}px: mostra que está gerando e troca sozinho quando ele chega`, async t => {
       const { page, pay, gerando, aviso, pix, foto, umPedido } = await pixSemQr(t, { viewport });
-      assert.ok(await gerando.evaluate(el => el === document.activeElement), 'foco perdido ao enviar pelo teclado');
+      assert.ok(await gerando.locator('h1').evaluate(el => el === document.activeElement), 'foco perdido ao enviar pelo teclado');
       assert.match(await aviso.textContent(), /Estamos gerando o seu Pix/);
-      const folga = await gerando.evaluate(el => {
-        const { outlineOffset, outlineWidth } = getComputedStyle(el);
-        const duvida = el.parentElement.querySelector(':scope > .checkout-hint');
-        return duvida.getBoundingClientRect().top - el.getBoundingClientRect().bottom - parseFloat(outlineOffset) - parseFloat(outlineWidth);
-      });
-      assert.ok(folga >= 8, `contorno de foco a ${folga}px da dúvida`);
       // Na página inteira o link fixo aparece solto no meio; o que vale é a janela.
       const pular = page.locator('.skip-link');
       const pularNaJanela = () => pular.evaluate(el => el.getBoundingClientRect().bottom > 0);
@@ -348,7 +296,7 @@ describe('loja no navegador', { concurrency: 4 }, () => {
       assert.equal(await page.locator('[data-pix-code]').inputValue(), '000201PIX');
       assert.ok(await gerando.isHidden());
       assert.match(await aviso.textContent(), /QR Code do Pix está pronto/);
-      assert.ok(await pix.evaluate(el => el === document.activeElement), 'foco perdido na troca');
+      assert.ok(await pix.locator('h1').evaluate(el => el === document.activeElement), 'foco perdido na troca');
       await page.keyboard.press('Tab');
       assert.ok(await page.locator('[data-pix-code]').evaluate(el => el === document.activeElement));
       await semEstouro(page); await foto(`pix-chegou-${viewport.width}`);
@@ -390,15 +338,15 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     await umPedido();
   });
 
-  for (const [estado, texto] of [['canceled', 'Esta cobrança foi cancelada e nada foi cobrado. Recarregue a página para gerar outra.'], ['overdue', 'Esta cobrança não está mais válida. Recarregue a página para gerar outra']]) {
-    it(`cobrança ${estado} sem pagamento mostra o próprio texto`, async t => {
-      const { page, pay, gerando, pix, umPedido } = await pixSemQr(t);
+  for (const [estado, titulo] of [['canceled', 'O pagamento foi cancelado'], ['overdue', 'Este Pix venceu']]) {
+    it(`cobrança ${estado} sem pagamento mostra o próprio texto, com e sem o QR Code na tela`, async t => {
+      const { page, pay, pix, umPedido } = await pixSemQr(t);
       pay.qr = estado === 'canceled';
       if (pay.qr) await pix.waitFor();
       pay.estado = estado; pay.sequencia = 1;
-      if (pay.qr) await page.locator('[data-pix-status]').filter({ hasText: texto }).waitFor({ timeout: 20000 });
-      else await gerando.filter({ hasText: 'Esta cobrança não está mais válida' }).waitFor();
-      assert.equal((await page.locator('[data-pix-status]').textContent()).trim(), texto);
+      await page.getByRole('heading', { name: titulo }).waitFor({ timeout: 20000 });
+      assert.match(await page.locator('[data-pagamento-aviso]').textContent(), /Nada foi cobrado/);
+      assert.ok(await pix.isHidden());
       await umPedido();
     });
   }
@@ -452,17 +400,17 @@ describe('loja no navegador', { concurrency: 4 }, () => {
       const response = await route.fetch(), erro = erros[chaves.length - 1];
       return route.fulfill(erro ?? { response });
     });
-    await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);
+    await page.goto(`${origin}/recursos/curso-ia-para-devs/comprar/`); await semMedicao(page);
     const form = page.locator('[data-checkout-form]');
     await form.getByLabel('Nome completo').fill('Pessoa de Teste');
     await form.getByLabel('E-mail').fill('gateway@example.com');
-    await form.getByLabel('CPF ou CNPJ').fill('529.982.247-25');
+    await form.getByLabel('CPF ou CNPJ', { exact: true }).fill('529.982.247-25');
     await form.locator('[name=aceite]').check();
     for (let i = 0; i < erros.length; i++) {
-      await form.getByRole('button', { name: 'Gerar cobrança' }).click();
+      await form.getByRole('button', { name: 'Gerar o Pix' }).click();
       await form.locator('[data-checkout-message]').filter({ hasText: 'Não recebemos a resposta' }).waitFor();
     }
-    await form.getByRole('button', { name: 'Gerar cobrança' }).click();
+    await form.getByRole('button', { name: 'Gerar o Pix' }).click();
     await page.locator('[data-pix]:not([hidden])').waitFor();
     assert.equal(await page.locator('[data-pix-code]').inputValue(), '000201PIX');
     assert.equal(chaves.length, 4);
@@ -478,7 +426,7 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     assert.match(await page.locator('.checkout-price').textContent(), /99,90/);
     assert.equal(await page.locator('[data-checkout-form]').count(), 0);
     await semEstouro(page); await foto('curso-sem-cobranca-390');
-    const entrar = page.getByRole('link', { name: 'Entrar na lista da pré-venda' });
+    const entrar = page.getByRole('link', { name: 'Entrar na lista', exact: true });
     await legivel(entrar);
     await entrar.click();
     await page.waitForURL(`${origin}/#fila`);
@@ -615,21 +563,24 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     const { produtos: [teste] } = JSON.parse(await readFile('db/seeds/produto-teste.json', 'utf8'));
     assert.equal((await admin('POST', '/produtos/importar', { produtos: [teste] })).status, 200);
     assert.equal((await admin('POST', `/produtos/${teste.id}/publicar`)).status, 200);
-    const endereco = `${origin}/recursos/${teste.id}/`;
+    const curso = `${origin}/recursos/${teste.id}/`, endereco = `${curso}comprar/`;
 
     // Público, com a venda aberta: igual a um produto que não existe.
-    const [oculto, inexistente] = [await page.request.get(endereco), await page.request.get(`${origin}/recursos/nao-existe/`)];
-    assert.deepEqual([oculto.status(), await oculto.text()], [404, await inexistente.text()]);
+    const inexistente = await page.request.get(`${origin}/recursos/nao-existe/`);
+    for (const url of [curso, endereco]) {
+      const oculto = await page.request.get(url);
+      assert.deepEqual([oculto.status(), await oculto.text()], [404, await inexistente.text()]);
+    }
     for (const caminho of ['/', '/?versao=2', '/recursos/', '/sitemap.xml', '/llms.txt', '/api/produtos']) assert.doesNotMatch(await (await page.request.get(origin + caminho)).text(), new RegExp(`${teste.id}|${teste.titulo}`), caminho);
-    await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);
-    await page.locator('[data-checkout-form]').evaluate((form, id) => { form.dataset.produto = id; }, teste.id);
+    await page.goto(`${origin}/recursos/curso-ia-para-devs/comprar/`); await semMedicao(page);
+    await page.locator('[data-compra]').evaluate((el, id) => { el.dataset.produto = id; }, teste.id);
     await page.route('**/api/pedidos', route => route.continue({ postData: JSON.stringify({ ...route.request().postDataJSON(), produto: teste.id, preco: 1 }) }));
     const form = page.locator('[data-checkout-form]');
     await form.getByLabel('Nome completo').fill('Pessoa de Teste');
     await form.getByLabel('E-mail').fill('comum@example.com');
-    await form.getByLabel('CPF ou CNPJ').fill('529.982.247-25');
+    await form.getByLabel('CPF ou CNPJ', { exact: true }).fill('529.982.247-25');
     await form.locator('[name=aceite]').check();
-    await form.getByRole('button', { name: 'Gerar cobrança' }).click();
+    await form.getByRole('button', { name: 'Gerar o Pix' }).click();
     await form.locator('[data-checkout-message]').filter({ hasText: 'não está disponível' }).waitFor();
     assert.equal(pay.cobrancas.size, 0);
 
@@ -644,17 +595,17 @@ describe('loja no navegador', { concurrency: 4 }, () => {
       await tela.getByText('Produto de teste da equipe').waitFor();
       assert.match(await tela.locator('meta[name=robots]').getAttribute('content'), /noindex/);
       await semEstouro(tela);
-      await tela.screenshot({ path: join(output, `produto-teste-${width}.png`), fullPage: true });
+      await captura(tela, `produto-teste-${width}`);
       if (!i) {
         pay.fechado = true;
         const compra = tela.locator('[data-checkout-form]');
         await compra.getByLabel('Nome completo').fill('Pessoa de Teste');
         await compra.getByLabel('E-mail').fill('compra@example.com');
-        await compra.getByLabel('CPF ou CNPJ').fill('529.982.247-25');
+        await compra.getByLabel('CPF ou CNPJ', { exact: true }).fill('529.982.247-25');
         await compra.locator('[name=aceite]').check();
-        await compra.getByRole('button', { name: 'Gerar cobrança' }).click();
+        await compra.getByRole('button', { name: 'Gerar o Pix' }).click();
         await compra.locator('[data-checkout-message]').filter({ hasText: 'O teste está fechado agora' }).waitFor();
-        await semEstouro(tela); await tela.screenshot({ path: join(output, 'produto-teste-fechado-390.png'), fullPage: true });
+        await semEstouro(tela); await captura(tela, 'produto-teste-fechado-390');
         pay.fechado = false;
         await tela.reload();
       }

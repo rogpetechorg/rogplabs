@@ -2,8 +2,16 @@
 import Logo from './Logo.astro';
 import { labsYouTubeUrl } from '../../helpers/content';
 import vendedor from '../../../config/vendedor.json';
+interface Props { /** Compra e área do cliente. */ curto?: boolean }
+const { curto = false } = Astro.props;
 ---
 
+{curto ? (
+<footer class="footer-curto">
+  <p>{vendedor.razaoSocial} · CNPJ {vendedor.cnpj}</p>
+  <p><a href={`mailto:${vendedor.email}`}>{vendedor.email}</a><a href="/termos/#compras">Termos de compra</a><a href="/privacidade/">Privacidade</a></p>
+</footer>
+) : (
 <footer class="site-footer">
   <div class="container footer-inner">
     <div class="footer-brand">
@@ -27,3 +35,4 @@ import vendedor from '../../../config/vendedor.json';
     <p class="footer-legal">{vendedor.razaoSocial} · CNPJ {vendedor.cnpj} · {vendedor.endereco} · <a href={`mailto:${vendedor.email}`}>{vendedor.email}</a></p>
   </div>
 </footer>
+)}

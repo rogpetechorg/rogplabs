@@ -1,6 +1,6 @@
 // Pedido: compra de um produto. Estados: criando → aguardando → pago | vencido | estornado; falhou se o Asaas recusar.
 import { withdrawalDeadline } from './withdrawal.mjs';
-import { validCpfCnpj } from '../services/asaas.mjs';
+import { validCpfCnpj } from '../helpers/documento.mjs';
 
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PAID = new Set(['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH']);
@@ -39,7 +39,8 @@ export const publicOrder = order => ({
     !order.chargeAttempted && { repetir: true }),
   // Cancelado sem nenhum valor recebido ou devolvido: só assim a tela pode dizer que nada foi cobrado.
   ...(order.estado === 'cancelado' && order.paymentStatus === 'canceled' && !order.paidAt && !order.refundedCents && !order.paymentReview && { semPagamento: true }),
-  ...(['prazo_sem_cobranca', 'teste_fechado'].includes(order.paymentIssue) && { semCobranca: true }),
+  ...(order.estado === 'pago' && { desistenciaAte: withdrawalDeadline(order) }),
+  ...(['prazo_sem_cobranca', 'teste_fechado', 'documento_recusado'].includes(order.paymentIssue) && { semCobranca: true }),
   ...(order.paymentIssue === 'teste_fechado' && { testeFechado: true }),
 });
 

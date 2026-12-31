@@ -34,6 +34,7 @@
   /* Famílias OFL. A de código aparece só em código e nome de arquivo. */
   --font-body: "Bricolage Grotesque Variable", "Bricolage reserva", system-ui, sans-serif;
   --font-display: var(--font-body);
+  --font-title: "Literata Variable", "Literata reserva", Georgia, serif;
   --font-mono: "Spline Sans Mono Variable", ui-monospace, SFMono-Regular, monospace;
 
   --container: 72.5rem;
@@ -52,6 +53,12 @@
   ascent-override: 92%;
   descent-override: 27%;
   line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Literata reserva";
+  src: local("Georgia"), local("Times New Roman"), local("Liberation Serif");
+  size-adjust: 104%;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -257,7 +264,7 @@ main:focus { outline: 0; }
 .section-copy { min-width: 0; }
 .section-copy > * + * { margin-top: 1.25rem; }
 
-:is(.section-copy, .recurso-section, .projects-cta, .prose, .contact-consent, .form-note, .check, .measurement-notice, .checkout-hint, .recurso-origem) a:not(.button) {
+:is(.section-copy, .projects-cta, .prose, .contact-consent, .form-note, .check, .measurement-notice, .checkout-hint, .recurso-origem) a:not(.button) {
   color: var(--color-accent);
   text-decoration: underline;
   text-underline-offset: 0.2rem;
@@ -278,8 +285,7 @@ main:focus { outline: 0; }
 .request-form > :is(input, select, textarea),
 .newsletter-form input[type="email"],
 .field input:not([type="radio"], [type="checkbox"]),
-.field :is(select, textarea),
-.copy-row input {
+.field :is(select, textarea) {
   display: block;
   width: 100%;
   min-height: 3rem;
@@ -396,7 +402,7 @@ input:is([type="checkbox"], [type="radio"]) { width: 1.25rem; height: 1.25rem; f
 
 /* Detalhe, artigo e textos legais */
 .detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; align-items: start; gap: var(--grid-gap); }
-.detail-page, .article-page, .legal-page, .recurso-detail { padding-block: 1.5rem 7rem; }
+.detail-page, .article-page, .legal-page { padding-block: 1.5rem 7rem; }
 .detail-main { min-width: 0; }
 .detail-meta { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-top: 1.25rem; color: var(--color-ink-muted); }
 .detail-main > .captura { margin-top: 2.5rem; }
@@ -513,7 +519,7 @@ input:is([type="checkbox"], [type="radio"]) { width: 1.25rem; height: 1.25rem; f
   .brand svg { height: 2.875rem; }
   .page-hero { padding-block: 1.5rem 2.5rem; }
   .page-body { padding-bottom: 4.5rem; }
-  .detail-page, .article-page, .legal-page, .recurso-detail { padding-block: 0.5rem 4.5rem; }
+  .detail-page, .article-page, .legal-page { padding-block: 0.5rem 4.5rem; }
   .request-grid { grid-template-columns: minmax(0, 1fr); }
   .request-form, .decision-panel, .question-box { padding: 1.5rem 1.25rem; }
   .lista-item, .termos > div { grid-template-columns: minmax(0, 1fr); }

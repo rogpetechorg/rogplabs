@@ -10,7 +10,6 @@ const startOf = rule => Object.hasOwn(START, rule.prevenda.contaDe ?? '') ? STAR
 const brasilia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' });
 const dayOf = instant => brasilia.format(new Date(instant));
 const plus = (day, days) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
-const br = day => day.split('-').reverse().join('/');
 
 // Regra que vale para uma compra feita agora. Fica gravada no pedido: mudar o arquivo não muda compras antigas.
 export function withdrawalFor(product, now = Date.now(), rule = RULE) {
@@ -31,9 +30,12 @@ export function withdrawalDeadline(order, rule = RULE) {
 // Frase da pré-venda nos termos. null: não há regra própria a anunciar.
 export const presaleTerms = (rule = RULE) => startOf(rule) && `Na pré-venda, você pode desistir em até ${rule.prevenda.dias} dias ${startOf(rule)}.`;
 
-// Frase da página do recurso, só na pré-venda e com regra própria.
-export function presaleNotice(product, now = Date.now(), rule = RULE) {
-  const { dias, contaDe, inicio } = withdrawalFor(product, now, rule);
-  if (!startOf(rule) || !product.prevenda?.inicio || dayOf(now) >= product.prevenda.inicio) return null;
-  return `Você pode desistir da compra em até ${dias} dias ${START[contaDe]}${inicio ? `, até ${br(plus(inicio, dias))}` : ''}.`;
+// Datas de uma compra feita agora: início da turma, só enquanto ela não começou, e último dia para desistir.
+// O dia sai da mesma conta usada no pedido pago.
+export function saleDates(product, now = Date.now(), rule = RULE) {
+  const inicio = product.prevenda?.inicio;
+  return {
+    inicio: inicio && dayOf(now) < inicio ? inicio : null,
+    desistencia: withdrawalDeadline({ paidAt: now, desistencia: withdrawalFor(product, now, rule) }, rule),
+  };
 }

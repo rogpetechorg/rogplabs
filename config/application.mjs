@@ -62,7 +62,7 @@ export async function createApp({ root = resolve('dist'), ssrEntry, dataDir, con
 
   // Dados que as páginas renderizadas no servidor (app/views/pages/recursos) leem em Astro.locals.
   const pages = await createPages({ root, ssrEntry, locals: async req => ({ catalogo: (await products.catalog()).map(publicView), testes: await isTeam(req) ? (await products.tests()).map(publicView) : [], rascunhos: config.showDrafts, metodos: await paymentMethods(req), vendaPara: config.salesTo }) });
-  const knownPath = path => pages.known.has(path) || /^\/recursos\/[a-z0-9-]+\/$/.test(path);
+  const knownPath = path => pages.known.has(path) || /^\/recursos\/[a-z0-9-]+\/(?:comprar\/)?$/.test(path);
 
   const homeVersions = createHomeVersions({ config, store, locked, available: pages.homes });
 

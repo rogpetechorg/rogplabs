@@ -58,6 +58,7 @@ export default ({ config, store, products, orders, grants, access, asaas, paymen
           await store.create('orders', order);
         }
         const result = await paymentOrders.issue(order, buyer);
+        if (result.order.paymentIssue === 'documento_recusado') return json(422, { error: 'documento_recusado', campos: { cpfCnpj: 'Este CPF ou CNPJ foi recusado e nada foi cobrado. Confira o número e tente de novo' } });
         return json(result.status, { ...publicOrder(result.order), segredo: secret, ...(result.wait && { aguardar: result.wait }) });
       }
       await store.create('orders', order);

@@ -1,0 +1,11 @@
+---
+// As três datas da compra: hoje (ou o dia da compra), primeira aula e último dia para desistir.
+import { diaCurto, diaLongo } from '../../helpers/datas';
+interface Props { inicio: string; fim: string; comprado?: boolean }
+const { inicio, fim, comprado = false } = Astro.props;
+---
+<ol class="datas" data-paga={comprado} aria-label="Datas da turma">
+  <li aria-current={comprado ? undefined : 'step'}><strong>Hoje</strong><span>{comprado ? 'Compra paga' : 'Você compra'}</span></li>
+  <li aria-current={comprado ? 'step' : undefined}><strong><time datetime={inicio} title={diaLongo(inicio)}>{diaCurto(inicio)}</time></strong><span>Primeira aula</span></li>
+  <li><strong><time datetime={fim} title={diaLongo(fim)} data-datas-fim>{diaCurto(fim)}</time></strong><span>Último dia para desistir</span></li>
+</ol>

@@ -19,6 +19,9 @@ interface Props {
   updatedAt?: Date;
   /** Qual página inicial foi servida. Só as duas iniciais informam. */
   v?: '1' | '2';
+  /** Cabeçalho curto, com este link. null: sem link. Sem a propriedade, sai o menu do site. */
+  atalho?: { href: string; label: string } | null;
+  rodapeCurto?: boolean;
 }
 
 const {
@@ -31,6 +34,8 @@ const {
   publishedAt,
   updatedAt,
   v,
+  atalho,
+  rodapeCurto,
 } = Astro.props;
 const canonical = new URL(canonicalPath, Astro.site ?? Astro.url.origin);
 const socialImage = new URL(image, Astro.site ?? Astro.url.origin);
@@ -97,11 +102,11 @@ const organization = {
   </head>
   <body>
     <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
-    <SiteHeader pathname={Astro.url.pathname} inicial={Boolean(v)} />
+    <SiteHeader pathname={Astro.url.pathname} inicial={Boolean(v)} atalho={atalho} />
     <main id="conteudo" tabindex="-1" class={v && 'home'}>
       <slot />
     </main>
-    <SiteFooter />
+    <SiteFooter curto={rodapeCurto} />
     <script>
       import { captureFirstVisit } from '../../javascript/attribution';
       captureFirstVisit();
