@@ -77,7 +77,7 @@ async function produtos() {
 async function pedidos() {
   const { pedidos } = await api('GET', '/pedidos');
   const body = $('[data-pedidos]'); body.replaceChildren();
-  for (const o of pedidos) { const row = body.insertRow(); for (const v of [new Date(o.createdAt).toLocaleString('pt-BR'), o.produto, o.email, o.metodo, brl(o.valor), o.estado, o.desistenciaAte ? o.desistenciaAte.split('-').reverse().join('/') : '']) cell(row, v); }
+  for (const o of pedidos) { const row = body.insertRow(); for (const v of [new Date(o.createdAt).toLocaleString('pt-BR'), o.produto, o.email, o.metodo, brl(o.valor), o.estado, o.desistenciaAte ? o.desistenciaAte.split('-').reverse().join('/') : '', o.devolucaoPedida ? [new Date(o.devolucaoPedida.em).toLocaleDateString('pt-BR'), o.devolucaoPedida.motivo].filter(Boolean).join(': ') : '']) cell(row, v); }
 }
 async function chaves() {
   const { chaves: itens } = await api('GET', '/chaves');

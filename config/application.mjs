@@ -40,6 +40,7 @@ export async function createApp({ root = resolve('dist'), ssrEntry, dataDir, con
   const asaas = asaasClient(config.asaas, request);
   const mailer = accessMailer(config.mail, request);
   const refundMailer = accessMailer({ ...config.mail, templateId: config.mail.refundTemplateId, html: true }, request);
+  const alertMailer = accessMailer({ ...config.mail, templateId: config.mail.alertTemplateId }, request);
   const accessService = createAccess({ config, store, mailer });
   const outbox = createOutbox({ store, locked });
   const funnel = createFunnel({ store, outbox, products });
@@ -66,7 +67,7 @@ export async function createApp({ root = resolve('dist'), ssrEntry, dataDir, con
 
   const homeVersions = createHomeVersions({ config, store, locked, available: pages.homes });
 
-  const context = { config, request, store, locked, products, grants, apiKeys, audit, asaas, access: accessService, refundMailer, orders: orderService, paymentOrders, openMethods, paymentMethods, isTeam, newsletter, outbox, funnel, waitlist, knownPath, pages, homeVersions };
+  const context = { config, request, store, locked, products, grants, apiKeys, audit, asaas, access: accessService, refundMailer, alertMailer, orders: orderService, paymentOrders, openMethods, paymentMethods, isTeam, newsletter, outbox, funnel, waitlist, knownPath, pages, homeVersions };
   // app/jobs/listmonk.mjs com a função inscrever() atende o tópico 'listmonk.inscrever'.
   for (const [name, handlers] of Object.entries(await instantiate(new URL('../app/jobs/', import.meta.url), context))) {
     for (const [action, handler] of Object.entries(handlers)) outbox.register(`${name}.${action}`, handler);

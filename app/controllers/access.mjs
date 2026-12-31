@@ -3,14 +3,24 @@ import { createReadStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { readJson, SECURITY_HEADERS } from '../../lib/http/respond.mjs';
 import { maskEmail } from '../../lib/tokens.mjs';
-import { EMAIL, normalizeEmail } from '../models/order.mjs';
+import { canWithdraw } from '../models/withdrawal.mjs';
+import { customerOrder, EMAIL, normalizeEmail } from '../models/order.mjs';
 import { TYPES } from '../models/product.mjs';
 
-export default ({ products, grants, access, audit }) => {
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+export default ({ products, grants, access, audit, store, outbox, locked }) => {
   // Produtos que a sessão pode ver: todos os liberados (conta) ou só o do pedido (pedido).
   async function allowed(session) {
     const record = await grants.get(session.e);
     return Object.entries(record?.produtos || {}).filter(([id]) => session.k === 'conta' || session.r?.includes(id));
+  }
+  const sees = (session, order) => order?.email === session.e && (session.k === 'conta' || Boolean(session.r?.includes(order.produto)));
+  // Compras com pagamento confirmado, inclusive as devolvidas, da mais nova para a mais antiga.
+  async function purchases(session) {
+    const list = [];
+    for await (const order of store.records('orders')) if (order.paidAt && order.valor > 0 && sees(session, order)) list.push(order);
+    return list.sort((a, b) => b.paidAt.localeCompare(a.paidAt));
   }
   // Envio depois da resposta. A falha vai para a auditoria com o id da ficha de acesso, sem o e-mail.
   async function deliverLink(email) {
@@ -35,7 +45,8 @@ export default ({ products, grants, access, audit }) => {
           conteudo: vazio ? null : { aulas, prompts, arquivos: arquivos.map(f => ({ titulo: f.titulo, url: `/api/acesso/arquivos/${id}/${encodeURIComponent(f.arquivo)}` })) },
         });
       }
-      return json(200, { email: maskEmail(session.e), escopo: session.k, produtos });
+      const compras = await purchases(session);
+      return json(200, { email: maskEmail(session.e), nome: compras[0]?.nome?.trim().split(/\s+/)[0] || null, escopo: session.k, produtos, compras: compras.map(customerOrder) });
     },
 
     async file({ req, res, params, json }) {
@@ -47,6 +58,26 @@ export default ({ products, grants, access, audit }) => {
       if (!info) return json(404, { error: 'not_found' });
       res.writeHead(200, { ...SECURITY_HEADERS, 'content-type': 'application/octet-stream', 'content-length': info.size, 'content-disposition': `attachment; filename="${listed.arquivo}"`, 'cache-control': 'private, no-store' });
       await pipeline(createReadStream(info.target), res);
+    },
+
+    // Registra o pedido de devolução e avisa a equipe, que faz a devolução. O acesso continua até ela sair.
+    async withdraw({ req, json }) {
+      const session = access.customer(req);
+      if (!session) return json(401, { error: 'sem_sessao' });
+      const input = await readJson(req);
+      const id = UUID.test(input?.pedido) ? input.pedido : null;
+      const motivo = typeof input?.motivo === 'string' ? input.motivo.trim().slice(0, 600) : '';
+      return locked(`order:${id}`, async () => {
+        const order = id && await store.get('orders', id);
+        if (!order || !sees(session, order)) return json(404, { error: 'not_found' });
+        if (order.devolucaoPedida) return json(200, customerOrder(order));
+        if (!canWithdraw(order)) return json(409, { error: 'fora_do_prazo' });
+        // O aviso entra na fila antes: se a loja parar entre os dois, a pessoa tenta de novo e nada se perde.
+        await outbox.enqueue('payments.devolucao', order.id);
+        const updated = { ...order, devolucaoPedida: { em: new Date().toISOString(), ...(motivo && { motivo }) } };
+        await store.save('orders', updated);
+        return json(201, customerOrder(updated));
+      });
     },
 
     // Mesma resposta, no mesmo tempo, com ou sem compra, para não revelar quem é cliente.

@@ -1,6 +1,11 @@
+import { withdrawalDeadline } from '../models/withdrawal.mjs';
+
+// Caixa de avisos internos da equipe.
+const EQUIPE = 'alertas@rogpe.tech';
+const dia = value => new Date(value).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 const reais = centavos => (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-export default ({ store, access, refundMailer, locked }) => ({
+export default ({ store, access, refundMailer, alertMailer, locked }) => ({
   async entrega(id) {
     return locked(`order:${id}`, async () => {
       const order = await store.get('orders', id);
@@ -35,6 +40,21 @@ export default ({ store, access, refundMailer, locked }) => ({
       }
       await store.save('orders', { ...order, refundMail: sent ? 'enviado' : 'recusado' });
       return sent;
+    });
+  },
+
+  // Avisa a equipe de um pedido de devolução, sem nome, e-mail, documento nem motivo. Repete até sair.
+  async devolucao(id) {
+    return locked(`order:${id}`, async () => {
+      const order = await store.get('orders', id);
+      if (order?.devolucaoPedida?.avisadaEm) return true;
+      if (!order?.devolucaoPedida || !alertMailer) return 'insistir';
+      const sent = await alertMailer.send(EQUIPE, {
+        pedido: order.id, valor: reais(order.valor), pedidoEm: dia(order.devolucaoPedida.em), prazo: dia(`${withdrawalDeadline(order)}T12:00:00-03:00`),
+      }).catch(() => false);
+      if (!sent) return 'insistir';
+      await store.save('orders', { ...order, devolucaoPedida: { ...order.devolucaoPedida, avisadaEm: new Date().toISOString() } });
+      return true;
     });
   },
 });

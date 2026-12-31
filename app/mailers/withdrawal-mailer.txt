@@ -1,0 +1,9 @@
+{{- /* Aviso interno de devolução, enviado pelo Listmonk só como texto simples. Dados: pedido, valor, pedidoEm, prazo. Instalar: pnpm labs email instalar */ -}}
+Pedido de devolução no rogpLabs
+
+Pedido: {{ .Tx.Data.pedido | Safe }}
+Valor: {{ .Tx.Data.valor | Safe }}
+Pedido em: {{ .Tx.Data.pedidoEm | Safe }}
+Prazo para desistir: {{ .Tx.Data.prazo | Safe }}
+
+A pessoa pediu dentro do prazo. A loja não devolve sozinha: faça a devolução e confira o motivo, se houver, em /admin/.

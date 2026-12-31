@@ -57,6 +57,7 @@ export function loadConfig(env = process.env) {
       credentials: env.ACCESS_MAIL_CREDENTIALS || '',
       templateId: Number(env.ACCESS_MAIL_TEMPLATE_ID),
       refundTemplateId: Number(env.ACCESS_MAIL_REFUND_TEMPLATE_ID),
+      alertTemplateId: Number(env.ACCESS_MAIL_ALERT_TEMPLATE_ID),
       from: (env.ACCESS_MAIL_FROM || '').trim(),
       replyTo: (env.ACCESS_MAIL_REPLY_TO || '').trim(),
     },

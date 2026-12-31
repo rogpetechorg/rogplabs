@@ -1,4 +1,4 @@
-/* Recursos, compra e área do cliente. */
+/* Lista de recursos e campos de formulário. A compra está em compra.css e a área do cliente em area.css. */
 .recurso-meta { display: flex; flex-wrap: wrap; gap: 0 1rem; color: var(--color-ink-muted); }
 .recurso-list { padding: 0; margin: 1.5rem 0 0; list-style: none; }
 .recurso-row { display: grid; grid-template-columns: 14rem minmax(0, 1fr) 10rem; gap: 2rem; align-items: center; padding-block: 1.5rem; border-top: 1px solid var(--color-border); }
@@ -32,89 +32,11 @@ form:not(.com-erros) .field:has(.field-error:not([hidden])) { padding-left: 0.75
 .check { display: flex; min-height: 2.75rem; align-items: center; gap: 0.625rem; }
 .checkout-submit { width: 100%; }
 
-/* Área do cliente */
-.acesso-page { padding-block: 3rem 7rem; }
-.acesso-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 1.5rem; margin-bottom: 2rem; }
-.acesso-head h1 { font-size: clamp(2.375rem, 1.5rem + 3vw, 3.75rem); letter-spacing: -0.03em; }
-.acesso-who { color: var(--color-ink-muted); }
-.acesso-sair { padding: 0; margin-left: auto; border: 0; background: none; }
-.acesso-login, .acesso-vazio { display: grid; max-width: 34rem; gap: 1rem; }
-.acesso-login h2, .acesso-vazio h2 { font-size: 1.75rem; }
-.acesso-vazio .button { justify-self: start; }
-.notice-error { background: var(--color-error-tint); color: var(--color-error); }
-
-/* Área do membro: trilho de aulas fixo e palco com player, abas e arquivos */
-.membro { display: grid; grid-template-columns: 18rem minmax(0, 1fr); gap: 3rem; align-items: start; }
-.membro-trilho { position: sticky; top: 1.5rem; display: grid; gap: 1.5rem; padding: 1.25rem; border-radius: var(--radius-panel); background: var(--color-surface); }
-.membro-trilho nav > .meta-line:first-child { color: var(--color-ink); font-weight: 600; }
-.membro-trilho :is(ul, ol), .arquivo-list { padding: 0; margin: 0; list-style: none; }
-.membro-trilho :is(ul, ol) { margin-top: 0.5rem; }
-.membro-trilho progress { width: 100%; height: 0.5rem; margin-block: 0.75rem 0.5rem; overflow: clip; appearance: none; border: 0 solid; border-radius: 0.25rem; background: var(--color-border); }
-.membro-trilho progress::-webkit-progress-bar { background: transparent; }
-.membro-trilho progress::-webkit-progress-value { background: var(--color-accent); }
-.membro-trilho progress::-moz-progress-bar { background: var(--color-accent); }
-
-.trilho-item {
-  display: grid;
-  width: 100%;
-  min-height: 2.75rem;
-  align-content: center;
-  padding: 0.5rem 0.75rem;
-  border: 0;
-  border-radius: var(--radius);
-  background: none;
-  line-height: 1.35;
-  text-align: left;
-
-  &:hover { background: var(--color-surface-hover); }
-  &[aria-current="true"] { background: var(--color-canvas); font-weight: 600; }
-  & .meta-line { font-weight: 400; }
-}
-
-.membro-palco { display: grid; min-width: 0; gap: 1.5rem; }
-.membro-palco h2 { margin-top: 0.25rem; font-size: clamp(1.875rem, 1.35rem + 1.8vw, 2.75rem); }
-.acesso-preparo { max-width: 42rem; padding: 1.25rem; border-radius: var(--radius-panel); background: var(--color-surface); }
-.aula-frame, .aula-capa { display: grid; width: 100%; place-content: center; justify-items: center; gap: 1rem; padding: 1rem; border: 0; border-radius: var(--radius-panel); background: var(--color-surface); aspect-ratio: 16 / 9; }
-.aula-frame { padding: 0; }
-.aula-capa p { font-size: 1.25rem; font-weight: 600; text-align: center; }
-.membro-abas { display: flex; align-items: center; gap: 1.5rem; border-bottom: 1px solid var(--color-border); }
-.membro-abas [role="tablist"] { display: flex; min-width: 0; overflow-x: auto; }
-
-.membro-abas [role="tab"] {
-  min-height: 2.75rem;
-  flex: none;
-  padding: 0.5rem 1rem;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  background: none;
-
-  &:focus-visible { outline-offset: -3px; }
-  &[aria-selected="true"] { border-color: var(--color-accent); font-weight: 600; }
-}
-
-.membro-atalhos { margin-left: auto; }
-.membro-painel { padding-top: 1.5rem; }
-.membro-painel h3 { font-size: 1.375rem; }
-.membro-painel h3 + p { max-width: 42rem; margin-top: 0.5rem; }
-.aula-acoes { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; }
-.arquivo-list li { display: flex; min-height: 3.25rem; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--color-border); }
-.arquivo-list .text-link { color: var(--color-accent); }
-.prompt-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; }
-.prompt-item { min-width: 0; padding: 1.25rem; border-radius: var(--radius-panel); background: var(--color-surface); }
-.prompt-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.prompt-head h3 { font-size: 1.125rem; }
-.prompt-head .button { min-height: 2.75rem; padding: 0.375rem 0.875rem; }
-.prompt-uso { margin-top: 0.5rem; }
-.prompt-item pre { max-height: 16rem; padding: 0.875rem; margin: 0.75rem 0 0; overflow: auto; border-radius: var(--radius); background: var(--color-code); color: var(--color-on-code); font-size: 0.875rem; line-height: 1.6; white-space: pre-wrap; }
-
 @media (max-width: 68rem) {
   .recurso-row { grid-template-columns: 11rem minmax(0, 1fr); }
   .recurso-price { grid-column: 2; justify-items: start; }
-  .recurso-empty, .membro { grid-template-columns: minmax(0, 1fr); }
+  .recurso-empty { grid-template-columns: minmax(0, 1fr); }
   .recurso-empty-form { grid-area: auto; }
-  .membro-palco { order: -1; }
-  .membro-trilho { position: static; }
-  .membro-atalhos { display: none; }
 }
 
 @media (max-width: 48rem) {
@@ -122,5 +44,4 @@ form:not(.com-erros) .field:has(.field-error:not([hidden])) { padding-left: 0.75
   .recurso-thumb { display: none; }
   .recurso-price { display: flex; grid-column: auto; align-items: center; justify-content: space-between; }
   .recurso-empty { padding: 1.5rem 1.25rem; }
-  .acesso-page { padding-block: 1.5rem 4.5rem; }
 }

@@ -9,7 +9,7 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 
 1. **Segredos e administradores.** Gera `ACCESS_SECRET` e `ADMIN_TOKEN` se faltarem e define quem entra em `/admin/`:
    `pnpm labs app configurar --app homologacao --admins "voce@exemplo.com:admin"`
-2. **E-mail do link de acesso.** Instala `app/mailers/access-mailer.txt` e o aviso de reembolso como modelos transacionais no Listmonk e grava os ids:
+2. **E-mail do link de acesso.** Instala `app/mailers/access-mailer.txt`, o aviso de reembolso e o aviso de devolução para a equipe como modelos transacionais no Listmonk e grava os ids:
    `LISTMONK_URL=… LISTMONK_CREDENTIALS=usuario:token pnpm labs email instalar --app homologacao`
    Grave também `ACCESS_MAIL_CREDENTIALS`: conta de API só do rogpLabs, com `tx:send`, `subscribers:get` e `subscribers:manage`.
    Ela não precisa de `templates`; a instalação do modelo usa outra credencial, uma vez. Em homologação a conta é
@@ -46,6 +46,7 @@ versão anterior do código, restaure também o id anotado.
 | `ACCESS_MAIL_FROM` | Remetente dos três e-mails da loja (link de acesso, entrada no `/admin/` e reembolso): `rogpLabs <noreply@notify.rogpe.tech>`, autorizado na Brevo. **Obrigatória:** vazia, a loja não envia e o `/healthz` mostra `email: false`. Grave antes de publicar |
 | `ACCESS_MAIL_REPLY_TO` | Endereço que recebe as respostas a esses e-mails: `contato@rogpe.tech` |
 | `ACCESS_MAIL_REFUND_TEMPLATE_ID` | Modelo do aviso de reembolso total. Vazio, o reembolso encerra o acesso sem avisar o comprador. Instale com `pnpm labs email instalar` e confira `emailReembolso` em `/healthz` |
+| `ACCESS_MAIL_ALERT_TEMPLATE_ID` | Modelo do aviso de pedido de devolução para a equipe. Vazio, o pedido fica gravado e o aviso espera na outbox até o modelo existir. Instale com `pnpm labs email instalar` e confira `emailEquipe` em `/healthz` |
 | `ASAAS_API_KEY`, `ASAAS_BASE_URL`, `ASAAS_WEBHOOK_TOKEN` | Pagamentos. Gravadas por `pnpm labs asaas conectar` |
 | `PAYMENTS_ENABLED` | Use `true` para encaminhar novos pedidos pagos ao rogp-payments. O padrão é desligado. |
 | `PAYMENTS_METHODS` | Formas que a loja vende pelo Pay: `pix`, `cartao` ou as duas, separadas por vírgula. Sem a variável, produção vende só por Pix e homologação aceita as duas. O cartão só entra em produção com autorização do Rodolfo. |
@@ -247,6 +248,19 @@ mostrado perto do botão de pagar, que sai da mesma conta gravada no pedido. Rod
 
 Cada pedido guarda a regra do dia da compra, então a mudança não altera compras antigas. `/admin/` e `pnpm labs pedidos listar` mostram o
 último dia para desistir. O reembolso continua manual: a loja não recusa nem faz estorno sozinha.
+
+### Pedido de devolução
+
+Na área do cliente, a compra paga mostra "Pedir devolução" até o último dia do prazo. Depois dele, a tela mostra o contato. O pedido grava
+`devolucaoPedida` (`em`, `motivo` opcional e `avisadaEm`) no próprio pedido, sem mudar o estado nem o acesso. `/admin/` e
+`pnpm labs pedidos listar` mostram a data; o motivo aparece só em `/admin/`.
+
+A equipe recebe um e-mail em `alertas@rogpe.tech` com o número do pedido, o valor, a data do pedido e o prazo, sem dado da pessoa. É o job
+`payments.devolucao`, um por pedido, que repete sem limite até sair. Depois de fazer a devolução no rogpay, o aviso de cobrança devolvida
+encerra o acesso como antes.
+
+**Volta de versão.** A versão anterior abre os pedidos com `devolucaoPedida` e conserva o campo. Ela não conhece o job: tenta 12 vezes e o marca
+como `falhou`. Ao publicar de novo, repita esses jobs em `POST /api/admin/outbox/<id>/repetir`.
 
 ## Teste com a loja fechada, abertura e volta
 

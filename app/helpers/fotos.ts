@@ -6,6 +6,7 @@ const medidas = {
   'cafe-papeis': [1200, 1672],
   'celular-rua': [1300, 1950],
   'leitura-amarela': [1800, 1201],
+  livros: [1600, 1067],
   'maos-mesa': [1400, 934],
   'maos-teclado': [1400, 934],
   'mesa-janela': [1800, 1202],

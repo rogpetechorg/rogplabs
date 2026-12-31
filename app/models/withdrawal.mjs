@@ -27,6 +27,10 @@ export function withdrawalDeadline(order, rule = RULE) {
   return [plus(contaDe === 'inicio' ? inicio : paid, dias), plus(paid, rule.dias)].sort().at(-1);
 }
 
+// O pedido de devolução vale para compra paga, uma vez, até o último dia do prazo, no horário de Brasília.
+export const canWithdraw = (order, now = Date.now(), rule = RULE) =>
+  order.estado === 'pago' && order.valor > 0 && !order.devolucaoPedida && dayOf(now) <= withdrawalDeadline(order, rule);
+
 // Frase da pré-venda nos termos. null: não há regra própria a anunciar.
 export const presaleTerms = (rule = RULE) => startOf(rule) && `Na pré-venda, você pode desistir em até ${rule.prevenda.dias} dias ${startOf(rule)}.`;
 

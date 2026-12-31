@@ -20,7 +20,7 @@ interface Props {
   /** Qual página inicial foi servida. Só as duas iniciais informam. */
   v?: '1' | '2';
   /** Cabeçalho curto, com este link. null: sem link. Sem a propriedade, sai o menu do site. */
-  atalho?: { href: string; label: string } | null;
+  atalho?: { href: string; label: string; sair?: boolean } | null;
   rodapeCurto?: boolean;
 }
 
