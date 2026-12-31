@@ -25,7 +25,6 @@
 
 .ciclo-estado { min-height: 1.875rem; font-size: 1.125rem; }
 .ciclo-estado strong { font-weight: 600; }
-.ciclo-fundo { fill: var(--color-campo); }
 :is(.ciclo-trilho, .ciclo-arco, .ciclo-saida) { fill: none; stroke-width: 40; }
 .ciclo-trilho { stroke: var(--color-border); }
 .ciclo-arco { stroke: var(--color-accent); }

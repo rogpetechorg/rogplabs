@@ -57,8 +57,8 @@ foi servida. A versão 2 também é servida em `/`, então usa só endereços ab
 
 ## Imagens
 
-- Pessoas: `public/fotos/abertura*.webp` e `autor*.webp`, retratos reais tratados com IA, com a nota visível na home. Não gere
-  imagem de pessoa nem altere rosto ou corpo.
+- Retrato de Rodolfo: `public/fotos/rodolfo.webp`, o original em preto e branco, com o fundo original. Pode cortar e reduzir. Não pode
+  passar por IA, colorir, retocar nem recortar a pessoa do fundo (Rodolfo, 29/12/2026). Uma vez por página.
 - Capturas: `public/capturas/`, 1600×900, ligadas ao radar e aos produtos em `app/helpers/captures.ts`. Terminais são
   redesenhados com o texto original, sem caminhos internos.
 - Exemplos com dados inventados dizem "dados fictícios". O exemplo de negócios nunca é um chat de atendimento.

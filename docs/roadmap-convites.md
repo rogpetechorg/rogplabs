@@ -93,7 +93,7 @@ A medição usa os oito eventos já aprovados; aceites e confirmações saem do 
 - Logo em SVG; favicon em SVG e PNG de 48 e 96 px; ícone Apple de 180 px; manifesto com 192 e 512 px.
 - Tokens claro e escuro com `light-dark()`, seguindo o sistema, troca manual lembrada e sem piscar ao abrir.
 - Direção escolhida em home, radar, registro, cursos, compra e área do membro.
-- Retratos aprovados, com a nota "foto tratada com IA".
+- Retrato original em preto e branco, sem IA.
 
 Pronto quando: contraste AA nos dois temas, 390 e 1440 px sem estouro, teclado e movimento reduzido conferidos,
 `DESIGN.md` e `docs/design-decision.json` atualizados, portão local verde.
