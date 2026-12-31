@@ -28,7 +28,8 @@ a escolha volta a coincidir com o sistema, a chave some. Um script no `<head>` a
 
 ## Tipografia (OFL)
 
-Bricolage Grotesque em tudo. Spline Sans Mono só em código e nome de arquivo. Literata só nos títulos da versão 2 da home.
+Bricolage Grotesque em tudo. Spline Sans Mono só em código e nome de arquivo. Literata nos títulos da versão 2 da home,
+da página do curso e da compra.
 As fontes de reserva têm medidas ajustadas para a troca não mover a página.
 
 ## Forma e componentes
@@ -41,6 +42,16 @@ As fontes de reserva têm medidas ajustadas para a troca não mover a página.
 - Menu do celular: `<details>`. Fecha com Esc e com toque fora, e o foco volta ao botão.
 - Animação só com conteúdo real, uma vez, em até 5 segundos. Com movimento reduzido, a página sai no estado final.
   A exceção é a espera do QR Code do Pix: os três cantos do código pulsam devagar até ele chegar, e ficam parados com movimento reduzido.
+
+## Curso e compra
+
+`app/assets/stylesheets/compra.css`, com tudo dentro de `.loja`. O curso abre com uma foto de borda a borda. A compra tem o formulário à
+esquerda e a foto do momento à direita; no celular, a foto vira uma faixa no topo.
+
+- Raio de 3px. O único degradê permitido é o escurecimento da foto atrás do texto.
+- Uma etapa por vez, na mesma página (`recursos/[id]/comprar.astro`). Uma foto por momento, sem repetir na mesma tela.
+- As três datas (`LinhaDatas.astro`) vêm da turma cadastrada e de `app/models/withdrawal.mjs`, a mesma conta do pedido. Nunca escreva o dia à mão.
+- Os blocos do curso entram ao rolar só com CSS. Sem suporte, sem JavaScript ou com movimento reduzido, já aparecem no lugar.
 
 ## Página inicial
 
@@ -59,6 +70,7 @@ foi servida. A versão 2 também é servida em `/`, então usa só endereços ab
 
 - Retrato de Rodolfo: `public/fotos/rodolfo.webp`, o original em preto e branco, com o fundo original. Pode cortar e reduzir. Não pode
   passar por IA, colorir, retocar nem recortar a pessoa do fundo (Rodolfo, 29/12/2026). Uma vez por página.
+- Fotos de banco: origem, autor e licença em [docs/fotos.md](docs/fotos.md). Nunca apresente a pessoa da foto como cliente ou aluna.
 - Capturas: `public/capturas/`, 1600×900, ligadas ao radar e aos produtos em `app/helpers/captures.ts`. Terminais são
   redesenhados com o texto original, sem caminhos internos.
 - Exemplos com dados inventados dizem "dados fictícios". O exemplo de negócios nunca é um chat de atendimento.

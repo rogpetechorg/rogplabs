@@ -1,7 +1,7 @@
 ---
 import Logo from './Logo.astro';
-interface Props { pathname: string; inicial?: boolean }
-const { pathname, inicial = false } = Astro.props;
+interface Props { pathname: string; inicial?: boolean; /** Compra e área do cliente: só a marca, o tema e um link. */ atalho?: { href: string; label: string } | null }
+const { pathname, inicial = false, atalho } = Astro.props;
 const links = [
   { href: '/#cursos', label: 'Cursos', active: false },
   { href: '/recursos/', label: 'Recursos', active: pathname.startsWith('/recursos') || pathname.startsWith('/acesso') },
@@ -12,26 +12,27 @@ const links = [
 ];
 ---
 
-<header class="site-header">
+<header class:list={['site-header', atalho !== undefined && 'header-curto']}>
   <div class="container header-inner">
     <a class="brand" href="/" aria-label="rogpLabs, início"><Logo /></a>
-    <nav aria-label="Principal" class="desktop-nav">
+    {atalho === undefined && <nav aria-label="Principal" class="desktop-nav">
       <ul class="site-nav">
         {links.map((link) => <li><a href={link.href} aria-current={link.active ? 'page' : undefined}>{link.label}</a></li>)}
       </ul>
-    </nav>
+    </nav>}
     <button class="tema" type="button" data-tema aria-label="Trocar entre tema claro e escuro">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" /><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" /></svg>
     </button>
-    {!inicial && <a class="button button-primary header-cta" href="/#fila" data-cta="header-fila">Entrar na lista</a>}
-    <details class="mobile-menu">
+    {atalho && <a class="header-atalho" href={atalho.href}>{atalho.label}</a>}
+    {!inicial && atalho === undefined && <a class="button button-primary header-cta" href="/#fila" data-cta="header-fila">Entrar na lista</a>}
+    {atalho === undefined && <details class="mobile-menu">
       <summary aria-label="Abrir menu"><span></span><span></span><span></span></summary>
       <nav aria-label="Menu móvel">
         {links.map((link) => <a href={link.href} aria-current={link.active ? 'page' : undefined}>{link.label}</a>)}
         <a href="/acesso/">Área do cliente</a>
         <a href="/#fila" data-cta="menu-fila">Entrar na lista</a>
       </nav>
-    </details>
+    </details>}
   </div>
 </header>
 

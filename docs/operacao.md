@@ -126,6 +126,8 @@ O Pay aceita 600 chamadas por minuto da loja, com no máximo 10 compras em emiss
   leva a uma nova consulta.
 - **Prazo.** Se o vencimento passar antes de existir cobrança, o pedido termina como `vencido` com
   `paymentIssue: prazo_sem_cobranca`, e o próximo envio cria outro.
+- **CPF ou CNPJ recusado** (422 `invalid_request` ou `provider_rejected` no cadastro do comprador). O pedido termina como `falhou`, com
+  `paymentIssue: documento_recusado`, sem cobrança. A pessoa vê o erro ao lado do campo, e a nova tentativa cria outro pedido.
 
 Cadastre `/webhooks/payments` como destino autorizado do produto no Payments.
 Se `ASAAS_API_KEY` estiver preenchida, `pay desligar` não fecha a compra: a loja passa a vender direto pelo Asaas. É o caso
@@ -239,7 +241,8 @@ Pela API, com chave: `GET /api/admin/versoes` e `PUT /api/admin/versoes` com `{ 
 
 `config/desistencia.json` guarda a regra. `dias` é o prazo geral, contado do pagamento. `prevenda.dias` vale para quem compra antes do
 início da turma, contado de `prevenda.contaDe`: `"pagamento"` ou `"inicio"`. Com `null`, a pré-venda segue o prazo geral e o site não anuncia
-outro. Mudar esse valor e publicar atualiza os termos e a página do curso. Rodolfo escolheu `"inicio"` em
+outro. Mudar esse valor e publicar atualiza os termos, a página do curso e o dia
+mostrado perto do botão de pagar, que sai da mesma conta gravada no pedido. Rodolfo escolheu `"inicio"` em
 28/12/2026.
 
 Cada pedido guarda a regra do dia da compra, então a mudança não altera compras antigas. `/admin/` e `pnpm labs pedidos listar` mostram o

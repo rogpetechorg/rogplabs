@@ -1,0 +1,226 @@
+/* Curso, compra e área do cliente: fotografia de borda a borda e títulos em Literata. */
+body:has(.loja) { --margem: clamp(1.25rem, 4.5vw, 4.5rem); }
+.loja, .header-curto, .footer-curto { --radius: 0.1875rem; }
+.loja :is(h1, h2, .total strong, .capa strong, .fatos dd, .foto figcaption strong, .compra-fixa span, .datas strong), .compra-fixa span { font-family: var(--font-title); font-weight: 500; letter-spacing: -0.015em; }
+.loja h1 { font-size: clamp(2.375rem, 4.6vw, 3.75rem); line-height: 1.06; }
+.loja h1:focus { outline: 0; }
+.loja h2 { font-size: clamp(1.75rem, 3vw, 2.5rem); line-height: 1.12; }
+.loja .lead { font-size: 1.1875rem; line-height: 1.5; }
+.loja .apoio { color: var(--color-ink-muted); font-size: 0.9375rem; }
+.loja p a:not(.button), .link-acao { color: var(--color-accent); text-decoration: underline; text-underline-offset: 0.2rem; }
+.link-acao { display: inline-flex; min-height: 2.75rem; align-items: center; justify-self: start; padding: 0; border: 0; background: none; font-weight: 600; }
+.loja .junto { white-space: nowrap; }
+.loja .button { justify-content: center; }
+
+/* Cabeçalho e rodapé curtos */
+.header-curto .header-inner { width: auto; min-height: 4.5rem; margin-inline: var(--margem); }
+.header-curto .brand svg { height: 2.75rem; }
+.header-curto .tema { margin-left: auto; }
+.header-atalho { display: inline-flex; min-height: 2.75rem; align-items: center; text-decoration: underline; text-underline-offset: 0.25rem; }
+.footer-curto { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 2rem; padding: 1.25rem var(--margem); color: var(--color-ink-muted); font-size: 0.875rem; }
+.footer-curto p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; min-height: 2.75rem; }
+.footer-curto a { display: inline-flex; min-height: 2.75rem; align-items: center; text-decoration: underline; text-underline-offset: 0.2rem; }
+.footer-curto .measurement-preferences { min-height: 2.75rem; padding: 0; margin: 0; border: 0; background: none; color: inherit; font-size: inherit; text-decoration: underline; text-underline-offset: 0.2rem; }
+body:has(.loja) .footer-inner { width: auto; margin-inline: var(--margem); }
+body:has(.loja) .site-footer .measurement-preferences { margin-left: var(--margem); }
+
+/* Página do curso */
+.abre { position: relative; background: #17131a; color: #ffffff; }
+.abre figure img { display: block; width: 100%; height: clamp(30rem, 74svh, 46rem); object-fit: cover; }
+/* Só o texto sobre a foto precisa deste escurecimento. */
+.abre figure::after { position: absolute; inset: 30% 0 0; background: linear-gradient(transparent, rgb(12 9 14 / 0.55) 45%, rgb(12 9 14 / 0.86)); content: ""; }
+.abre-texto { position: absolute; inset: auto var(--margem) clamp(1.5rem, 4vw, 3.25rem); display: grid; grid-template-columns: auto minmax(0, 27rem); justify-content: space-between; align-items: end; gap: 1rem 3rem; }
+.abre-texto h1 { font-size: clamp(3.25rem, 9.5vw, 8.5rem); line-height: 0.94; letter-spacing: -0.035em; }
+.abre-texto p { font-size: 1.25rem; line-height: 1.4; }
+.abre-simples { padding: clamp(2.5rem, 6vw, 5rem) var(--margem); background: var(--color-surface); color: var(--color-ink); }
+.abre-simples .abre-texto { position: static; grid-template-columns: minmax(0, 46rem); }
+.abre-simples h1 { font-size: clamp(2.75rem, 6vw, 5rem); line-height: 1; }
+
+.fatos { display: flex; align-items: center; justify-content: space-between; gap: 2rem; padding: 1.75rem var(--margem); border-bottom: 1px solid var(--color-border); }
+.fatos dl { display: flex; gap: clamp(1.5rem, 5vw, 5rem); }
+.fatos dt { color: var(--color-ink-muted); font-size: 0.9375rem; }
+.fatos dd { font-size: 1.5rem; }
+.fatos-acao { display: grid; flex: none; justify-items: end; gap: 0.375rem; }
+.fatos-acao p { color: var(--color-ink-muted); font-size: 0.9375rem; }
+.nota-rascunho { padding: 0.75rem var(--margem); background: var(--color-surface); }
+
+/* As três datas. A distância maior no meio segue o tempo entre elas. */
+.faixa-datas { padding: clamp(3rem, 7vw, 6rem) var(--margem) 0; }
+.faixa-datas .datas { margin-top: 2.5rem; }
+.faixa-datas .datas strong { font-size: clamp(1.75rem, 4vw, 3.25rem); }
+.datas { position: relative; display: grid; grid-template-columns: minmax(0, 12fr) minmax(0, 30fr) auto; padding: 0; margin: 0; list-style: none; }
+.datas li { position: relative; display: grid; align-content: start; padding: 1.75rem 1rem 0 0; }
+.datas li::before { position: absolute; z-index: 1; top: 0; left: 0; width: 1rem; height: 1rem; border: 3px solid var(--color-ink); border-radius: 50%; background: var(--color-canvas); content: ""; }
+.datas li:not(:last-child)::after { position: absolute; top: 0.40625rem; right: 0; left: 0.875rem; height: 0.1875rem; background: var(--color-border); content: ""; }
+.datas strong { font-size: 1.5rem; line-height: 1.15; }
+.datas span { color: var(--color-ink-muted); line-height: 1.35; }
+.datas [aria-current]::before { border-color: var(--color-accent); background: var(--color-accent); }
+.datas[data-paga] li:first-child::before { background: var(--color-ink); }
+.datas[data-paga] li:first-child::after { background: var(--color-accent); }
+
+.pratica { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(2rem, 5vw, 5rem); align-items: center; padding: clamp(3.5rem, 8vw, 7.5rem) var(--margem); }
+.pratica ol, .entregaveis { padding: 0; margin: 1.5rem 0 1rem; list-style: none; }
+.pratica li { display: grid; gap: 0.125rem; padding-block: 1rem; border-top: 1px solid var(--color-border); }
+.pratica li strong { font-size: 1.1875rem; font-weight: 600; }
+.pratica li span { color: var(--color-ink-muted); }
+.loja-captura { padding: clamp(2.5rem, 6vw, 5rem) var(--margem) 0; }
+
+.paraquem { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: center; gap: clamp(1.5rem, 5vw, 5rem); padding-right: var(--margem); }
+.paraquem img { display: block; width: 100%; height: clamp(22rem, 46vw, 42rem); object-fit: cover; }
+.paraquem > div { display: grid; gap: 1rem; }
+.paraquem p { max-width: 34rem; font-size: 1.125rem; }
+.paraquem-simples { grid-template-columns: minmax(0, 42rem); padding: clamp(3rem, 7vw, 6rem) var(--margem); }
+.entregaveis { margin: 0; }
+.entregaveis li { padding-block: 0.625rem; border-top: 1px solid var(--color-border); }
+.entregaveis li:last-child { border-bottom: 1px solid var(--color-border); }
+
+.conduz { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); align-items: center; gap: clamp(1.5rem, 5vw, 5rem); padding: clamp(3rem, 7vw, 6rem) 0 0 var(--margem); }
+.conduz > div { display: grid; gap: 1rem; max-width: 34rem; }
+.conduz p { font-size: 1.125rem; }
+.conduz img { display: block; width: 100%; height: clamp(22rem, 38vw, 34rem); object-fit: cover; object-position: 50% 30%; }
+
+.outros { padding: clamp(3rem, 6vw, 5.5rem) var(--margem); }
+.outros > div { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 1.25rem; margin-top: 1.5rem; }
+.outros > .apoio { margin-top: 1.5rem; }
+.capa { display: grid; gap: 0.75rem; align-content: start; }
+.capa img { display: block; width: 100%; height: clamp(15rem, 27vw, 24rem); object-fit: cover; }
+.capa span { display: grid; color: var(--color-ink-muted); }
+.capa strong { color: var(--color-ink); font-size: 1.5rem; }
+.capa:hover strong { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+.compra-fixa { display: none; }
+
+/* Compra: papel à esquerda, foto do momento à direita */
+.folha { display: grid; grid-template-columns: minmax(0, 44fr) minmax(0, 56fr); }
+.papel { width: 100%; max-width: calc(32rem + 2 * var(--margem)); min-height: calc(100dvh - 9rem); padding: 1rem var(--margem) 2.5rem; }
+.papel > section, .papel form { display: grid; gap: 1.25rem; }
+.papel form { margin-top: 0.25rem; }
+.papel h1 { max-width: 12em; }
+.papel .button { width: 100%; }
+.papel .check { display: flex; align-items: flex-start; gap: 0.625rem; }
+.papel .field:has(:not([type="checkbox"])) .field-hint { margin-bottom: 0.375rem; }
+.papel input[aria-invalid="true"] { border-color: var(--color-error); }
+.papel .check + .field-error { margin-top: -0.5rem; }
+.teclado-letras { display: none; }
+.total { display: flex; align-items: baseline; justify-content: space-between; padding-top: 1rem; border-top: 1px solid var(--color-border); }
+.total strong { font-size: 1.75rem; }
+.recado { padding: 0.75rem 1rem; border-left: 3px solid var(--color-accent); background: var(--color-surface); }
+.recado:empty { display: none; }
+.recado[data-erro] { border-color: var(--color-error); background: var(--color-error-tint); }
+.rede { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; padding: 0.625rem 1rem; margin-bottom: 1.25rem; border-left: 3px solid var(--color-error); background: var(--color-error-tint); }
+
+.foto { position: sticky; top: 0; height: 100dvh; margin-top: -4.5rem; overflow: hidden; background: #17131a; }
+.foto div, .foto img { display: block; width: 100%; height: 100%; }
+.foto img { object-fit: cover; }
+.foto figcaption { position: absolute; inset: auto 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1.75rem; padding: 4.5rem 2rem 1.75rem; background: linear-gradient(transparent, rgb(12 9 14 / 0.82) 60%); color: #ffffff; }
+.foto figcaption strong { font-size: 1.75rem; line-height: 1.2; }
+body:has(.compra) .header-curto .header-inner { width: min(32rem, 44% - 2 * var(--margem)); margin-right: 0; }
+
+.pagar-pix { display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); gap: 1.5rem; align-items: center; }
+.pix-qr img { display: block; width: 12.5rem; height: 12.5rem; border: 1px solid var(--color-border); background: #ffffff; }
+.pix-qr p { margin-top: 0.375rem; color: var(--color-ink-muted); font-size: 0.9375rem; }
+.pix-copia { display: grid; gap: 0.5rem; }
+.pix-copia label { font-weight: 600; }
+.pix-copia input { width: 100%; min-height: 3rem; padding: 0.625rem 0.875rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius); background: var(--color-field); font-family: var(--font-mono); font-size: 0.875rem; text-overflow: ellipsis; }
+.espera { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 0.75rem; align-items: center; padding-block: 1rem; border-block: 1px solid var(--color-border); }
+.espera i { width: 1.125rem; height: 1.125rem; border: 3px solid var(--color-accent); border-right-color: transparent; border-radius: 50%; }
+.espera p { font-weight: 600; }
+.espera small { grid-column: 2; color: var(--color-ink-muted); font-size: 0.9375rem; }
+.passos { display: grid; gap: 0.625rem; padding: 0; margin: 0; counter-reset: passo; list-style: none; }
+.passos li { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); counter-increment: passo; }
+.passos li::before { color: var(--color-accent); content: counter(passo); font-family: var(--font-title); }
+.papel summary { min-height: 2.75rem; padding-block: 0.625rem; font-weight: 600; cursor: pointer; }
+
+/* Onde o QR Code vai aparecer: só os três cantos dele. */
+.pix-espera { position: relative; width: 12.5rem; height: 12.5rem; border: 1px solid var(--color-border); color: var(--color-accent); }
+.pix-espera i { position: absolute; width: 3.25rem; height: 3.25rem; border: 0.5rem solid; border-radius: 0.375rem; }
+.pix-espera i::after { position: absolute; inset: 0.5rem; border-radius: 0.125rem; background: currentColor; content: ""; }
+.pix-espera i:nth-child(1) { top: 1rem; left: 1rem; }
+.pix-espera i:nth-child(2) { top: 1rem; right: 1rem; }
+.pix-espera i:nth-child(3) { bottom: 1rem; left: 1rem; }
+
+/* Pagamento confirmado */
+.festa { position: relative; display: grid; align-items: end; min-height: calc(100dvh - 4.5rem); padding: 3rem var(--margem) var(--margem); }
+.festa figure { position: absolute; inset: -4.5rem 0 0 24%; overflow: hidden; }
+.festa img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.festa-cartao { position: relative; display: grid; gap: 1rem; width: min(100%, 36rem); padding: clamp(1.5rem, 3vw, 2.5rem); background: var(--color-canvas); }
+.festa-cartao .datas { grid-template-columns: minmax(0, 8fr) minmax(0, 12fr) minmax(0, 8fr); margin-block: 0.75rem 0.5rem; }
+.ok { display: flex; align-items: center; gap: 0.625rem; color: var(--color-positive); font-size: 1.125rem; font-weight: 600; }
+body:has(.festa:not([hidden])) .header-curto { position: relative; z-index: 1; }
+body:has(.festa:not([hidden])) .header-curto :is(.tema, .header-atalho) { display: none; }
+
+@media (pointer: coarse) {
+  .teclado-letras { display: inline-flex; font-size: 0.9375rem; }
+}
+
+@media (max-width: 56rem) {
+  .header-curto .header-inner, body:has(.compra) .header-curto .header-inner { width: auto; min-height: 4rem; margin-inline: 1.25rem; }
+  .folha, .pratica, .paraquem, .conduz, .outros > div, .pagar-pix { grid-template-columns: minmax(0, 1fr); }
+  .papel { max-width: none; min-height: 0; padding: 1.25rem 1.25rem 2rem; }
+  .foto { position: relative; order: -1; height: 13.5rem; margin-top: 0; }
+  .foto figcaption { padding: 3rem 1.25rem 0.875rem; }
+  .foto figcaption strong { width: 100%; font-size: 1.375rem; }
+  .pix-qr { display: grid; order: 1; justify-items: center; }
+  .abre-texto { grid-template-columns: minmax(0, 1fr); }
+  .abre-texto p { font-size: 1.125rem; }
+  .fatos { display: block; }
+  .fatos dl { display: grid; gap: 0.875rem; }
+  .fatos dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+  .fatos dd { font-size: 1.1875rem; white-space: nowrap; }
+  .fatos-acao { justify-items: start; margin-top: 1rem; }
+  .fatos-acao .button { display: none; }
+  .fatos-acao:not(:has(p)) { display: none; }
+  .paraquem { padding-right: 0; }
+  .paraquem > div { padding-inline: 1.25rem; }
+  .paraquem img { height: 20rem; }
+  .paraquem-simples { padding-inline: 0; }
+  .conduz { padding-left: 0; }
+  .conduz > div { order: 1; padding-inline: 1.25rem; }
+  .conduz img { height: 25rem; }
+  .compra-fixa { position: sticky; z-index: 10; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.625rem 1.25rem; border-top: 1px solid var(--color-border); background: var(--color-canvas); }
+  .compra-fixa span { font-size: 1.375rem; }
+  .festa { min-height: 0; padding: 15rem 0 0; }
+  .festa figure { inset: 0 0 auto; height: 19rem; }
+  .festa-cartao { width: calc(100% - 1.5rem); margin-inline: auto; }
+  .festa-cartao .button { width: 100%; }
+
+  /* Na faixa do curso as datas ficam em pé, uma embaixo da outra. */
+  .faixa-datas .datas { grid-template-columns: minmax(0, 1fr); margin-top: 1.5rem; }
+  .faixa-datas .datas li { padding: 0 0 0 2rem; }
+  .faixa-datas .datas li:nth-child(1) { min-height: 5rem; }
+  .faixa-datas .datas li:nth-child(2) { min-height: 8rem; }
+  .faixa-datas .datas li::before { top: 0.375rem; }
+  .faixa-datas .datas li:not(:last-child)::after { top: 0.875rem; right: auto; bottom: -0.375rem; left: 0.40625rem; width: 0.1875rem; height: auto; }
+  .faixa-datas .datas strong { font-size: 1.5rem; }
+}
+
+@media (max-width: 30rem) {
+  .festa-cartao .datas strong { font-size: 1.25rem; }
+  .festa-cartao .datas span { font-size: 0.875rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .espera i { animation: loja-gira 1.1s linear infinite; }
+  [data-gerando]:not([data-parado]) .pix-espera i { animation: loja-pulsa 2.4s ease-in-out infinite; }
+  [data-gerando]:not([data-parado]) .pix-espera i:nth-child(2) { animation-delay: 0.3s; }
+  [data-gerando]:not([data-parado]) .pix-espera i:nth-child(3) { animation-delay: 0.6s; }
+  .festa-cartao { animation: loja-sobe 0.6s 0.15s var(--ease) backwards; }
+  .ok path { stroke-dasharray: 34; animation: loja-risca 0.5s 0.6s ease-out backwards; }
+
+  /* Cada bloco do curso entra conforme a rolagem. Sem suporte, sem JavaScript ou com movimento reduzido, já está no lugar. */
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .curso-pagina :is(.faixa-datas, .pratica, .paraquem, .conduz) > *,
+    .curso-pagina .outros > h2,
+    .curso-pagina .capa {
+      --rolagem: view(); /* Em variável: o minificador juntaria view() ao atalho `animation`, que o navegador recusa inteiro. */
+      animation: loja-entra auto ease-out backwards;
+      animation-timeline: var(--rolagem);
+      animation-range: entry 0% entry 60%;
+    }
+  }
+}
+
+@keyframes loja-gira { to { rotate: 1turn; } }
+@keyframes loja-pulsa { 50% { opacity: 0.35; } }
+@keyframes loja-sobe { from { opacity: 0; translate: 0 2.5rem; } }
+@keyframes loja-risca { from { stroke-dashoffset: 34; } }
+@keyframes loja-entra { from { opacity: 0; translate: 0 2.25rem; } }

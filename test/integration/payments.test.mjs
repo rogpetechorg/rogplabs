@@ -330,6 +330,46 @@ test('PUT fixa a conta já persistida e uma resposta incompatível bloqueia o re
   assert.deepEqual(await lab.app.storage.all('grants'), []);
 });
 
+test('documento recusado pelo Pay: erro no campo, nada preso em revisão, e outra tentativa vende', async t => {
+  let recusa = null, orderId;
+  const puts = [], emissoes = [];
+  const lab = await setup({
+    env: { ...payEnv, PAYMENTS_ENABLED: 'true' },
+    async handle(url, init) {
+      if (!url.startsWith(`${payOrigin}/`)) return null;
+      if (url.endsWith('/v1/account')) return accountReply();
+      const customer_ref = url.split('/').at(-1);
+      if (init.method === 'PUT') {
+        puts.push(JSON.parse(init.body));
+        return recusa ? Response.json({ code: recusa }, { status: 422 }) : Response.json({ customer_ref, account_ref: 'lab', status: 'linked' });
+      }
+      emissoes.push(init.method);
+      return Response.json({ charge_id: 'chg_documento', order_id: orderId, amount_cents: 3900, currency: 'BRL', account_ref: 'lab', status: 'pending', sequence: 0,
+        pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: '2099-01-01T00:00:00Z' } }, { status: 201 });
+    },
+  });
+  t.after(lab.close);
+  const comprar = (cpfCnpj, headers) => post(lab.base, '/api/pedidos', { ...buyer, cpfCnpj }, headers);
+  const chaves = () => { orderId = randomUUID(); return { 'x-idempotency-key': orderId, 'x-pedido-segredo': randomBytes(32).toString('hex') }; };
+
+  for (recusa of ['provider_rejected', 'invalid_request']) {
+    const headers = chaves(), antes = puts.length;
+    for (let vez = 0; vez < 2; vez++) {
+      const response = await comprar('12.ABC.345/01DE-35', headers), corpo = await response.json();
+      assert.equal(response.status, 422, recusa); assert.equal(corpo.error, 'documento_recusado'); assert.ok(corpo.campos.cpfCnpj);
+    }
+    assert.equal(puts.length, antes + 1, 'a mesma compra não pergunta de novo');
+    assert.equal(puts.at(-1).tax_id, '12ABC34501DE35');
+    const order = await lab.app.storage.get('orders', orderId);
+    assert.deepEqual([order.estado, order.paymentIssue, order.paymentReview, order.chargeAttempted], ['falhou', 'documento_recusado', undefined, undefined]);
+  }
+  assert.deepEqual(emissoes, []);
+  recusa = null;
+  const response = await comprar(buyer.cpfCnpj, chaves());
+  assert.equal(response.status, 201); assert.equal((await response.json()).pix.copiaECola, '000201PIX');
+  assert.equal(emissoes.length, 1);
+});
+
 test('vínculo de cliente anterior sem conta comprovada fica em revisão antes de cobrar', async t => {
   const id = randomUUID();
   let puts = 0, charges = 0;
@@ -688,6 +728,8 @@ test('o pedido guarda a regra de desistência da compra, e a administração vê
   assert.equal(await pix.pay(), 204);
   const { paidAt, desistenciaAte } = await row();
   assert.equal(desistenciaAte, withdrawalDeadline({ paidAt }));
+  assert.equal(pix.created.desistenciaAte, undefined);
+  assert.equal((await pix.show()).desistenciaAte, desistenciaAte);
   // A entrega do e-mail também grava no pedido: espera ela terminar para não perder a mudança abaixo.
   for (let i = 0; i < 200 && (await pix.order()).mailDelivery !== 'enviado'; i++) await new Promise(r => setTimeout(r, 20));
   await pix.lab.app.storage.save('orders', { ...await pix.order(), desistencia: { dias: 30, contaDe: 'inicio', inicio: '2099-01-11' } });

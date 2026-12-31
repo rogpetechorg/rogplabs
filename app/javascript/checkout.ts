@@ -1,3 +1,6 @@
+// Compra: valida os dados, gera a cobrança e mostra uma etapa por vez (app/views/pages/recursos/[id]/comprar.astro).
+import { diaCurto, diasAte, diaLongo } from '../helpers/datas';
+import { cleanDocument, formatDocument, validCpfCnpj } from '../helpers/documento.mjs';
 import { firstVisit, track } from './attribution';
 
 export const PENDING_KEY = 'rogplabs:pedido';
@@ -7,7 +10,7 @@ const bought = (): string[] => { try { const saved = JSON.parse(localStorage.get
 const rememberBought = (produto: string) => { try { localStorage.setItem(BOUGHT_KEY, JSON.stringify([...new Set([...bought(), produto])])); } catch { /* armazenamento indisponível */ } };
 // `desde`: quando o Pix começou a ser gerado, para a espera não recomeçar do zero se a página recarregar.
 type Pending = { pedido: string; segredo: string; produto: string; desde?: number };
-type Order = { estado: string; metodo?: string; repetir?: boolean; semCobranca?: boolean; testeFechado?: boolean; semPagamento?: boolean; pix?: { imagem: string; copiaECola: string; vence?: string }; invoiceUrl?: string } | null;
+type Order = { estado: string; metodo?: string; repetir?: boolean; semCobranca?: boolean; testeFechado?: boolean; semPagamento?: boolean; desistenciaAte?: string; pix?: { imagem: string; copiaECola: string; vence?: string }; invoiceUrl?: string } | null;
 
 const one = <T extends Element>(root: ParentNode, sel: string): T => {
   const el = root.querySelector<T>(sel);
@@ -24,6 +27,7 @@ const QR_POLL_MS = 5000, QR_SLOW_MS = 60000;
 const awaitingQr = (order: Order) => order?.estado === 'aguardando' && order.metodo === 'pix' && !order.pix;
 
 const messages: Record<string, string> = {
+  sem_conexao: 'Sem conexão. Seus dados continuam aqui. Tente de novo quando a rede voltar.',
   pagamento_indisponivel: 'O pagamento está fora do ar agora. Seus dados continuam no formulário. Tente de novo em alguns minutos.',
   pagamento_falhou: 'A cobrança não foi aceita. Confira o CPF ou CNPJ e tente de novo.',
   pagamento_tente_mesmo_pedido: 'O pagamento ainda está em processamento. Tente de novo com os mesmos dados.',
@@ -42,11 +46,12 @@ const messages: Record<string, string> = {
 export function wireCopy(root: ParentNode = document) {
   root.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((button) => {
     if (button.dataset.wired) return; button.dataset.wired = '1';
+    const label = button.textContent;
     button.addEventListener('click', async () => {
       const target = document.querySelector<HTMLInputElement | HTMLElement>(button.dataset.copy ?? '');
       const text = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement ? target.value : target?.textContent ?? '';
       try { await navigator.clipboard.writeText(text); button.textContent = 'Copiado'; } catch { if (target instanceof HTMLInputElement) target.select(); button.textContent = 'Selecione e copie'; }
-      setTimeout(() => { button.textContent = 'Copiar'; }, 2400);
+      setTimeout(() => { button.textContent = label; }, 2400);
     });
   });
 }
@@ -80,13 +85,31 @@ export async function pollOrder(pending: Pending, onState: (state: string, data:
   onState('pausado', null);
 }
 
-export function mountCheckout(form: HTMLFormElement) {
-  const free = form.dataset.gratuito === 'true';
-  const produto = form.dataset.produto ?? '';
-  const panel = form.parentElement ?? document;
+// Máscara enquanto digita: o cursor fica depois do mesmo número de letras e dígitos em que estava.
+function wireDocument(input: HTMLInputElement, letters: HTMLButtonElement | null) {
+  input.addEventListener('input', () => {
+    const typed = cleanDocument(input.value.slice(0, input.selectionStart ?? input.value.length)).length;
+    input.value = formatDocument(input.value);
+    let at = 0;
+    for (let seen = 0; at < input.value.length && seen < typed; at++) if (/[0-9A-Z]/.test(input.value[at])) seen++;
+    if (document.activeElement === input) input.setSelectionRange(at, at);
+  });
+  // O teclado do celular abre nos números, que servem para quase todo mundo.
+  letters?.addEventListener('click', () => { input.inputMode = 'text'; letters.hidden = true; input.focus(); });
+}
+
+type Step = 'dados' | 'gerando' | 'pix' | 'card' | 'vencido' | 'conferencia' | 'encerrado' | 'comprado' | 'paid';
+const PHOTOS: Partial<Record<Step, string>> = { gerando: 'pix', pix: 'pix', card: 'pix', conferencia: 'espera', vencido: 'fim', encerrado: 'fim' };
+
+export function mountCheckout(root: HTMLElement) {
+  const found = root.querySelector<HTMLFormElement>('[data-checkout-form]');
+  if (!found) return; // venda fechada: a página só tem o link da lista
+  const form = found;
+  const free = root.dataset.gratuito === 'true';
+  const produto = root.dataset.produto ?? '';
   const message = one<HTMLElement>(form, '[data-checkout-message]');
   const button = one<HTMLButtonElement>(form, 'button[type="submit"]');
-  const label = button.textContent;
+  let label = button.textContent;
   let key = crypto.randomUUID();
   const newPossession = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
   let secret = newPossession();
@@ -97,122 +120,140 @@ export function mountCheckout(form: HTMLFormElement) {
   };
   let following = false;
   let resend: (() => void) | undefined; // reenvia os dados deste envio enquanto a página estiver aberta
-  wireCopy(panel);
+  wireCopy(root);
 
+  const say = (text: string, error = false) => { message.toggleAttribute('data-erro', error); message.textContent = text; };
+  const showError = (name: string, text: string) => {
+    const el = form.querySelector<HTMLElement>(`[data-error="${name}"]`), input = form.querySelector<HTMLInputElement>(`[name="${name}"]`);
+    if (el) { el.textContent = text; el.hidden = !text; }
+    if (text) input?.setAttribute('aria-invalid', 'true'); else input?.removeAttribute('aria-invalid');
+    return input;
+  };
   const showErrors = (fields: Record<string, string>) => {
-    form.querySelectorAll<HTMLElement>('[data-error]').forEach((el) => { el.hidden = true; el.textContent = ''; });
-    for (const el of form.querySelectorAll('[aria-invalid]')) el.removeAttribute('aria-invalid');
-    let first: HTMLElement | null = null;
-    for (const [name, text] of Object.entries(fields)) {
-      const el = form.querySelector<HTMLElement>(`[data-error="${name}"]`);
-      if (el) { el.textContent = text; el.hidden = false; }
-      const input = form.querySelector<HTMLInputElement>(`[name="${name}"]`);
-      input?.setAttribute('aria-invalid', 'true');
-      first ??= input;
-    }
-    first?.focus();
+    form.querySelectorAll<HTMLElement>('[data-error]').forEach((el) => { showError(el.dataset.error ?? '', ''); });
+    const inputs = Object.entries(fields).map(([name, text]) => showError(name, text));
+    inputs.find(Boolean)?.focus();
   };
 
   const validate = () => {
     const data = new FormData(form); const errors: Record<string, string> = {};
-    const email = String(data.get('email') || '').trim();
+    const email = String(data.get('email') || '').trim(), doc = cleanDocument(data.get('cpfCnpj'));
     if (!free && String(data.get('nome') || '').trim().length < 3) errors.nome = 'Informe seu nome completo';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Informe um e-mail válido, como nome@exemplo.com';
-    if (!free && !/^\d{11}$|^\d{14}$/.test(String(data.get('cpfCnpj') || '').replace(/\D/g, ''))) errors.cpfCnpj = 'Informe os 11 dígitos do CPF ou os 14 do CNPJ';
+    if (!free && !validCpfCnpj(doc)) errors.cpfCnpj = doc.length === 11 || doc.length === 14 ? 'Este número não confere. Veja se algum dígito foi trocado' : 'Informe os 11 números do CPF ou as 14 posições do CNPJ';
     if (!data.get('aceite')) errors.aceite = free ? 'Autorize o envio do link por e-mail' : 'Confirme que leu os termos de compra';
     return errors;
   };
+  // Ao sair do campo, aponta o que foi preenchido errado. O erro some assim que o campo fica certo.
+  form.addEventListener('focusout', ({ target }) => {
+    if (!(target instanceof HTMLInputElement) || target.type === 'checkbox' || !target.value.trim()) return;
+    showError(target.name, validate()[target.name] ?? '');
+  });
+  form.addEventListener('input', ({ target }) => {
+    if (target instanceof HTMLInputElement && target.hasAttribute('aria-invalid') && !validate()[target.name]) showError(target.name, '');
+  });
+  const doc = form.querySelector<HTMLInputElement>('[data-documento]');
+  if (doc) wireDocument(doc, form.querySelector<HTMLButtonElement>('[data-letras]'));
+  form.addEventListener('change', ({ target }) => {
+    if (target instanceof HTMLInputElement && target.name === 'metodo') { label = target.value === 'pix' ? 'Gerar o Pix' : 'Ir para o pagamento'; button.textContent = label; }
+  });
 
-  // Região viva fora das caixas que aparecem e somem: o leitor de tela ouve cada mudança uma vez.
-  const notice = one<HTMLElement>(panel, '[data-pagamento-aviso]');
+  // Região viva fora das etapas que aparecem e somem: o leitor de tela ouve cada mudança uma vez.
+  const notice = one<HTMLElement>(root, '[data-pagamento-aviso]');
   const write = (el: Element, text: string) => { if (el.textContent !== text) el.textContent = text; };
+  const box = (step: Step) => root.querySelector<HTMLElement>(`[data-${step}]`);
+  const steps: Step[] = ['dados', 'gerando', 'pix', 'card', 'vencido', 'conferencia', 'encerrado', 'comprado', 'paid'];
+  let current: Step = 'dados';
   let submitted = false; // o envio desabilita o botão, e o foco cai no corpo da página
+  // O foco só acompanha a troca se estava no que sumiu. Quem está lendo outra parte da página não é puxado.
+  const show = (step: Step) => {
+    if (step === current) return;
+    const active = document.activeElement;
+    const lost = Boolean(box(current)?.contains(active)) || (submitted && active === document.body);
+    submitted = false; current = step;
+    for (const name of steps) { const el = box(name); if (el) el.hidden = name !== step; }
+    one<HTMLElement>(root, '[data-folha]').hidden = step === 'paid';
+    const photo = PHOTOS[step] ?? 'dados';
+    root.querySelectorAll<HTMLElement>('[data-foto]').forEach((el) => { el.hidden = el.dataset.foto !== photo; });
+    if (lost) { scrollTo({ top: 0 }); box(step)?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true }); }
+  };
+
+  const network = one<HTMLElement>(root, '[data-rede]'), check = one<HTMLButtonElement>(network, '[data-conferir]');
+  const warn = (text = '', retry = false) => { network.hidden = !text; check.hidden = !retry; write(one(network, '[data-rede-texto]'), text); if (text) write(notice, text); };
 
   const follow = (pending: Pending, data: Order, state = data?.estado ?? 'perdido') => {
-    const pix = one<HTMLElement>(panel, '[data-pix]'), card = one<HTMLElement>(panel, '[data-card]'), paid = one<HTMLElement>(panel, '[data-paid]');
-    const making = one<HTMLElement>(panel, '[data-gerando]');
-    // O foco só acompanha a troca se estava no que sumiu. Quem está lendo outra parte da página não é puxado.
-    const show = (box: HTMLElement) => {
-      const active = document.activeElement, boxes = [form, making, pix, card, paid];
-      const lost = boxes.some((el) => el !== box && !el.hidden && el.contains(active)) || (submitted && active === document.body);
-      for (const el of boxes) el.hidden = el !== box;
-      submitted = false;
-      if (lost) box.focus();
-    };
     const renderMaking = (title: string, text: string, { moving = true, help = false } = {}) => {
+      const making = one<HTMLElement>(root, '[data-gerando]');
       write(one(making, '[data-gerando-titulo]'), title); write(one(making, '[data-gerando-texto]'), text);
       making.toggleAttribute('data-parado', !moving);
       one<HTMLElement>(making, '[data-gerando-ajuda]').hidden = !help;
       write(notice, `${title}. ${text}`);
     };
+    const end = (title: string, text: string) => {
+      write(one(root, '[data-encerrado-titulo]'), title); write(one(root, '[data-encerrado-texto]'), text);
+      show('encerrado'); write(notice, `${title}. ${text}`);
+    };
     const slow = () => Boolean(pending.desde && Date.now() - pending.desde >= QR_SLOW_MS);
-    const renderPayment = (current: Order) => {
-      if (current?.pix) {
-        if (pix.hidden) { show(pix); write(notice, 'O QR Code do Pix está pronto. Pague pelo QR Code ou pelo Pix copia e cola.'); }
-        one<HTMLImageElement>(panel, '[data-pix-img]').src = `data:image/png;base64,${current.pix.imagem}`;
-        one<HTMLInputElement>(panel, '[data-pix-code]').value = current.pix.copiaECola;
+    const renderPayment = (order: Order) => {
+      if (order?.pix) {
+        one<HTMLImageElement>(root, '[data-pix-img]').src = `data:image/png;base64,${order.pix.imagem}`;
+        one<HTMLInputElement>(root, '[data-pix-code]').value = order.pix.copiaECola;
         // Data do calendário, sem hora: passar por Date mostraria o dia anterior no fuso do Brasil.
-        one<HTMLElement>(panel, '[data-pix-vence]').textContent = current.pix.vence ? `Vence em ${current.pix.vence.split('-').reverse().join('/')}` : '';
-      } else if (awaitingQr(current)) {
-        if (!pix.hidden) return; // o QR Code já mostrado continua valendo
+        const due = order.pix.vence, left = due ? diasAte(due) : 0;
+        const day = left === 0 ? 'hoje, ' : left === 1 ? 'amanhã, ' : '';
+        write(one(root, '[data-pix-vence]'), due ? `Vale até o fim de ${day}${due.split('-').reverse().join('/')}.` : '');
+        if (current !== 'pix') { show('pix'); write(notice, 'O QR Code do Pix está pronto. Pague pelo QR Code ou pelo Pix copia e cola.'); }
+      } else if (awaitingQr(order) || (order?.estado === 'processando' && order.metodo === 'pix')) {
+        if (current === 'pix') return; // o QR Code já mostrado continua valendo
         if (!pending.desde) {
           pending.desde = Date.now();
           try { localStorage.setItem(PENDING_KEY, JSON.stringify(pending)); } catch { /* segue sem retomada */ }
         }
-        if (making.hidden) show(making);
+        show('gerando');
         if (!slow()) renderMaking('Estamos gerando o seu Pix', 'O QR Code aparece aqui sozinho, em geral em até 20 segundos.');
         else renderMaking('O seu Pix está demorando', 'Seu pedido está guardado e nada foi cobrado. Continuamos tentando, e o QR Code aparece aqui sozinho.', { help: true });
-      } else if (current?.invoiceUrl && current.metodo !== 'pix') {
-        if (card.hidden) show(card);
-        one<HTMLAnchorElement>(panel, '[data-card-link]').href = current.invoiceUrl;
-      }
+      } else if (order?.invoiceUrl && order.metodo !== 'pix') {
+        one<HTMLAnchorElement>(root, '[data-card-link]').href = order.invoiceUrl;
+        show('card');
+      } else if (current === 'dados') say('Estamos processando a cobrança. Esta página muda sozinha.');
     };
-    const statusEls = panel.querySelectorAll<HTMLElement>('[data-pix-status], [data-card-status]');
-    const update = (state: string, current: Order) => {
-      if (state === 'pago') { form.hidden = true; making.hidden = true; pix.hidden = true; card.hidden = true; paid.hidden = false; write(notice, 'Pagamento confirmado'); paid.querySelector<HTMLElement>('a')?.focus(); }
-      else if (current?.repetir && resend) { const again = resend; resend = undefined; following = false; again(); }
-      else if (current?.repetir) { form.hidden = false; message.textContent = messages.pagamento_tente_mesmo_pedido; }
-      else if (state === 'em_revisao') {
-        form.hidden = false; making.hidden = true; pix.hidden = true; card.hidden = true; paid.hidden = true;
-        message.textContent = 'Seu pedido está em revisão. Esta tela atualiza sozinha.';
-      }
-      else if (state === 'offline') {
-        const text = 'Sem conexão. Continuamos verificando quando a rede voltar';
-        if (!form.hidden) message.textContent = text;
-        statusEls.forEach((el) => { write(el, text); });
-        if (!making.hidden) renderMaking('Estamos gerando o seu Pix', `${text}. Seu pedido está guardado e nada foi cobrado.`, { help: slow() });
-      } else if (state === 'processando' || state === 'aguardando') {
-        renderPayment(current);
-        const text = state === 'processando' ? 'Estamos processando a cobrança. Esta tela atualiza sozinha' : 'Aguardando o pagamento. Esta tela atualiza sozinha';
-        if (!form.hidden) message.textContent = text;
-        statusEls.forEach((el) => { write(el, text); });
-      } else {
-        const [title, next] = state === 'pausado'
-          ? ['Paramos de conferir esta cobrança', 'Recarregue a página para ver como ela está']
-          : current?.semPagamento ? ['Esta cobrança foi cancelada e nada foi cobrado', 'Recarregue a página para gerar outra.']
-          : ['Esta cobrança não está mais válida', 'Recarregue a página para gerar outra'];
-        if (!form.hidden) message.textContent = `${title}. ${next}`;
-        statusEls.forEach((el) => { write(el, `${title}. ${next}`); });
-        if (!making.hidden) renderMaking(title, next.replace(/\.?$/, '.'), { moving: false, help: true });
-      }
+    const paid = (order: Order) => {
+      const name = String(new FormData(form).get('nome') || '').trim().split(/\s+/)[0];
+      write(one(root, '[data-pago-nome]'), name ? `, ${name}` : '');
+      // O prazo mostrado é o do pedido, não o da página.
+      const limit = order?.desistenciaAte, last = root.querySelector<HTMLTimeElement>('[data-paid] [data-datas-fim]');
+      if (limit && last) { last.dateTime = limit; last.title = diaLongo(limit); write(last, diaCurto(limit)); }
+      show('paid'); write(notice, 'Pagamento confirmado');
     };
+    const update = (state: string, order: Order) => {
+      if (state !== 'offline' && state !== 'pausado') warn();
+      if (state === 'pago') paid(order);
+      else if (order?.repetir && resend) { const again = resend; resend = undefined; following = false; again(); }
+      else if (order?.repetir) { show('dados'); say(messages.pagamento_tente_mesmo_pedido); }
+      else if (state === 'em_revisao') { show('conferencia'); write(notice, 'Estamos conferindo o seu pagamento. Não pague de novo.'); }
+      else if (state === 'offline') warn('Sem conexão. Continuamos verificando quando a rede voltar.');
+      else if (state === 'pausado') warn('Paramos de conferir esta cobrança.', true);
+      else if (state === 'processando' || state === 'aguardando') renderPayment(order);
+      else if (state === 'vencido') { show('vencido'); write(notice, 'Este Pix venceu. Nada foi cobrado.'); }
+      else if (state === 'estornado') end('O valor foi devolvido', 'Esta compra foi encerrada. Se quiser, compre de novo.');
+      else if (order?.semPagamento) end('O pagamento foi cancelado', 'Nada foi cobrado. Se foi sem querer, recomece agora.');
+      else end('Esta cobrança não vale mais', 'Se você já pagou, não pague de novo: fale com a gente. Se não pagou, recomece agora.');
+    };
+    const start = () => { following = true; warn(); void pollOrder(pending, update).finally(() => { following = false; }); };
+    check.onclick = start;
     update(state, data);
-    if (data?.repetir) return;
-    following = true;
-    void pollOrder(pending, update).finally(() => { following = false; });
+    if (!data?.repetir) start();
   };
 
-  // Já pago neste navegador: leva à área do cliente em vez de oferecer outra cobrança. O estorno e a compra para
-  // outra pessoa continuam possíveis pelo botão.
-  function showBought() {
-    const paid = one<HTMLElement>(panel, '[data-paid]');
-    const lines = [...paid.querySelectorAll('p')], original = lines.map((line) => line.textContent);
-    ['Você já comprou este recurso', 'Abra na área do cliente. Se ela pedir para entrar, use o e-mail da compra.'].forEach((text, i) => { if (lines[i]) lines[i].textContent = text; });
-    const again = document.createElement('button');
-    again.type = 'button'; again.className = 'button button-secondary'; again.textContent = 'Fazer outra compra';
-    again.addEventListener('click', () => { again.remove(); lines.forEach((line, i) => { line.textContent = original[i]; }); paid.hidden = true; form.hidden = false; form.querySelector<HTMLElement>('input')?.focus(); });
-    paid.append(again); form.hidden = true; paid.hidden = false;
-  }
+  // Vencido ou encerrado: outro pedido, com os mesmos dados se eles ainda estiverem na página.
+  root.querySelectorAll<HTMLButtonElement>('[data-recomecar]').forEach((el) => { el.addEventListener('click', () => {
+    renew(); submitted = false;
+    const ready = !Object.keys(validate()).length;
+    show('dados');
+    if (ready) form.requestSubmit(); else say('Preencha seus dados para gerar outro Pix.');
+  }); });
+  // Já pago neste navegador: leva à área do cliente em vez de oferecer outra cobrança.
+  root.querySelector('[data-outra-compra]')?.addEventListener('click', () => { show('dados'); });
 
   // Retoma uma cobrança aberta neste navegador.
   try {
@@ -225,66 +266,69 @@ export function mountCheckout(form: HTMLFormElement) {
           following = false;
           if (r.ok) {
             const data = await r.json();
-            if (data.estado !== 'vencido') { follow(saved, data); return; }
+            if (!data.semCobranca) { follow(saved, data); return; }
           } else if (r.status !== 404) { follow(saved, null, 'offline'); return; }
           renew();
         }).catch(() => { follow(saved, null, 'offline'); }); // continua o pedido guardado em vez de abrir espaço para outro
-    } else if (!free && bought().includes(produto)) showBought();
+    } else if (!free && bought().includes(produto)) show('comprado');
   } catch { /* armazenamento indisponível */ }
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (button.disabled || following) return;
     const errors = validate();
-    if (Object.keys(errors).length) { showErrors(errors); message.textContent = ''; return; }
+    if (Object.keys(errors).length) { showErrors(errors); say(''); return; }
     showErrors({});
     const data = new FormData(form);
     const payload: Record<string, unknown> = { produto, email: String(data.get('email')).trim(), aceite: true, atribuicao: firstVisit() };
-    if (!free) Object.assign(payload, { nome: String(data.get('nome')).trim(), cpfCnpj: String(data.get('cpfCnpj')), metodo: data.get('metodo') });
+    if (!free) Object.assign(payload, { nome: String(data.get('nome')).trim(), cpfCnpj: cleanDocument(data.get('cpfCnpj')), metodo: data.get('metodo') });
     if (!free) track('checkout_started', { form: 'checkout', offer: produto });
     void place(payload, Date.now() + RETRY_LIMIT_MS);
   });
 
   async function place(payload: Record<string, unknown>, until: number) {
-    button.disabled = true; button.textContent = free ? 'Enviando…' : 'Gerando cobrança…';
-    message.textContent = '';
+    button.disabled = true; button.textContent = free ? 'Enviando…' : 'Gerando…';
+    say('');
     let slow = 0;
     try {
       if (!free) {
         try { localStorage.setItem(PENDING_KEY, JSON.stringify({ pedido: key, segredo: secret, produto })); } catch { /* armazenamento indisponível */ }
       }
       const send = () => fetch('/api/pedidos', { method: 'POST', headers: { 'content-type': 'application/json', 'x-idempotency-key': key, 'x-pedido-segredo': secret }, body: JSON.stringify(payload) });
-      if (!free) slow = window.setTimeout(() => { message.textContent = messages.pagamento_demorando; }, SLOW_MS);
+      if (!free) slow = window.setTimeout(() => { say(messages.pagamento_demorando); }, SLOW_MS);
       let response = await send();
       let result = await response.json().catch(() => ({}));
       let queued = false;
       while (Date.now() < until && ((response.ok && result.repetir && result.aguardar) || (queued && response.status === 429))) {
         queued = true; clearTimeout(slow);
-        message.textContent = messages.pagamento_na_vez; button.textContent = 'Aguardando a vez…';
+        say(messages.pagamento_na_vez); button.textContent = 'Aguardando a vez…';
         const wait = (result.aguardar ?? 30) * 1000 + Math.random() * SPREAD_MS;
         await new Promise((resolve) => setTimeout(resolve, wait));
         response = await send();
         result = await response.json().catch(() => ({}));
       }
       clearTimeout(slow);
-      message.textContent = '';
-      if (response.status === 422 && result.campos) { showErrors(result.campos); return; }
+      say('');
+      if (response.status === 422 && result.campos) {
+        if (result.error === 'documento_recusado') renew(); // o pedido acabou ali: a correção vai em outro
+        button.disabled = false; showErrors(result.campos); return;
+      }
       if (!response.ok) {
         // Erro do proxy ou inesperado não prova nada: a cobrança pode já existir, e só a mesma chave a encontra.
         const unknown = response.status >= 500 || result.error === 'bad_request';
-        message.textContent = messages[result.error] ?? (unknown ? messages.sem_resposta : 'Não foi possível concluir agora. Seus dados continuam no formulário. Tente de novo.');
+        say(messages[result.error] ?? (unknown ? messages.sem_resposta : 'Não foi possível concluir agora. Seus dados continuam no formulário. Tente de novo.'), true);
         if (response.status === 409 && result.error === 'pedido_existente') renew();
         return;
       }
-      if (result.semCobranca) { renew(); message.textContent = result.testeFechado ? messages.teste_fechado : messages.pedido_vencido; return; }
-      if (free) { form.reset(); message.textContent = 'Enviamos o link de acesso. Confira sua caixa de entrada e o spam'; key = crypto.randomUUID(); return; }
+      if (result.semCobranca) { renew(); say(result.testeFechado ? messages.teste_fechado : messages.pedido_vencido); return; }
+      if (free) { form.reset(); say('Enviamos o link de acesso. Confira sua caixa de entrada e o spam.'); key = crypto.randomUUID(); return; }
       const pending = { pedido: result.pedido, segredo: result.segredo, produto };
       try { localStorage.setItem(PENDING_KEY, JSON.stringify(pending)); } catch { /* segue sem retomada */ }
       resend = Date.now() < until ? () => { void place(payload, until); } : undefined;
       submitted = true;
       follow(pending, result);
     } catch {
-      message.textContent = 'Sem conexão com o servidor. Seus dados continuam no formulário. Tente de novo.';
+      say(messages.sem_conexao, true);
     } finally { clearTimeout(slow); button.disabled = false; button.textContent = label; }
   }
 }

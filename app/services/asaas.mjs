@@ -30,19 +30,3 @@ export function asaasClient({ apiKey: key, baseUrl: base }, request = fetch) {
     updateWebhook: (id, body) => call(`/webhooks/${encodeURIComponent(id)}`, body, 'PUT'),
   };
 }
-
-export function validCpfCnpj(value) {
-  const digits = String(value || '').replace(/\D/g, '');
-  if (/^(\d)\1+$/.test(digits)) return '';
-  const check = (base, weights) => { const sum = weights.reduce((total, w, i) => total + Number(base[i]) * w, 0) % 11; return sum < 2 ? 0 : 11 - sum; };
-  if (digits.length === 11) {
-    const d1 = (() => { const s = [...digits.slice(0, 9)].reduce((t, n, i) => t + Number(n) * (10 - i), 0) * 10 % 11; return s === 10 ? 0 : s; })();
-    const d2 = (() => { const s = [...digits.slice(0, 10)].reduce((t, n, i) => t + Number(n) * (11 - i), 0) * 10 % 11; return s === 10 ? 0 : s; })();
-    return d1 === Number(digits[9]) && d2 === Number(digits[10]) ? digits : '';
-  }
-  if (digits.length === 14) {
-    const w1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2], w2 = [6, ...w1];
-    return check(digits, w1) === Number(digits[12]) && check(digits, w2) === Number(digits[13]) ? digits : '';
-  }
-  return '';
-}

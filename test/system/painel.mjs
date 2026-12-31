@@ -113,15 +113,15 @@ it('administração: quadro das versões, ações de produto e chave avisam e at
 
 it('quem já pagou neste navegador vai para a área do cliente em vez do formulário, e ainda pode comprar de novo', async t => {
   const lab = await abrir(t);
-  const { context, page } = await lab.visitante(); const url = `${lab.origin}/recursos/kit-teste/`;
-  await page.goto(url); const form = page.locator('[data-checkout]');
+  const { context, page } = await lab.visitante(); const url = `${lab.origin}/recursos/kit-teste/comprar/`;
+  await page.goto(url); const form = page.locator('[data-checkout-form]');
   await form.locator('[name=nome]').fill('Ana Teste'); await form.locator('[name=email]').fill('ana@example.com'); await form.locator('[name=cpfCnpj]').fill('52998224725');
   await form.locator('[name=metodo][value=pix]').check({ force: true }); await form.locator('[name=aceite]').check(); await form.locator('button[type=submit]').click();
   await page.locator('[data-pix]').waitFor(); lab.asaas.status = 'RECEIVED';
   await page.locator('[data-paid]').getByText('Pagamento confirmado').waitFor({ timeout: 20000 });
   await page.goto(url); await page.getByText('Você já comprou este recurso').waitFor(); assert.equal(await form.isHidden(), true);
   const saved = await page.evaluate(() => JSON.stringify(localStorage)); assert.match(saved, /comprados.*kit-teste/); assert.doesNotMatch(saved, /segredo|ana@/);
-  await page.getByRole('button', { name: 'Fazer outra compra' }).click(); assert.equal(await form.isVisible(), true); assert.equal(await page.locator('[data-paid]').isHidden(), true);
-  const stranger = await lab.visitante(); await stranger.page.goto(url); assert.equal(await stranger.page.locator('[data-checkout]').isVisible(), true);
+  await page.getByRole('button', { name: 'Comprar para outra pessoa' }).click(); assert.equal(await form.isVisible(), true); assert.equal(await page.locator('[data-paid]').isHidden(), true);
+  const stranger = await lab.visitante(); await stranger.page.goto(url); assert.equal(await stranger.page.locator('[data-checkout-form]').isVisible(), true);
   await context.close(); assert.deepEqual(lab.errors, []);
 });

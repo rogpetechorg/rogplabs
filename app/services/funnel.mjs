@@ -4,7 +4,7 @@ import { funnelEvent } from '../models/event.mjs';
 export function createFunnel({ store, outbox, products }) {
   // O produto de teste da equipe fica fora de toda métrica, venha o evento da página ou do pagamento.
   const isTest = async ({ path, properties }) => {
-    for (const id of [properties?.offer, /^\/recursos\/([^/]+)\/$/.exec(path)?.[1]]) if (id && (await products.get(id))?.teste) return true;
+    for (const id of [properties?.offer, /^\/recursos\/([^/]+)\/(?:comprar\/)?$/.exec(path)?.[1]]) if (id && (await products.get(id))?.teste) return true;
     return false;
   };
   const api = {
