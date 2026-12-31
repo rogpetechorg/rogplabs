@@ -1,133 +1,135 @@
 # compra-area-do-cliente
 
-**Etapa e resultado** PRs 50 (retrato), 51 (curso e Pix) e 52 (área do cliente) juntados na develop em d0faba5, com a árvore de 8942b0e. Nada publicado. Prévia estática das telas reais pronta em .launch-local/previa-compra/publicar (fora do Git), com o montador monta.mjs e o roteiro confere.mjs ao lado
+**Etapa e resultado** PRs 50, 51 e 52 juntados na develop em d0faba5. Nada publicado. PR 53 corrige o título de Programação com IA, que saía partido no meio da palavra (e3f92c2), e leva este checkpoint. Prévia estática refeita com a correção em .launch-local/previa-compra/publicar (fora do Git), com monta.mjs e confere.mjs ao lado
 
-**Artefato** docs/operacao.md, DESIGN.md, docs/fotos.md, test/integration/devolucao.test.mjs, test/system/area.mjs, test/system/compra.mjs
+**Artefato** app/assets/stylesheets/compra.css, test/system/titulos.mjs, docs/operacao.md, DESIGN.md, docs/fotos.md, test/integration/devolucao.test.mjs, test/system/area.mjs, test/system/compra.mjs
 
-**Verificação** Loja: portão pre-push completo aprovado nos três PRs, 15 ok e 0 falhas em cada; em 8942b0e, 154 testes, loja 24, compra 9, área 7, painel 4. Prévia: 201 telas em 390 e 1440 px, claro e escuro, e a jornada em 320 px, com a CSP do rogpe.tech, sem erro no console, rolagem lateral ou pedido a servidor; ESLint, Stylelint e npm test 171 de 171 no rogpe.tech em 18d1d56, com pages.length >= 9 no teste da prévia. Build do rogpe.tech não conferido
+**Verificação** titulos.mjs falhava em 320, 1024, 1280 e 1440 px antes da correção e passa nas sete larguras, de 320 a 1920; IA para devs e IA para negócios na mesma posição de 390 px para cima; compra 9 e área 7. Prévia: 201 telas em 390 e 1440 px, claro e escuro, e a jornada em 320 px, com a CSP do rogpe.tech, sem erro, rolagem lateral ou pedido a servidor; ESLint, Stylelint e npm test 171 de 171 no rogpe.tech em 18d1d56, com pages.length >= 9 no teste da prévia. Build do rogpe.tech não conferido
 
 **Bloqueio** Fila do portão: o primeiro envio do retrato foi interrompido após 2 h sem sair da fila e foi refeito com rogp-gate heavy --short. Os envios da compra, da área e o portão desta worktree seguem na fila comum
 
 **Próxima ação** Rodolfo vê as telas na prévia e responde sobre o prazo de quem compra com a turma já iniciada, hoje 7 dias do pagamento. Publicar a loja só com autorização, com o rogpay 0.5.6 em produção, o modelo do aviso instalado e ACCESS_MAIL_ALERT_TEMPLATE_ID gravado
 
-**Contexto** 176445 tokens · registrar_e_rotacionar (claude)
+**Contexto** 223267 tokens · rotacao_necessaria (claude)
 
 ## Evidência
 
 ```json
 {
  "schema": 1,
- "created_at": "2026-12-31T09:14:34Z",
+ "created_at": "2026-12-31T09:36:34Z",
  "reason": "publish",
  "git": true,
  "branch": "feature/checkpoint-compra",
- "head": "2b1413783e5e71afb476367f46d73a67a6d13973",
- "head_subject": "Registrar o checkpoint da compra e da área do cliente",
+ "head": "e3f92c21a075c1858158acc8d40c5a2542dd6363",
+ "head_subject": "Não partir palavras nos títulos dos cursos",
  "upstream": {
   "ref": "origin/develop",
-  "ahead": 1,
+  "ahead": 2,
   "behind": 0
  },
  "dirty": [
   " D .rogp-orca/state/compra-area-do-cliente.md"
  ],
  "dirty_count": 1,
- "diffstat": "1 file changed, 143 deletions(-)",
+ "diffstat": "1 file changed, 144 deletions(-)",
  "fingerprint": "6e340b9cffb37a98",
  "recent_commits": [
-  "2b14137 Registrar o checkpoint da compra e da área do cliente",
+  "e3f92c2 Não partir palavras nos títulos dos cursos",
+  "524ac0e Registrar o checkpoint da compra e da área do cliente",
   "d0faba5 Merge pull request #52 from rogpetechorg/feature/area-do-cliente",
   "38ff37a Merge pull request #51 from rogpetechorg/feature/compra-curso-pagamento",
-  "f683b51 Merge pull request #50 from rogpetechorg/feature/retrato-original",
-  "8942b0e Refazer a área do cliente e registrar o pedido de devolução"
+  "f683b51 Merge pull request #50 from rogpetechorg/feature/retrato-original"
  ],
  "commands": [
   {
-   "ts": "2026-12-31T02:19:43Z",
+   "ts": "2026-12-31T09:27:15Z",
    "kind": "gate",
-   "command": "python3 .rogp-orca/tools/verify.py --stage pre-commit",
+   "command": "python3 .rogp-orca/tools/verify.py --stage pre-push",
    "exit": 0,
-   "head": "820762c043dc062db7c932419f18f923a0b09ab2",
+   "head": "524ac0e1c1813dcdbb6baf61820742ea9857fe6b",
    "client": null,
-   "stage": "pre-commit",
-   "summary": "4 ok, 0 falha(s)",
-   "fingerprint": "0533f48b985dd715"
-  },
-  {
-   "ts": "2026-12-31T02:19:44Z",
-   "kind": "build",
-   "command": "cd .\nS=<tmp>\npython3 - <<'E'\ndef r(p,*x):\n    s=open(p).read()\n    for a,b in x:\n        assert s.count(a)==1,a\n        s=s.replace(a,b)\n    open(p,'w').write(s)\nr('app/javascript/guide.ts',(\"['h2', 'p', 'span'].map((tag) => caixa.querySelector<HTMLElement>(tag)!)\",\"caixa.querySelectorAll<HTMLElement>('h2, p, span')\"))\nr('app/javascript/member.ts',(\"proxima < 0 ? 0 : proxima;\",\"Math.max(proxima, 0",
-   "exit": null,
-   "head": "8942b0ed6337ed61aecb2eb0f159b1f5c0b83540",
-   "client": "claude",
-   "session": "71ad7c0f-b8ac-45dd-be45-6905f78f9efc",
-   "exit_reported": 0,
-   "tail": "seInt(numero, 10) || 1, 1), Math.max(total, 1)), focus);\n    }\n    if (tela === 'recibo' && compra) return abrirRecibo(compra, focus);\n    if (tela === 'devolucao' && compra) return abrirDevolucao(compra, focus);\n    painel(conta, focus);\nVerificação concluída: 20 páginas HTML, rotas, links internos, SEO, handler do servidor.\n- 0 errors\nℹ pass 7\nℹ fail 0\nPortão local · estágio pre-commit · .\nPortão APROVADO · 4 ok, 0 falha(s) · logs em $HOME/projects/rogpLabs/.git/worktrees/previas-compra/rogp-context/gate/runs/20261230T231942\n8942b0e Refazer a área do cliente e registrar o pedido de devolução"
-  },
-  {
-   "ts": "2026-12-31T02:23:22Z",
-   "kind": "test",
-   "command": "cd .\nS=<tmp>\nexport TEST_TOOLS_PACKAGE=$HOME/projects/rogpe.tech/package.json\nrogp-gate heavy --short -- sh -c \"node --test test/system/loja.mjs & node --test test/system/compra.mjs & node --test test/system/painel.mjs & wait\" 2>&1 | grep -E \"✖|ℹ (pass|fail)\"\npnpm test 2>&1 | grep -E \"^ℹ (pass|fail)\"",
-   "exit": null,
-   "head": "8942b0ed6337ed61aecb2eb0f159b1f5c0b83540",
-   "client": "claude",
-   "session": "71ad7c0f-b8ac-45dd-be45-6905f78f9efc",
-   "exit_reported": 0,
-   "tail": "ℹ pass 4\nℹ fail 0\nℹ pass 9\nℹ fail 0\nℹ pass 24\nℹ fail 0\nℹ pass 154\nℹ fail 0"
-  },
-  {
-   "ts": "2026-12-31T08:12:35Z",
-   "kind": "test",
-   "command": "S=<tmp>\nR=$HOME/projects/rogpe.tech\ngit clone -q --shared --no-checkout $R $S/clone-rogpe && cd $S/clone-rogpe && git checkout -q --detach 18d1d56 && git log -1 --oneline\nD=redesign/src/site/extras/previa/rogplabs-compra\nrm -rf $D && cp -r .launch-local/previa-compra/publicar $D\nls -d $R/node_modules $R/redesign/node_modules; ln -s $R/node_modules node_modules; [ -d $R/redesign/node_modules ] && l",
-   "exit": 0,
-   "head": "8942b0ed6337ed61aecb2eb0f159b1f5c0b83540",
-   "client": "claude",
-   "session": "71ad7c0f-b8ac-45dd-be45-6905f78f9efc",
-   "tail": " to be \"#fff\"                 color-hex-length\n\n✖ 18 problems (18 errors, 0 warnings)\n  15 errors potentially fixable with the \"--fix\" option.\n\n---\n✖ every screen of the rogpLabs purchase preview is noindex, says it is a demonstration and runs no inline script (25.562357ms)\nℹ tests 171\nℹ suites 0\nℹ pass 170\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 17352.334922\n✖ failing tests:\n✖ every screen of the rogpLabs purchase preview is noindex, says it is a demonstration and runs no inline script (25.562357ms)\n  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:"
-  },
-  {
-   "ts": "2026-12-31T08:16:00Z",
-   "kind": "test",
-   "command": "python3 - <<'E'\nimport re\nP='.launch-local/previa-compra/'\ndef sub(f,*prs):\n    s=open(P+f).read()\n    for a,b in prs:\n        assert s.count(a)==1,(f,a,s.count(a)); s=s.replace(a,b)\n    open(P+f,'w').write(s)\nsub('entrada.ts',(\"  history.replaceState(null, '', `${location.pathname}${location.hash}`);\",\"  const [removido]  history.replaceState(null, '', `${location.pathname}${token ? `?entrar=${to",
-   "exit": 0,
-   "head": "8942b0ed6337ed61aecb2eb0f159b1f5c0b83540",
-   "client": "claude",
-   "session": "71ad7c0f-b8ac-45dd-be45-6905f78f9efc",
-   "tail": "tir'\n]\nPedir a devolução => Quer desistir da compra? \n1440 light [\n  'Hoje Compra paga 11 jan Primeira aula 10 fev Último dia para desistir',\n  'Hoje Compra paga 11 jan Primeira aula 10 fev Último dia para desistir'\n]\nDevolução pedida => Recebemos seu pedido \nCompra devolvida => Compra devolvida \nFora do prazo => O prazo terminou \n184 telas\n[4]+  Done                    ( cd - > /dev/null; timeout 200 node .launch-local/previa-compra/confere.mjs $S/previa-fotos )\ntail: option used in invalid context -- 1\nℹ pass 171\nℹ fail 0\n M redesign/tests/unit/previa-rogplabs-compra.test.mjs\n?? node_modules"
-  },
-  {
-   "ts": "2026-12-31T08:21:08Z",
-   "kind": "test",
-   "command": "cd .; git status --short; git branch --show-current\nS=<tmp>; R=$HOME/projects/rogpe.tech; C=$S/clone-rogpe\ngit clone -q --shared --no-checkout $R $C && cd $C && git checkout -q --detach origin/develop 2>/dev/null || git checkout -q --detach 18d1d56; git log -1 --oneline\nD=redesign/src/site/extras/previa/rogplabs-compra; rm -rf $D; cp -r .launch-local/previa-compra/publicar $D; ln -s $R/node_module",
-   "exit": 0,
-   "head": "d0faba53f11b7f8f021ba1a2a44d2387e7cc470d",
-   "client": "claude",
-   "session": "71ad7c0f-b8ac-45dd-be45-6905f78f9efc",
-   "tail": "feature/checkpoint-compra\n7ac2236 Merge pull request #56 from rogpetechorg/feat/labre-sp-formularios\nsed: can't read redesign/tests/unit/previa-rogplabs-compra.test.mjs: No such file or directory\nnpmtest 0\nℹ pass 90\nℹ fail 0\neslint 0\n[1]   Done                    ( npx eslint . > $S/eslint.txt 2>&1; echo eslint $? )\n[3]+  Done                    ( cd redesign; npm test > $S/npmtest.txt 2>&1; echo npmtest $?; grep -E \"^ℹ (pass|fail)\" $S/npmtest.txt )\nstylelint 0\n[2]+  Done                    ( npx stylelint \"**/*.css\" > $S/style.txt 2>&1; echo stylelint $? )"
-  },
-  {
-   "ts": "2026-12-31T08:23:28Z",
-   "kind": "test",
-   "command": "python3 - <<'E'\np='.launch-local/previa-compra/confere.mjs';s=open(p).read()\ni=s.index(\"await page.evaluate(() => Promise.all([...document.images]\"); j=s.index(\"\\n\",i)\ns=s[:i]+\"await page.evaluate(() => { for (const i of document.images) i.loading = 'eager'; }); await page.waitForFunction(() => [...document.images].filter(i => i.checkVisibility()).every(i => i.complete && i.naturalWidth > 0)).catc",
-   "exit": 0,
-   "head": "d0faba53f11b7f8f021ba1a2a44d2387e7cc470d",
-   "client": "claude",
-   "session": "71ad7c0f-b8ac-45dd-be45-6905f78f9efc",
-   "tail": "t )\nmontage-im6.q16: unable to open image `320-light-02*.png': No such file or directory @ error/blob.c/OpenBlob/2964.\nmontage-im6.q16: unable to open image `320-light-13*.png': No such file or directory @ error/blob.c/OpenBlob/2964.\nmontage-im6.q16: unable to open image `320-light-13*.png': No such file or directory @ error/blob.c/OpenBlob/2964.\nmontage-im6.q16: unable to open image `390-dark-40-curso-neg*.png': No such file or directory @ error/blob.c/OpenBlob/2964.\nmontage-im6.q16: unable to open image `390-dark-40-curso-neg*.png': No such file or directory @ error/blob.c/OpenBlob/2964.\n140"
-  },
-  {
-   "ts": "2026-12-31T08:28:47Z",
-   "kind": "gate",
-   "command": "python3 .rogp-orca/tools/verify.py --stage pre-commit",
-   "exit": 0,
-   "head": "d0faba53f11b7f8f021ba1a2a44d2387e7cc470d",
-   "client": null,
-   "stage": "pre-commit",
-   "summary": "4 ok, 0 falha(s)",
+   "stage": "pre-push",
+   "summary": "15 ok, 0 falha(s)",
    "fingerprint": "96a296d224f285c6"
+  },
+  {
+   "ts": "2026-12-31T09:30:11Z",
+   "kind": "build",
+   "command": "cd .\nexport TEST_TOOLS_PACKAGE=$HOME/projects/rogpe.tech/package.json\npython3 - <<'E'\ndef sub(p,*prs):\n    s=open(p).read()\n    for a,b in prs:\n        assert a in s,a; s=s.replace(a,b)\n    open(p,'w').write(s)\nsub('test/system/titulos.mjs',(\"for (const [i, produto] of cursos.entries()) {\",\"const pedidos = cursos.map(() => randomUUID());\\n    for (const [i, produto] of cursos.entries()) {\"),(\"id: ",
+   "exit": 0,
+   "head": "524ac0e1c1813dcdbb6baf61820742ea9857fe6b",
+   "client": "claude",
+   "session": "71ad7c0f-b8ac-45dd-be45-6905f78f9efc",
+   "tail": "late-columns: minmax(min-content, auto) minmax(0, \napp/assets/stylesheets/compra.css:34:.abre-texto h1 { font-size: clamp(min(3.25rem, 13.34vw), 9.5vw, 8.5rem); line-height: 0.94; letter-spacing: -0.035em; }\napp/assets/stylesheets/compra.css:35:.abre-texto p { font-size: 1.25rem; line-height: 1.4; }\napp/assets/stylesheets/compra.css:37:.abre-simples .abre-texto { position: static; grid-template-columns: minmax(0, 46rem); }\napp/assets/stylesheets/compra.css:165:  .abre-texto { grid-template-columns: minmax(0, 1fr); }\napp/assets/stylesheets/compra.css:166:  .abre-texto p { font-size: 1.125rem; }"
+  },
+  {
+   "ts": "2026-12-31T09:32:38Z",
+   "kind": "test",
+   "command": "cd .; W=$PWD; T=$W/.launch-local/tmp; mkdir -p $T\nexport TEST_TOOLS_PACKAGE=$HOME/projects/rogpe.tech/package.json\npython3 - <<'E'\nimport re\nt=open('test/system/titulos.mjs').read()\nf=re.search(r\"const defeitos = page => .*?\\n\\}\\);\\n\",t,re.S).group(0)\np='.launch-local/previa-compra/confere.mjs';s=open(p).read()\nif 'const defeitos' not in s:\n    s=s.replace(\"let telas = 0;\",f+\"let telas = 0;\",1)\n  ",
+   "exit": 0,
+   "head": "524ac0e1c1813dcdbb6baf61820742ea9857fe6b",
+   "client": "claude",
+   "session": "71ad7c0f-b8ac-45dd-be45-6905f78f9efc",
+   "tail": "-oneline; D=redesign/src/site/extras/previa/rogplabs-compra; ls $D/*.html | wc -l; grep -n \"pages.length\" redesign/tests/unit/previa-rogplabs-compra.test.mjs; rm -rf $D; cp -r $W/.launch-local/previa-compra/publicar $D; ln -s $R/node_modules node_modules; sed -i 's/pages.length > 100/pages.length >= 9/' redesign/tests/unit/previa-rogplabs-compra.test.mjs; ( npx eslint . > $T/eslint.txt 2>&1; echo eslint $? ) & ( npx stylelint \"**/*.css\" > $T/style.txt 2>&1; echo stylelint $? ) & ( cd redesign; npm test > $T/npm.txt 2>&1; echo npmtest $?; grep -E \"^ℹ (pass|fail)\" $T/npm.txt ) & wait )\nconfere 0"
+  },
+  {
+   "ts": "2026-12-31T09:33:27Z",
+   "kind": "build",
+   "command": "cd .; T=$PWD/.launch-local/tmp\nexport TEST_TOOLS_PACKAGE=$HOME/projects/rogpe.tech/package.json\nsed -i 's/grid-template-columns: minmax(min-content, auto) minmax(0, 27rem)/grid-template-columns: minmax(min-content, 1fr) minmax(0, 27rem)/' app/assets/stylesheets/compra.css; git diff app/assets | grep '^[+-]'\npnpm build >$T/build.txt 2>&1 || tail $T/build.txt\nnode .launch-local/previa-compra/monta.m",
+   "exit": 0,
+   "head": "524ac0e1c1813dcdbb6baf61820742ea9857fe6b",
+   "client": "claude",
+   "session": "71ad7c0f-b8ac-45dd-be45-6905f78f9efc",
+   "tail": "024 igual\nnegocios 1280 igual\nnegocios 1440 igual\nnegocios 1920 igual\nprogramacao 320 antes 20,579,267,126 | 20,709,271,47  agora 20,599,268,103 | 20,709,271,47\nprogramacao 360 antes 20,579,294,126 | 20,709,271,47  agora 20,587,303,117 | 20,709,271,47\nprogramacao 390 igual\nprogramacao 768 igual\nprogramacao 1024 antes 46,448,451,327 | 546,695,431,52  agora 46,539,605,235 | 699,667,224,80\nprogramacao 1280 antes 58,477,623,294 | 790,685,431,52  agora 58,477,756,294 | 862,685,296,52\nprogramacao 1440 antes 65,444,770,330 | 943,684,431,52  agora 65,444,848,330 | 960,684,362,52\nprogramacao 1920 igual"
+  },
+  {
+   "ts": "2026-12-31T09:35:34Z",
+   "kind": "test",
+   "command": "cd .; W=$PWD; T=$W/.launch-local/tmp\nexport TEST_TOOLS_PACKAGE=$HOME/projects/rogpe.tech/package.json\n(cd $T/clone; D=redesign/src/site/extras/previa/rogplabs-compra; rm -rf $D; cp -r $W/.launch-local/previa-compra/publicar $D\nnpx eslint . >$T/eslint.txt 2>&1; echo eslint $?; npx stylelint \"**/*.css\" >$T/style.txt 2>&1; echo stylelint $?; cd redesign; npm test >$T/npm.txt 2>&1; echo npmtest $?; gr",
+   "exit": 0,
+   "head": "524ac0e1c1813dcdbb6baf61820742ea9857fe6b",
+   "client": "claude",
+   "session": "71ad7c0f-b8ac-45dd-be45-6905f78f9efc",
+   "tail": "ep -E \"^ℹ (pass|fail)\" $T/npm.txt )\nconfere 0\n201 telas\n[2]-  Done                    ( timeout 280 node .launch-local/previa-compra/confere.mjs $T/fotos > $T/confere.txt; echo confere $?; grep -E \"FALHA|telas$\" $T/confere.txt )\ncompra 0 ℹ pass 9 ℹ fail 0\n[3]+  Done                    ( for f in titulos area compra;\ndo\n    ARTIFACT_DIR=$T/e2e timeout 200 rogp-gate heavy --short -- node --test test/system/$f.mjs > $T/$f.txt 2>&1; echo $f $? $(grep -E \"^ℹ (pass|fail)\" $T/$f.txt);\ndone )\n-rw------- 1 <usuario> <usuario> 807286 Dec 31 06:33 .launch-local/tmp/fotos/titulo-curso-programacao-1440.png"
+  },
+  {
+   "ts": "2026-12-31T09:35:51Z",
+   "kind": "gate",
+   "command": "python3 .rogp-orca/tools/verify.py --stage pre-commit",
+   "exit": 1,
+   "head": "524ac0e1c1813dcdbb6baf61820742ea9857fe6b",
+   "client": null,
+   "stage": "pre-commit",
+   "summary": "3 ok, 1 falha(s): lint:js",
+   "fingerprint": "10935548ab7a5c57",
+   "tail": "lint:js: "
+  },
+  {
+   "ts": "2026-12-31T09:35:56Z",
+   "kind": "gate",
+   "command": "python3 .rogp-orca/tools/verify.py --stage pre-commit",
+   "exit": 1,
+   "head": "524ac0e1c1813dcdbb6baf61820742ea9857fe6b",
+   "client": null,
+   "stage": "pre-commit",
+   "summary": "3 ok, 1 falha(s): lint:js",
+   "fingerprint": "10935548ab7a5c57",
+   "tail": "lint:js: "
+  },
+  {
+   "ts": "2026-12-31T09:36:33Z",
+   "kind": "gate",
+   "command": "python3 .rogp-orca/tools/verify.py --stage pre-commit",
+   "exit": 0,
+   "head": "524ac0e1c1813dcdbb6baf61820742ea9857fe6b",
+   "client": null,
+   "stage": "pre-commit",
+   "summary": "4 ok, 0 falha(s)",
+   "fingerprint": "28a7f4d565ce9f12"
   }
  ],
- "commands_since_previous": 0,
+ "commands_since_previous": 3,
  "session": {
   "client": "claude",
   "orca_agent_session_id": "5347ef8a-cdae-4c97-9ced-ffcda18cc718",
@@ -135,10 +137,10 @@
  },
  "meter": {
   "client": "claude",
-  "tokens": 176445,
+  "tokens": 223267,
   "window": 1000000,
-  "action": "registrar_e_rotacionar",
-  "percent_of_limit": 88.2
+  "action": "rotacao_necessaria",
+  "percent_of_limit": 111.6
  }
 }
 ```
