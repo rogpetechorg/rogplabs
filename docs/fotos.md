@@ -1,7 +1,7 @@
 # Origem das fotos
 
 Conferido em 30/12/2026. Toda foto nova entra aqui com autor, página de origem e licença antes de ir ao ar. As medidas ficam em
-`app/helpers/fotos.ts`.
+`app/helpers/fotos.ts`. O navegador guarda cada foto por um dia: para trocar uma, use outro nome de arquivo.
 
 ## Banco de imagens
 

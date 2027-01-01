@@ -28,9 +28,10 @@ const postJson = (url: string, body: unknown) => fetch(url, { method: 'POST', he
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
   const node = Object.assign(document.createElement(tag), props); node.append(...children); return node;
 }
-function imagem(nome: Foto, alt: string, sizes: string, pos?: string) {
+// A foto do primeiro curso é a maior da tela: vem antes das outras, que esperam a rolagem chegar perto.
+function imagem(nome: Foto, alt: string, sizes: string, pos?: string, prioridade = false) {
   const { src, srcset, width, height } = foto(nome);
-  const img = el('img', { alt, sizes, width, height, decoding: 'async' });
+  const img = el('img', { alt, sizes, width, height, decoding: 'async', ...(prioridade ? { fetchPriority: 'high' } : { loading: 'lazy' }) });
   img.srcset = srcset; img.src = src; if (pos) img.style.objectPosition = pos;
   return img;
 }
@@ -74,7 +75,7 @@ export function mountArea(root: HTMLElement) {
     return lista;
   }
 
-  function cartao(recurso: Recurso, compra?: Compra) {
+  function cartao(recurso: Recurso, compra?: Compra, primeiro = false) {
     const curso = cursos[recurso.id], { conteudo, inicio } = recurso;
     const falta = inicio ? diasAte(inicio) : 0;
     const texto = el('div', { className: 'meu-texto' }, el('h2', {}, recurso.titulo));
@@ -91,7 +92,7 @@ export function mountArea(root: HTMLElement) {
     } else texto.append(el('p', {}, inicio ? 'A turma começou. A primeira aula aparece aqui assim que for liberada.' : 'O conteúdo está em preparação e aparece aqui quando abrir.'));
     const linha = datas(recurso, compra); if (linha) texto.append(linha);
     const box = el('section', { className: 'meu' }); box.dataset.cartao = recurso.id;
-    if (curso) box.append(el('figure', {}, imagem(curso.foto, curso.alt, '(max-width: 56rem) 100vw, 52vw', curso.pos)));
+    if (curso) box.append(el('figure', {}, imagem(curso.foto, curso.alt, '(max-width: 56rem) 100vw, 52vw', curso.pos, primeiro)));
     box.append(texto); return box;
   }
 
@@ -124,7 +125,7 @@ export function mountArea(root: HTMLElement) {
     q('[data-ola]').textContent = data.nome ? `Oi, ${data.nome}` : 'Sua área';
     q('[data-escopo]').hidden = data.escopo === 'conta';
     const compraDe = (id: string) => data.compras.find((compra) => compra.produto === id && compra.estado === 'pago');
-    q('[data-cartoes]').replaceChildren(...data.produtos.map((recurso) => cartao(recurso, compraDe(recurso.id))));
+    q('[data-cartoes]').replaceChildren(...data.produtos.map((recurso, i) => cartao(recurso, compraDe(recurso.id), i === 0)));
     q('[data-compras-bloco]').hidden = !data.compras.length;
     q('#compras-titulo').textContent = data.compras.length > 1 ? 'Suas compras' : 'Sua compra';
     q('[data-compras]').replaceChildren(...data.compras.flatMap((compra) => data.compras.length > 1 || !data.produtos.length ? [el('h3', {}, compra.titulo), linhasDaCompra(compra)] : [linhasDaCompra(compra)]));
