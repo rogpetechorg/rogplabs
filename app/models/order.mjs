@@ -31,24 +31,26 @@ export function validateBuyer(input, { free }) {
 // O QR Code pode valer por meses além da cobrança. O comprador vê o vencimento do pedido, nunca a validade do código.
 const publicPix = ({ pix, dueDate }) => pix && { copiaECola: pix.copiaECola, imagem: pix.imagem, vence: dueDate };
 
+// As três formas abaixo recebem o produto atual: o prazo para desistir acompanha a turma adiada.
+
 // O que o navegador do comprador pode ver do pedido. A página de cobrança do Asaas é só para cartão.
-export const publicOrder = order => ({
+export const publicOrder = (order, product) => ({
   pedido: order.id, produto: order.produto, estado: order.estado, metodo: order.metodo, valor: order.valor,
   invoiceUrl: order.metodo === 'pix' ? undefined : order.invoiceUrl, pix: order.estado === 'aguardando' ? publicPix(order) : undefined,
   ...(order.emissor === 'payments' && order.estado === 'processando' &&
     !order.chargeAttempted && { repetir: true }),
   // Cancelado sem nenhum valor recebido ou devolvido: só assim a tela pode dizer que nada foi cobrado.
   ...(order.estado === 'cancelado' && order.paymentStatus === 'canceled' && !order.paidAt && !order.refundedCents && !order.paymentReview && { semPagamento: true }),
-  ...(order.estado === 'pago' && { desistenciaAte: withdrawalDeadline(order) }),
+  ...(order.estado === 'pago' && { desistenciaAte: withdrawalDeadline(order, product) }),
   ...(['prazo_sem_cobranca', 'teste_fechado', 'documento_recusado'].includes(order.paymentIssue) && { semCobranca: true }),
   ...(order.paymentIssue === 'teste_fechado' && { testeFechado: true }),
 });
 
 // Compra na área do cliente. O motivo da devolução fica só com a administração.
-export const customerOrder = order => ({
+export const customerOrder = (order, product) => ({
   pedido: order.id, produto: order.produto, titulo: order.titulo, valor: order.valor, metodo: order.metodo, estado: order.estado, pagoEm: order.paidAt,
-  desistenciaAte: withdrawalDeadline(order), regraDesistencia: withdrawalText(order.desistencia), podeDevolver: canWithdraw(order), devolucaoPedidaEm: order.devolucaoPedida?.em,
+  desistenciaAte: withdrawalDeadline(order, product), regraDesistencia: withdrawalText(order.desistencia), podeDevolver: canWithdraw(order, product), devolucaoPedidaEm: order.devolucaoPedida?.em,
 });
 
 // O que a administração vê (sem segredo nem documento).
-export const adminOrder = ({ secretHash, cpfCnpj, pix, invoiceUrl, customerRef, customerAccountRef, paymentEventId, paymentIdentity, paymentAttempt, ...order }) => ({ ...order, desistenciaAte: withdrawalDeadline(order) });
+export const adminOrder = ({ secretHash, cpfCnpj, pix, invoiceUrl, customerRef, customerAccountRef, paymentEventId, paymentIdentity, paymentAttempt, ...order }, product) => ({ ...order, desistenciaAte: withdrawalDeadline(order, product) });

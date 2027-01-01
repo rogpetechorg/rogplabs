@@ -6,9 +6,9 @@ const dia = value => new Date(value).toLocaleDateString('pt-BR', { timeZone: 'Am
 const diaLongo = day => new Date(`${day}T12:00:00-03:00`).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'long' });
 const reais = centavos => (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 // Linha do e-mail da compra. Recurso gratuito não tem devolução.
-const prazo = order => order.valor > 0 && order.paidAt ? `Último dia para desistir: ${diaLongo(withdrawalDeadline(order))}. ${withdrawalText(order.desistencia)}` : undefined;
+const prazo = (order, product) => order.valor > 0 && order.paidAt ? `Último dia para desistir: ${diaLongo(withdrawalDeadline(order, product))}. ${withdrawalText(order.desistencia)}` : undefined;
 
-export default ({ store, access, refundMailer, alertMailer, locked }) => ({
+export default ({ store, products, access, refundMailer, alertMailer, locked }) => ({
   async entrega(id) {
     return locked(`order:${id}`, async () => {
       const order = await store.get('orders', id);
@@ -17,9 +17,10 @@ export default ({ store, access, refundMailer, alertMailer, locked }) => ({
       if (['estornado', 'cancelado'].includes(order.estado)) return true;
       if (order.paymentSuspended) return 'aguardar';
       if (!access.canEmail) return 'ignorar';
+      const desistencia = prazo(order, await products.get(order.produto));
       await store.save('orders', { ...order, mailDelivery: 'enviando' });
       let sent;
-      try { sent = await access.sendLink(order.email, { titulo: order.titulo, desistencia: prazo(order), conservative: true }); } catch {
+      try { sent = await access.sendLink(order.email, { titulo: order.titulo, desistencia, conservative: true }); } catch {
         await store.save('orders', { ...order, mailDelivery: 'revisao' });
         throw new Error('entrega_incerta_revisao');
       }
@@ -52,8 +53,9 @@ export default ({ store, access, refundMailer, alertMailer, locked }) => ({
       const order = await store.get('orders', id);
       if (order?.devolucaoPedida?.avisadaEm) return true;
       if (!order?.devolucaoPedida || !alertMailer) return 'insistir';
+      const limite = withdrawalDeadline(order, await products.get(order.produto));
       const sent = await alertMailer.send(EQUIPE, {
-        pedido: order.id, valor: reais(order.valor), pedidoEm: dia(order.devolucaoPedida.em), prazo: dia(`${withdrawalDeadline(order)}T12:00:00-03:00`), regra: withdrawalText(order.desistencia),
+        pedido: order.id, valor: reais(order.valor), pedidoEm: dia(order.devolucaoPedida.em), prazo: dia(`${limite}T12:00:00-03:00`), regra: withdrawalText(order.desistencia),
       }).catch(() => false);
       if (!sent) return 'insistir';
       await store.save('orders', { ...order, devolucaoPedida: { ...order.devolucaoPedida, avisadaEm: new Date().toISOString() } });

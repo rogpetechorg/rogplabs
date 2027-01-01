@@ -59,7 +59,7 @@ export default ({ config, store, products, orders, grants, access, asaas, paymen
         }
         const result = await paymentOrders.issue(order, buyer);
         if (result.order.paymentIssue === 'documento_recusado') return json(422, { error: 'documento_recusado', campos: { cpfCnpj: 'Este CPF ou CNPJ foi recusado e nada foi cobrado. Confira o número e tente de novo' } });
-        return json(result.status, { ...publicOrder(result.order), segredo: secret, ...(result.wait && { aguardar: result.wait }) });
+        return json(result.status, { ...publicOrder(result.order, await products.get(result.order.produto)), segredo: secret, ...(result.wait && { aguardar: result.wait }) });
       }
       await store.create('orders', order);
       try {
@@ -68,7 +68,7 @@ export default ({ config, store, products, orders, grants, access, asaas, paymen
         Object.assign(order, { asaasPaymentId: payment.id, invoiceUrl: payment.invoiceUrl, estado: 'aguardando' });
         if (buyer.metodo === 'pix') { const pix = await asaas.pix(payment.id); order.pix = { copiaECola: pix.payload, imagem: pix.encodedImage }; }
         await store.save('orders', order);
-        return json(201, { ...publicOrder(order), segredo: secret });
+        return json(201, { ...publicOrder(order, product), segredo: secret });
       } catch (error) {
         await store.save('orders', { ...order, estado: 'falhou', erro: error.detail || error.message });
         return json(502, { error: 'pagamento_falhou' });
@@ -88,6 +88,6 @@ export default ({ config, store, products, orders, grants, access, asaas, paymen
       const current = access.customer(req);
       if (current?.k !== 'conta' || current.e !== order.email) headers['set-cookie'] = access.issue('pedido', { e: order.email, r: [order.produto] });
     }
-    return json(200, publicOrder(order), headers);
+    return json(200, publicOrder(order, await products.get(order.produto)), headers);
   },
 });

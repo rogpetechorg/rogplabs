@@ -46,7 +46,7 @@ export default ({ products, grants, access, audit, store, outbox, locked }) => {
         });
       }
       const compras = await purchases(session);
-      return json(200, { email: maskEmail(session.e), nome: compras[0]?.nome?.trim().split(/\s+/)[0] || null, escopo: session.k, produtos, compras: compras.map(customerOrder) });
+      return json(200, { email: maskEmail(session.e), nome: compras[0]?.nome?.trim().split(/\s+/)[0] || null, escopo: session.k, produtos, compras: await Promise.all(compras.map(async order => customerOrder(order, await products.get(order.produto)))) });
     },
 
     async file({ req, res, params, json }) {
@@ -70,13 +70,14 @@ export default ({ products, grants, access, audit, store, outbox, locked }) => {
       return locked(`order:${id}`, async () => {
         const order = id && await store.get('orders', id);
         if (!order || !sees(session, order)) return json(404, { error: 'not_found' });
-        if (order.devolucaoPedida) return json(200, customerOrder(order));
-        if (!canWithdraw(order)) return json(409, { error: 'fora_do_prazo' });
+        const product = await products.get(order.produto);
+        if (order.devolucaoPedida) return json(200, customerOrder(order, product));
+        if (!canWithdraw(order, product)) return json(409, { error: 'fora_do_prazo' });
         // O aviso entra na fila antes: se a loja parar entre os dois, a pessoa tenta de novo e nada se perde.
         await outbox.enqueue('payments.devolucao', order.id);
         const updated = { ...order, devolucaoPedida: { em: new Date().toISOString(), ...(motivo && { motivo }) } };
         await store.save('orders', updated);
-        return json(201, customerOrder(updated));
+        return json(201, customerOrder(updated, product));
       });
     },
 

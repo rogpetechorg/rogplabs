@@ -138,6 +138,18 @@ describe('área do cliente', { concurrency: 4 }, () => {
     });
   }
 
+  for (const [w, h] of larguras) for (const [caso, dias] of [['adiada', 70], ['antecipada', 3]]) {
+    it(`${w} px: turma ${caso} depois da compra, com a aula e o prazo na mesma conta`, async t => {
+      const comprada = mais(hoje(), 12), atual = mais(hoje(), dias), fim = mais([comprada, atual].sort()[1], 30);
+      const s = await conta(t, w, h, { guia: false, inicio: atual, compras: [{ desistencia: { dias: 30, contaDe: 'inicio', inicio: comprada } }] }), { page } = s;
+      await s.ir(); await page.locator('.meu .datas').waitFor();
+      assert.deepEqual(await page.locator('.meu .datas time').evaluateAll(itens => itens.map(item => item.dateTime)), [hoje(), atual, fim]); await s.tela(`turma-${caso}`);
+      await page.getByRole('link', { name: 'Pedir devolução' }).click(); await page.getByRole('heading', { name: 'Quer desistir da compra?' }).waitFor();
+      assert.equal(await page.locator('[data-devolucao=pedir] [data-prazo]').textContent(), new Date(`${fim}T12:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC', dateStyle: 'long' })); await s.tela(`devolucao-turma-${caso}`);
+      assert.deepEqual(s.errors, []);
+    });
+  }
+
   it('sem JavaScript, a página diz como pedir ajuda', async t => {
     const { origin, page } = await abrir(t, { contexto: { javaScriptEnabled: false } });
     await page.goto(`${origin}/acesso/`); assert.ok(await page.getByRole('heading', { name: 'Ligue o JavaScript para entrar' }).isVisible());

@@ -135,3 +135,23 @@ test('um campo desconhecido no pedido sobrevive a pagamento, estorno e e-mails, 
   assert.equal(lista.status, 200); assert.deepEqual((await lista.json()).pedidos[0].campoFuturo, futuro);
   assert.equal((await s.order()).estado, 'estornado');
 });
+
+// A turma muda de data depois da compra: o mesmo dia na área do cliente, no pedido de devolução, no aviso à equipe e na administração.
+const dias = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10), mais30 = dia => new Date(Date.parse(dia) + 30 * 86400000).toISOString().slice(0, 10);
+const comprada = dias(-32); // turma da compra: começou há 32 dias, então o prazo original já terminou
+for (const [caso, atual, aberto] of [['adiada', dias(20), true], ['antecipada', dias(-50), false], ['com a data apagada', null, false]]) {
+  test(`turma ${caso} depois da compra`, async t => {
+    const s = await loja(t, { pedido: { paidAt: horas(-24 * 60), desistencia: { dias: 30, contaDe: 'inicio', inicio: comprada } } });
+    const { versao, criadoEm, atualizadoEm, publicadoEm, estado, arquivosEnviados, ...produto } = await (await s.lab.admin('GET', '/produtos/kit-teste')).json();
+    assert.equal((await s.lab.admin('PUT', '/produtos/kit-teste', { ...produto, prevenda: atual && { inicio: atual } })).status, 200);
+    const fim = mais30(aberto ? atual : comprada), gravado = (await s.order()).desistencia;
+    const linha = async () => (await (await s.lab.admin('GET', '/pedidos')).json()).pedidos[0].desistenciaAte;
+    const conta = await s.eu(); assert.deepEqual([conta.compras[0].desistenciaAte, conta.compras[0].podeDevolver, await linha()], [fim, aberto, fim]);
+    const pedido = await s.pedir(); assert.equal(pedido.http, aberto ? 201 : 409);
+    if (aberto) {
+      assert.equal(pedido.desistenciaAte, fim); assert.equal((await s.pedir()).desistenciaAte, fim);
+      await until(async () => (await s.order()).devolucaoPedida.avisadaEm); assert.equal(s.enviados[0].data.prazo, fim.split('-').reverse().join('/'));
+    } else assert.deepEqual([await s.jobs(), s.enviados.length], [[], 0]);
+    assert.deepEqual((await s.order()).desistencia, gravado, 'o pedido não é regravado');
+  });
+}
