@@ -33,6 +33,12 @@ async function abrir(t) {
 const espera = async (check, message) => { for (let i = 0; i < 100; i++) { if (await check()) return; await new Promise(done => setTimeout(done, 50)); } assert.fail(message); };
 // O envio com keepalive pode deixar o "networkidle" do Playwright esperando à toa: olha os eventos gravados até pararem.
 const eventos = async lab => { let last = -1; for (;;) { const { length } = await lab.app.storage.all('events'); if (length === last) return length; last = length; await new Promise(done => setTimeout(done, 700)); } };
+// A resposta de salvar fica junto do botão, inteira na tela, com o foco e numa região que o leitor de tela anuncia. O aviso do topo se cala.
+async function respondeu(page, texto, erro) {
+  await page.waitForFunction(esperado => document.querySelector('[data-salvar-resposta]').textContent.includes(esperado), texto);
+  const r = await page.locator('[data-salvar-resposta]').evaluate(el => { const a = el.getBoundingClientRect(), b = document.querySelector('[data-salvar]').getBoundingClientRect(); return { foco: document.activeElement === el, papel: el.getAttribute('role'), inteira: a.top >= 0 && a.bottom <= innerHeight && a.left >= 0 && a.right <= innerWidth, perto: a.top - b.bottom < 40, erro: el.classList.contains('erro'), topo: document.querySelector('[data-status]').textContent }; });
+  assert.deepEqual(r, { foco: true, papel: 'status', inteira: true, perto: true, erro: erro ?? r.erro, topo: '' }, texto);
+}
 const medida = async context => (await context.cookies()).find(item => item.name === 'rogplabs_medida')?.value;
 async function inscrever(page, email) {
   const form = page.locator('[data-waitlist-form]');
@@ -100,8 +106,8 @@ it('administração: quadro das versões, ações de produto e chave avisam e at
   await row.getByRole('button', { name: 'Publicar' }).click(); await says('Publicado: kit-teste'); await state('publicado');
   await row.getByRole('button', { name: 'Editar' }).click(); await says('Editando kit-teste');
   const editor = page.locator('[data-editor]'), rename = async id => editor.fill(JSON.stringify({ ...JSON.parse(await editor.inputValue()), id }));
-  await rename('kit-copia'); await page.getByRole('button', { name: 'Salvar produto' }).click(); await says('Salvo: kit-copia, versão 1');
-  await rename('aula-livre'); await page.getByRole('button', { name: 'Salvar produto' }).click(); await says('Já existe um produto com o id aula-livre');
+  await rename('kit-copia'); await page.getByRole('button', { name: 'Salvar produto' }).click(); await respondeu(page, 'Salvo: kit-copia, versão 1');
+  await rename('aula-livre'); await page.getByRole('button', { name: 'Salvar produto' }).click(); await respondeu(page, 'Já existe um produto com o id aula-livre');
   assert.equal((await (await lab.admin('GET', '/produtos/aula-livre')).json()).titulo, 'Aula livre');
   await page.locator('[data-produtos] tr', { hasText: 'kit-copia' }).getByRole('button', { name: 'Apagar' }).click(); await says('Apagado: kit-copia');
   assert.equal(await page.locator('[data-produtos] tr', { hasText: 'kit-copia' }).count(), 0);
@@ -122,9 +128,11 @@ it('painel: a segunda turma é recusada com a saída escrita na tela, e o adiame
   const says = text => page.waitForFunction(expected => document.querySelector('[data-status]').textContent.includes(expected), text);
   await page.getByRole('button', { name: 'Produtos', exact: true }).click(); await page.locator('[data-produtos] tr', { hasText: id }).getByRole('button', { name: 'Editar' }).click(); await says(`Editando ${id}`);
   const editor = page.locator('[data-editor]'), salvar = async extra => { await editor.fill(JSON.stringify({ ...JSON.parse(await editor.inputValue()), ...extra }, null, 2)); await page.getByRole('button', { name: 'Salvar produto' }).click(); };
-  await salvar({ prevenda: { inicio: para } }); await says('Turma nova é produto novo'); await says(`"confirmarAdiamento": "${para}"`);
+  await salvar({ prevenda: { inicio: para } }); await respondeu(page, 'Turma nova é produto novo', true); await respondeu(page, `"confirmarAdiamento": "${para}"`, true);
   if (process.env.ARTIFACT_DIR) await page.screenshot({ path: join(process.env.ARTIFACT_DIR, 'admin-segunda-turma-390.png') });
-  await salvar({ confirmarAdiamento: para }); await says(`Salvo: ${id}, versão 2`);
+  await salvar({ confirmarAdiamento: para }); await respondeu(page, `Salvo: ${id}, versão 2`, false);
+  await editor.fill('{'); await page.getByRole('button', { name: 'Salvar produto' }).click(); await respondeu(page, 'JSON inválido no editor', true);
+  await page.locator('[data-produtos] tr', { hasText: id }).getByRole('button', { name: 'Editar' }).click(); await says(`Editando ${id}`); assert.equal(await page.locator('[data-salvar-resposta]').textContent(), '');
   await page.getByRole('button', { name: 'Auditoria' }).click(); await page.locator('[data-auditoria] tr', { hasText: 'produto.adiar_turma' }).waitFor();
   assert.deepEqual(lab.errors, []);
 });

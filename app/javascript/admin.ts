@@ -12,6 +12,10 @@ class ApiError extends Error {
 const permissions = new Set<string>();
 const status = $('[data-status]');
 const say = (text: string, erro = false) => { status.textContent = text; status.classList.toggle('erro', erro); };
+// Resposta de salvar: fica junto do botão e recebe o foco, porque o aviso do topo sai da vista no celular. O do topo se cala, para não anunciar duas vezes.
+const resposta = $('[data-salvar-resposta]');
+const limpaResposta = () => { resposta.textContent = ''; resposta.classList.remove('erro'); };
+const responde = (text: string, erro = false) => { say(''); resposta.textContent = text; resposta.classList.toggle('erro', erro); resposta.focus(); };
 const brl = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const cell = (row: HTMLTableRowElement, value: unknown) => { const td = row.insertCell(); td.textContent = String(value ?? ''); return td; };
 
@@ -23,10 +27,11 @@ async function api(method: string, path: string, body?: unknown) {
   return data as Json;
 }
 const flatten = (value: unknown): string[] => typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.entries(value).flatMap(([k, v]) => flatten(v).map((m) => /^[a-z_]+$/.test(k) && !k.includes('_') ? m : `${k}: ${m}`)) : [];
-const explain = (error: unknown) => {
+const reason = (error: unknown) => {
   const data = error instanceof ApiError ? error.data : {};
-  say(flatten(data.campos ?? data.produtos ?? data.motivo).join(' · ') || `Não foi possível concluir (${error instanceof Error ? error.message : 'erro'})`, true);
+  return flatten(data.campos ?? data.produtos ?? data.motivo).join(' · ') || `Não foi possível concluir (${error instanceof Error ? error.message : 'erro'})`;
 };
+const explain = (error: unknown) => say(reason(error), true);
 
 function show(view: 'entrar' | 'painel') { for (const el of document.querySelectorAll<HTMLElement>('[data-view]')) el.hidden = el.dataset.view !== view; }
 
@@ -60,7 +65,7 @@ async function produtos() {
     const change = (label: string, done: string, run: () => Promise<unknown>) => button(label, async () => { await run(); await produtos(); say(`${done}: ${p.id}`); });
     if (permissions.has('produtos:escrever')) button('Editar', async () => {
       const full = await api('GET', `/produtos/${p.id}`); const { versao, criadoEm, atualizadoEm, publicadoEm, ultimoInicio, estado, arquivosEnviados, ...editable } = full;
-      const editor = $<HTMLTextAreaElement>('[data-editor]'); editor.value = JSON.stringify(editable, null, 2); editor.dataset.versao = versao; editor.dataset.id = p.id;
+      const editor = $<HTMLTextAreaElement>('[data-editor]'); editor.value = JSON.stringify(editable, null, 2); editor.dataset.versao = versao; editor.dataset.id = p.id; limpaResposta();
       say(`Editando ${p.id} (versão ${versao}). Arquivos enviados: ${arquivosEnviados.join(', ') || 'nenhum'}`);
     });
     if (permissions.has('produtos:publicar')) {
@@ -101,18 +106,19 @@ for (const tab of document.querySelectorAll<HTMLButtonElement>('[data-tab]')) ta
 });
 
 $('[data-salvar]').addEventListener('click', async () => {
+  limpaResposta();
   const editor = $<HTMLTextAreaElement>('[data-editor]');
-  let product: Json; try { product = JSON.parse(editor.value); } catch { return say('JSON inválido no editor', true); }
+  let product: Json; try { product = JSON.parse(editor.value); } catch { return responde('JSON inválido no editor', true); }
   // A versão só vale para o produto aberto em Editar. Trocar o id cria outro produto: 0 pede que ele ainda não exista.
   const renamed = Boolean(editor.dataset.versao) && editor.dataset.id !== product.id;
   const expected = renamed ? '0' : editor.dataset.versao;
   try {
     const response = await fetch(`/api/admin/produtos/${encodeURIComponent(product.id)}`, { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(expected ? { 'if-match': expected } : {}) }, body: JSON.stringify(product) });
     const data = await response.json();
-    if (renamed && response.status === 409) return say(`Já existe um produto com o id ${product.id}. Abra-o em Editar para alterar`, true);
+    if (renamed && response.status === 409) return responde(`Já existe um produto com o id ${product.id}. Abra-o em Editar para alterar`, true);
     if (!response.ok) throw new ApiError(data.error, data);
-    editor.dataset.versao = data.versao; editor.dataset.id = data.id; await produtos(); say(`Salvo: ${data.id}, versão ${data.versao}`);
-  } catch (error) { explain(error); }
+    editor.dataset.versao = data.versao; editor.dataset.id = data.id; await produtos(); responde(`Salvo: ${data.id}, versão ${data.versao}`);
+  } catch (error) { responde(reason(error), true); }
 });
 $<HTMLInputElement>('[data-upload]').addEventListener('change', async (event) => {
   const file = (event.target as HTMLInputElement).files?.[0]; if (!file) return;
