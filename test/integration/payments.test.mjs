@@ -732,6 +732,9 @@ test('o pedido guarda a regra de desistência da compra, e a administração vê
   assert.equal((await pix.show()).desistenciaAte, desistenciaAte);
   // A entrega do e-mail também grava no pedido: espera ela terminar para não perder a mudança abaixo.
   for (let i = 0; i < 200 && (await pix.order()).mailDelivery !== 'enviado'; i++) await new Promise(r => setTimeout(r, 20));
+  // O e-mail da compra traz o último dia e a regra; o link pedido depois, na tela de entrada, não.
+  const fim = new Date(`${desistenciaAte}T12:00:00-03:00`).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'long' });
+  assert.equal(pix.lab.asaas.mails.at(-1).data.desistencia, `Último dia para desistir: ${fim}. Dá para desistir em até 7 dias depois do pagamento. Devolvemos o valor inteiro.`);
   await pix.lab.app.storage.save('orders', { ...await pix.order(), desistencia: { dias: 30, contaDe: 'inicio', inicio: '2099-01-11' } });
   assert.equal((await row()).desistenciaAte, '2099-02-10');
 });

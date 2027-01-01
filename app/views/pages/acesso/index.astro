@@ -119,6 +119,7 @@ const zap = whatsappUrl('ajuda na área do cliente');
       <section data-devolucao="pedir">
         <h1 tabindex="-1">Quer desistir da compra?</h1>
         <p class="lead">Você pode pedir a devolução de <span data-valor></span> até <strong data-prazo></strong>.</p>
+        <p data-regra></p>
         <p>Nossa equipe faz a devolução. Depois dela, o acesso a <span data-titulo></span> é encerrado.</p>
         <form data-devolucao-form>
           <div class="field">
@@ -144,6 +145,7 @@ const zap = whatsappUrl('ajuda na área do cliente');
       <section data-devolucao="fora" hidden>
         <h1 tabindex="-1">O prazo terminou</h1>
         <p class="lead">Dava para desistir até <strong data-prazo></strong>. Se algo deu errado, fale com a gente.</p>
+        <p data-regra></p>
         <p class="aula-acoes"><a class="button button-primary" href={whatsappUrl('devolução fora do prazo')} target="_blank" rel="noreferrer">Falar no WhatsApp</a><a class="link-acao" href={`mailto:${vendedor.email}`}>{vendedor.email}</a></p>
       </section>
     </div>

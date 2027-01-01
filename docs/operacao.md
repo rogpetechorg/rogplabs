@@ -240,11 +240,17 @@ Pela API, com chave: `GET /api/admin/versoes` e `PUT /api/admin/versoes` com `{ 
 
 ## Prazo de desistência
 
-`config/desistencia.json` guarda a regra. `dias` é o prazo geral, contado do pagamento. `prevenda.dias` vale para quem compra antes do
-início da turma, contado de `prevenda.contaDe`: `"pagamento"` ou `"inicio"`. Com `null`, a pré-venda segue o prazo geral e o site não anuncia
-outro. Mudar esse valor e publicar atualiza os termos, a página do curso e o dia
-mostrado perto do botão de pagar, que sai da mesma conta gravada no pedido. Rodolfo escolheu `"inicio"` em
-28/12/2026.
+`config/desistencia.json` guarda a regra. `dias` é o prazo geral, contado do pagamento. `turma.dias` vale para recurso com data de início:
+
+| Pagamento | Último dia para desistir |
+|---|---|
+| antes do início da turma | 30 dias depois do início |
+| no dia do início ou depois | 30 dias depois do pagamento |
+
+Nos dois casos a devolução é do valor inteiro. Rodolfo decidiu a primeira linha em 28/12/2026 e a segunda em 01/01/2027. Vale o dia do pagamento em
+Brasília, não o dia em que o pedido foi criado. A frase da regra é uma só, `withdrawalText` em `app/models/withdrawal.mjs`, usada na página
+do curso, na compra, na área do cliente, nos termos, no e-mail da compra e no aviso à equipe. Não apague a data de início depois que a turma
+começar: sem ela, a compra cai no prazo geral.
 
 Cada pedido guarda a regra do dia da compra, então a mudança não altera compras antigas. `/admin/` e `pnpm labs pedidos listar` mostram o
 último dia para desistir. O reembolso continua manual: a loja não recusa nem faz estorno sozinha.

@@ -1,56 +1,56 @@
-// Prazo de desistência: textos e última data, nas três situações de config/desistencia.json.
+// Prazo de desistência: última data e frase, para compra antes, no dia e depois do início da turma.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { RULE, saleDates, presaleTerms, withdrawalDeadline, withdrawalFor } from '../../app/models/withdrawal.mjs';
+import { RULE, canWithdraw, saleDates, withdrawalDeadline, withdrawalFor, withdrawalText } from '../../app/models/withdrawal.mjs';
 
-const rule = contaDe => ({ dias: 7, prevenda: { dias: 30, contaDe } });
 const curso = { prevenda: { inicio: '2027-01-11' } };
-const antes = Date.parse('2026-12-29T15:00:00Z');
-const prazo = (product, paidAt, r) => withdrawalDeadline({ paidAt, desistencia: withdrawalFor(product, Date.parse(paidAt), r) }, r);
+const prazo = (product, criado, pago = criado) => withdrawalDeadline({ paidAt: pago, desistencia: withdrawalFor(product, Date.parse(criado)) });
+const TURMA = 'Dá para desistir em até 30 dias depois do início da turma. Quem paga no dia do início ou depois tem 30 dias depois do pagamento. Devolvemos o valor inteiro.';
 
-test('sem a data de início da contagem definida, vale a regra geral e nada novo é anunciado', () => {
-  for (const value of [null, undefined, '', 'outra', 'toString']) {
-    assert.equal(presaleTerms(rule(value)), null); assert.deepEqual(saleDates(curso, antes, rule(value)), { inicio: '2027-01-11', desistencia: '2027-01-05' });
-    assert.equal(prazo(curso, '2026-12-29T15:00:00Z', rule(value)), '2027-01-05');
-  }
-  assert.ok([null, 'pagamento', 'inicio'].includes(RULE.prevenda.contaDe));
-  assert.ok(RULE.dias >= 7 && RULE.prevenda.dias >= RULE.dias);
+test('a configuração é a decidida: 7 dias no geral e 30 com turma', () => assert.deepEqual(RULE, { dias: 7, turma: { dias: 30 } }));
+
+test('antes do início: 30 dias depois do início, seja qual for o dia do pagamento', () => {
+  for (const pago of ['2026-12-29T15:00:00Z', '2027-01-10T15:00:00Z', '2027-01-11T02:59:59Z']) assert.equal(prazo(curso, pago), '2027-02-10', pago);
 });
 
-test('30 dias do início da turma', () => {
-  const r = rule('inicio');
-  assert.equal(presaleTerms(r), 'Na pré-venda, você pode desistir em até 30 dias depois do início da turma.');
-  assert.deepEqual(saleDates(curso, antes, r), { inicio: '2027-01-11', desistencia: '2027-02-10' });
-  assert.equal(prazo(curso, '2026-12-29T15:00:00Z', r), '2027-02-10');
+test('no dia do início e depois: 30 dias depois do pagamento, no dia de Brasília', () => {
+  for (const [pago, fim] of [['2027-01-11T03:00:00Z', '2027-02-10'], ['2027-01-12T02:59:00Z', '2027-02-10'], ['2027-01-12T03:00:00Z', '2027-02-11'], ['2027-01-20T15:00:00Z', '2027-02-19'], ['2027-03-01T12:00:00Z', '2027-03-31']]) assert.equal(prazo(curso, pago), fim, pago);
 });
 
-test('30 dias do pagamento', () => {
-  const r = rule('pagamento');
-  assert.equal(presaleTerms(r), 'Na pré-venda, você pode desistir em até 30 dias depois do pagamento.');
-  assert.equal(saleDates(curso, antes, r).desistencia, '2027-01-28');
-  assert.equal(prazo(curso, '2026-12-29T15:00:00Z', r), '2027-01-28');
+test('vale o dia do pagamento, não o do pedido', () => {
+  assert.equal(prazo(curso, '2027-01-10T15:00:00Z', '2027-01-12T15:00:00Z'), '2027-02-11');
+  // Pedido de pré-venda já gravado antes desta regra, pago depois do início.
+  assert.equal(withdrawalDeadline({ paidAt: '2027-03-01T12:00:00Z', desistencia: { dias: 30, contaDe: 'inicio', inicio: '2027-01-11' } }), '2027-03-31');
 });
 
-test('a pré-venda acaba no dia do início, no horário de Brasília', () => {
-  for (const contaDe of ['inicio', 'pagamento']) {
-    const vespera = Date.parse('2027-01-11T02:59:00Z'), dia = Date.parse('2027-01-11T03:00:00Z');
-    assert.equal(withdrawalFor(curso, vespera, rule(contaDe)).dias, 30);
-    assert.deepEqual(withdrawalFor(curso, dia, rule(contaDe)), { dias: 7, contaDe: 'pagamento' });
-    assert.deepEqual(saleDates(curso, dia, rule(contaDe)), { inicio: null, desistencia: '2027-01-18' });
-    assert.deepEqual(withdrawalFor({}, antes, rule(contaDe)), { dias: 7, contaDe: 'pagamento' });
-  }
-});
-
-test('o prazo fica no pedido, conta o dia de Brasília e nunca é menor que 7 dias do pagamento', () => {
-  const pedido = { paidAt: '2027-01-01T01:00:00Z', desistencia: { dias: 30, contaDe: 'pagamento' } };
-  assert.equal(withdrawalDeadline(pedido, rule(null)), '2027-01-30');
-  assert.equal(withdrawalDeadline({ paidAt: '2027-03-01T12:00:00Z', desistencia: { dias: 30, contaDe: 'inicio', inicio: '2027-01-11' } }), '2027-03-08');
+test('sem turma: 7 dias depois do pagamento. Sem pagamento não há prazo, e o pedido antigo guarda a regra dele', () => {
+  assert.equal(prazo({}, '2027-01-20T15:00:00Z'), '2027-01-27'); assert.equal(prazo({ prevenda: null }, '2027-01-20T15:00:00Z'), '2027-01-27');
   assert.equal(withdrawalDeadline({ paidAt: '2026-12-27T12:00:00Z' }), '2027-01-03');
-  assert.equal(withdrawalDeadline({ desistencia: { dias: 30, contaDe: 'pagamento' } }), undefined);
+  assert.equal(withdrawalDeadline({ paidAt: '2027-01-20T12:00:00Z', desistencia: { dias: 7, contaDe: 'pagamento' } }), '2027-01-27');
+  assert.equal(withdrawalDeadline({ desistencia: withdrawalFor(curso) }), undefined);
 });
 
-test('o dia mostrado antes da compra é o mesmo que o pedido pago recebe', () => {
-  for (const agora of ['2026-12-29T15:00:00Z', '2027-01-11T02:59:00Z', '2027-01-11T03:00:00Z', '2027-03-01T12:00:00Z']) {
-    assert.equal(saleDates(curso, Date.parse(agora)).desistencia, prazo(curso, agora, RULE), agora);
+test('dá para pedir até o fim do último dia, e não no dia seguinte', () => {
+  for (const [pago, fim] of [['2027-01-05T15:00:00Z', '2027-02-10'], ['2027-01-11T15:00:00Z', '2027-02-10'], ['2027-01-20T15:00:00Z', '2027-02-19']]) {
+    const pedido = { estado: 'pago', valor: 9990, paidAt: pago, desistencia: withdrawalFor(curso, Date.parse(pago)) }, vira = Date.parse(`${fim}T03:00:00Z`) + 86400000;
+    assert.equal(canWithdraw(pedido, vira - 1000), true, pago); assert.equal(canWithdraw(pedido, vira), false, pago);
   }
+});
+
+test('a frase é a mesma antes, no dia e depois do início', () => {
+  for (const agora of ['2026-12-29T15:00:00Z', '2027-01-11T15:00:00Z', '2027-03-01T15:00:00Z']) assert.equal(saleDates(curso, Date.parse(agora)).regra, TURMA);
+  assert.equal(withdrawalText({ dias: 30, contaDe: 'inicio', inicio: '2027-01-11' }), TURMA);
+  for (const regra of [undefined, withdrawalFor({})]) assert.equal(withdrawalText(regra), 'Dá para desistir em até 7 dias depois do pagamento. Devolvemos o valor inteiro.');
+});
+
+test('o dia mostrado antes da compra é o mesmo que o pedido pago recebe, e a data de início some quando a turma começa', () => {
+  for (const agora of ['2026-12-29T15:00:00Z', '2027-01-11T02:59:00Z', '2027-01-11T03:00:00Z', '2027-03-01T12:00:00Z']) assert.equal(saleDates(curso, Date.parse(agora)).desistencia, prazo(curso, agora), agora);
+  assert.equal(saleDates(curso, Date.parse('2027-01-11T02:59:00Z')).inicio, '2027-01-11'); assert.equal(saleDates(curso, Date.parse('2027-01-11T03:00:00Z')).inicio, null);
+});
+
+// A versão anterior da loja lê `contaDe`. Se ela voltar ao ar, os pedidos novos continuam com prazo.
+test('o pedido guarda a regra num formato que a versão anterior entende', () => {
+  assert.deepEqual(withdrawalFor(curso, Date.parse('2027-01-10T15:00:00Z')), { dias: 30, contaDe: 'inicio', inicio: '2027-01-11' });
+  assert.deepEqual(withdrawalFor(curso, Date.parse('2027-01-11T15:00:00Z')), { dias: 30, contaDe: 'pagamento', inicio: '2027-01-11' });
+  assert.deepEqual(withdrawalFor({}), { dias: 7, contaDe: 'pagamento' });
 });

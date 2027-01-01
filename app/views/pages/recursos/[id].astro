@@ -63,6 +63,7 @@ const capa = curso && foto(curso.foto);
         <LinhaDatas inicio={datas.inicio} fim={datas.desistencia} />
       </section>
     )}
+    {!gratuito && <p class="regra-desistencia" data-regra>{datas.regra}</p>}
 
     {curso && (
       <section class="pratica" aria-labelledby="pratica-title">
