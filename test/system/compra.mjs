@@ -1,7 +1,7 @@
 // Compra pelo rogpay falso, em 390 e 1440 px: cada etapa e cada desvio. As capturas saem em ARTIFACT_DIR.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { withdrawalDeadline, withdrawalFor } from '../../app/models/withdrawal.mjs';
+import { saleDates, withdrawalDeadline } from '../../app/models/withdrawal.mjs';
 import { diaLongo } from '../../app/helpers/datas.ts';
 import { abrir, captura, legivel, preencher, rogpayFalso, semEstouro, semMedicao } from './apoio.mjs';
 
@@ -12,25 +12,28 @@ async function comprando(t, viewport, inicial, opcoes) {
   const pay = rogpayFalso(inicial);
   const loja = await abrir(t, { viewport, env: pay.env, handle: pay.handle, contexto: { reducedMotion: 'reduce' }, ...opcoes });
   const { page, origin } = loja, w = viewport.width;
+  // Início daqui a alguns dias: a data do catálogo passa, e o teste não pode depender dela.
+  const { versao, criadoEm, atualizadoEm, publicadoEm, estado, arquivosEnviados, ...produto } = await (await loja.admin('GET', `/produtos/${CURSO}`)).json();
+  const inicio = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(Date.now() + 10 * 86400000);
+  assert.equal((await loja.admin('PUT', `/produtos/${CURSO}`, { ...produto, prevenda: { inicio } })).status, 200);
   await page.goto(`${origin}/recursos/${CURSO}/comprar/`); await semMedicao(page);
   const etapa = nome => page.getByRole('heading', { level: 1, name: nome }).waitFor({ timeout: 25000 });
   const tela = async nome => { await semEstouro(page); assert.equal(await page.locator('h1:visible').count(), 1); await captura(page, `${nome}-${w}`); };
   const pedidos = () => loja.app.storage.all('orders');
-  return { ...loja, pay, w, etapa, tela, pedidos };
+  return { ...loja, pay, w, etapa, tela, pedidos, inicio };
 }
 
 describe('compra pelo rogpay', { concurrency: 4 }, () => {
   for (const viewport of janelas) {
     it(`${viewport.width}px: do curso ao pagamento confirmado, com o mesmo prazo de desistência na página, no botão e no pedido`, async t => {
-      const { page, origin, pay, etapa, tela, errors, pedidos } = await comprando(t, viewport, { qr: false });
+      const { page, origin, pay, etapa, tela, errors, pedidos, inicio } = await comprando(t, viewport, { qr: false });
       await page.goto(`${origin}/recursos/${CURSO}/`);
-      const produto = { prevenda: { inicio: '2027-01-11' } }, agora = Date.now();
-      const prazo = withdrawalDeadline({ paidAt: agora, desistencia: withdrawalFor(produto, agora) });
+      const { desistencia: prazo, regra } = saleDates({ prevenda: { inicio } });
       assert.equal(await page.locator('[data-desistencia]').getAttribute('data-desistencia'), prazo);
-      assert.match(await page.locator('.faixa-datas').textContent(), /11 jan.*Primeira aula.*10 fev.*Último dia/s);
+      assert.deepEqual(await page.locator('.faixa-datas time').evaluateAll(itens => itens.map(item => item.dateTime)), [inicio, prazo]);
       await tela('curso');
       await page.locator('a[data-cta=recurso-comprar]:visible').first().click(); await page.waitForURL('**/comprar/');
-      assert.equal((await page.locator('[data-desistir]').textContent()).trim(), `Dá para desistir até ${diaLongo(prazo)}, com devolução do valor todo.`);
+      assert.equal((await page.locator('[data-desistir]').textContent()).trim(), `Se você pagar hoje, o último dia para desistir é ${diaLongo(prazo)}. ${regra}`);
       await tela('dados');
 
       const gerar = page.getByRole('button', { name: 'Gerar o Pix' }); await legivel(gerar);

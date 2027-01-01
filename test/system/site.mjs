@@ -1,4 +1,4 @@
-import { RULE, presaleTerms } from '../../app/models/withdrawal.mjs';
+import { RULE, withdrawalText } from '../../app/models/withdrawal.mjs';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 
@@ -90,9 +90,9 @@ for (const [arquivo, vezes] of [['index.html', 1], ['termos/index.html', 2], ['p
 }
 
 // O prazo de desistência dos termos é o de config/desistencia.json.
-const termos = readFileSync(join(dist, 'termos/index.html'), 'utf8'), prevenda = presaleTerms();
-if (!termos.includes(`até ${RULE.dias} dias depois do pagamento`)) throw new Error('termos: prazo geral de desistência diferente da configuração.');
-if (prevenda ? !termos.includes(prevenda) : termos.includes('Na pré-venda, você pode desistir')) throw new Error('termos: prazo da pré-venda diferente da configuração.');
+const termos = readFileSync(join(dist, 'termos/index.html'), 'utf8');
+if (!termos.includes(withdrawalText())) throw new Error('termos: prazo geral de desistência diferente da configuração.');
+if (!termos.includes(withdrawalText({ dias: RULE.turma.dias, inicio: 'turma' }))) throw new Error('termos: prazo dos cursos com turma diferente da configuração.');
 
 // As duas páginas iniciais. A segunda é servida em / para parte das visitas; por isso o endereço canônico é a raiz.
 for (const [arquivo, v, proprios] of [['index.html', '1', ['data-etapas']], ['inicio/2/index.html', '2', ['data-course-tabs']]]) {

@@ -77,7 +77,7 @@ const meio = '(max-width: 56rem) 100vw, 56vw';
               {!gratuito && <p class="total"><span>Total</span><strong>{preco}</strong></p>}
               <p class="recado" data-checkout-message role="status" aria-live="polite"></p>
               <button class="button button-primary checkout-submit" type="submit">{gratuito ? 'Enviar link de acesso' : opcoes[0].id === 'pix' ? 'Gerar o Pix' : 'Ir para o pagamento'}</button>
-              {!gratuito && <p class="apoio" data-desistir={datas.desistencia}>Dá para desistir até {diaLongo(datas.desistencia)}, com devolução do valor todo.</p>}
+              {!gratuito && <p class="apoio" data-desistir={datas.desistencia}>Se você pagar hoje, o último dia para desistir é {diaLongo(datas.desistencia)}. {datas.regra}</p>}
             </form>
           </> : <>
             <h1 id="dados-titulo" tabindex="-1">A compra ainda não abriu</h1>

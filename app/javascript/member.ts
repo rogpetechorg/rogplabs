@@ -14,7 +14,7 @@ interface Recurso {
   id: string; titulo: string; tipo: string; tipoLabel?: string; desde: string; inicio?: string | null;
   conteudo: { aulas: Aula[]; prompts: Prompt[]; arquivos: Arquivo[] } | null;
 }
-interface Compra { pedido: string; produto: string; titulo: string; valor: number; metodo: string; estado: string; pagoEm: string; desistenciaAte: string; podeDevolver: boolean; devolucaoPedidaEm?: string }
+interface Compra { pedido: string; produto: string; titulo: string; valor: number; metodo: string; estado: string; pagoEm: string; desistenciaAte: string; regraDesistencia: string; podeDevolver: boolean; devolucaoPedidaEm?: string }
 interface Conta { email: string; nome: string | null; escopo: string; produtos: Recurso[]; compras: Compra[] }
 
 const PROGRESS_KEY = 'rogplabs_aulas_concluidas';
@@ -67,10 +67,10 @@ export function mountArea(root: HTMLElement) {
       return item;
     };
     const aberta = hoje >= recurso.inicio;
-    // Em ordem de calendário: na regra geral, o prazo pode acabar antes de a turma começar.
-    const pontos: [string, string, boolean][] = [[recurso.inicio, 'Primeira aula', !aberta], [fim, 'Último dia para desistir', aberta && hoje <= fim]];
+    // Em ordem de calendário: dá para comprar depois do início, e na regra geral o prazo pode acabar antes dele.
+    const pontos: [string, string, boolean][] = [[paga, 'Compra paga', false], [recurso.inicio, 'Primeira aula', !aberta], [fim, 'Último dia para desistir', aberta && hoje <= fim]];
     pontos.sort(([a], [b]) => a.localeCompare(b));
-    const lista = el('ol', { className: 'datas' }, ponto(paga, 'Compra paga', false), ...pontos.map((item) => ponto(...item)));
+    const lista = el('ol', { className: 'datas' }, ...pontos.map((item) => ponto(...item)));
     lista.dataset.paga = 'true'; lista.setAttribute('aria-label', 'Datas da turma');
     return lista;
   }
@@ -210,7 +210,7 @@ export function mountArea(root: HTMLElement) {
     for (const bloco of all('[data-devolucao]')) bloco.hidden = bloco.dataset.devolucao !== etapa;
     const tela = q('[data-state="devolucao"]');
     const escreve = (seletor: string, texto: string) => { for (const item of tela.querySelectorAll(seletor)) item.textContent = texto; };
-    escreve('[data-valor]', preco(compra.valor)); escreve('[data-prazo]', diaLongo(compra.desistenciaAte)); escreve('[data-titulo]', compra.titulo);
+    escreve('[data-valor]', preco(compra.valor)); escreve('[data-prazo]', diaLongo(compra.desistenciaAte)); escreve('[data-regra]', compra.regraDesistencia); escreve('[data-titulo]', compra.titulo);
     escreve('[data-pedida]', compra.devolucaoPedidaEm ? diaLongo(dia(compra.devolucaoPedidaEm)) : ''); escreve('[data-devolucao-erro]', '');
     const form = q<HTMLFormElement>('[data-devolucao-form]'), botao = q<HTMLButtonElement>('button', form);
     form.onsubmit = async (event) => {

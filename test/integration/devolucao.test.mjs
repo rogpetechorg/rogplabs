@@ -42,7 +42,8 @@ test('dois toques geram um pedido e um aviso, sem dado pessoal, e o acesso conti
   assert.equal(s.enviados.length, 1); assert.equal((await s.jobs()).length, 1);
   const [aviso] = s.enviados;
   assert.equal(aviso.subscriber_email, 'alertas@rogpe.tech'); assert.equal(aviso.content_type, 'plain');
-  assert.deepEqual(Object.keys(aviso.data).sort(), ['pedido', 'pedidoEm', 'prazo', 'valor']);
+  assert.deepEqual(Object.keys(aviso.data).sort(), ['pedido', 'pedidoEm', 'prazo', 'regra', 'valor']);
+  assert.equal(aviso.data.regra, antes.regraDesistencia); assert.match(aviso.data.regra, /^Dá para desistir em até 30 dias depois do início da turma\. /);
   assert.deepEqual([aviso.data.pedido, aviso.data.prazo, aviso.data.valor.replace(/\s/g, ' ')], [s.id, '10/02/2099', 'R$ 99,90']);
   assert.match(aviso.data.pedidoEm, /^\d{2}\/\d{2}\/\d{4}$/);
   assert.doesNotMatch(JSON.stringify(s.enviados), /cliente@|Marina|tempo agora/);
@@ -82,9 +83,12 @@ test('só a compra paga e dentro do prazo pode ser devolvida', async t => {
   const s = await loja(t);
   const salvar = extra => s.lab.app.storage.save('orders', s.novo(extra));
   for (const estado of ['aguardando', 'vencido', 'cancelado', 'em_revisao', 'estornado']) { await salvar({ estado }); assert.equal((await s.pedir()).http, 409, estado); }
-  // Fora do prazo: turma começou há mais de 30 dias e o pagamento tem mais de 7.
+  // Fora do prazo: turma começou e o pagamento saiu há mais de 30 dias.
   await salvar({ paidAt: horas(-24 * 60), desistencia: { dias: 30, contaDe: 'inicio', inicio: horas(-24 * 32).slice(0, 10) } });
   assert.equal((await s.eu()).compras[0].podeDevolver, false); assert.equal((await s.pedir()).http, 409);
+  // Pagamento depois do início: a mesma turma ainda dá prazo, contado do pagamento.
+  await salvar({ paidAt: horas(-24 * 20), desistencia: { dias: 30, contaDe: 'inicio', inicio: horas(-24 * 32).slice(0, 10) } });
+  assert.equal((await s.eu()).compras[0].podeDevolver, true);
   // Último dia, incluído.
   const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(Date.now());
   const inicio = new Date(Date.parse(hoje) - 30 * 86400000).toISOString().slice(0, 10);

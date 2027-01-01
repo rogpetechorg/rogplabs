@@ -1,5 +1,5 @@
 // Pedido: compra de um produto. Estados: criando → aguardando → pago | vencido | estornado; falhou se o Asaas recusar.
-import { canWithdraw, withdrawalDeadline } from './withdrawal.mjs';
+import { canWithdraw, withdrawalDeadline, withdrawalText } from './withdrawal.mjs';
 import { validCpfCnpj } from '../helpers/documento.mjs';
 
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -47,7 +47,7 @@ export const publicOrder = order => ({
 // Compra na área do cliente. O motivo da devolução fica só com a administração.
 export const customerOrder = order => ({
   pedido: order.id, produto: order.produto, titulo: order.titulo, valor: order.valor, metodo: order.metodo, estado: order.estado, pagoEm: order.paidAt,
-  desistenciaAte: withdrawalDeadline(order), podeDevolver: canWithdraw(order), devolucaoPedidaEm: order.devolucaoPedida?.em,
+  desistenciaAte: withdrawalDeadline(order), regraDesistencia: withdrawalText(order.desistencia), podeDevolver: canWithdraw(order), devolucaoPedidaEm: order.devolucaoPedida?.em,
 });
 
 // O que a administração vê (sem segredo nem documento).
