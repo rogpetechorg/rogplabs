@@ -123,7 +123,7 @@ describe('área do cliente', { concurrency: 4 }, () => {
       const passado = mais(hoje(), -40);
       const s = await conta(t, w, h, { guia: false, inicio: passado, conteudo: aulas, compras: [{ paidAt: `${mais(passado, -5)}T15:00:00Z` }, { produto: 'curso-ia-para-negocios', titulo: 'IA para negócios', desistencia: undefined }] });
       const { page } = s, negocios = '/produtos/curso-ia-para-negocios', { versao, criadoEm, atualizadoEm, publicadoEm, estado, arquivosEnviados, ...outro } = await (await s.admin('GET', negocios)).json();
-      assert.equal((await s.admin('PUT', negocios, { ...outro, prevenda: { inicio: mais(hoje(), 12) } })).status, 200);
+      assert.equal((await s.admin('PUT', negocios, { ...outro, prevenda: { inicio: mais(hoje(), 12) }, confirmarAdiamento: mais(hoje(), 12) })).status, 200);
       await s.ir(); await page.getByRole('link', { name: 'Abrir a aula 1' }).waitFor(); assert.equal(await page.locator('.meu').count(), 2); assert.deepEqual(await page.locator('.meu').nth(1).locator('.datas span').allTextContents(), ['Compra paga', 'Último dia para desistir', 'Primeira aula']); await s.tela('painel-turma-aberta');
       await page.getByRole('link', { name: 'Abrir a aula 1' }).click(); await page.getByRole('heading', { level: 1, name: 'Peça com limite' }).waitFor();
       assert.match(page.url(), /#aula\/curso-ia-para-devs\/1$/); assert.equal(await page.locator('iframe').count(), 0); await s.tela('aula');

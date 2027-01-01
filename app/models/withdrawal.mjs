@@ -5,7 +5,7 @@ import RULE from '../../config/desistencia.json' with { type: 'json' };
 export { RULE };
 
 const brasilia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' });
-const dayOf = instant => brasilia.format(new Date(instant));
+export const dayOf = instant => brasilia.format(new Date(instant));
 const plus = (day, days) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
 
 // Regra que vale para uma compra feita agora. Fica gravada no pedido: mudar o arquivo não muda compras antigas.

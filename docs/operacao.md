@@ -256,6 +256,21 @@ começar: sem ela, a compra nova cai no prazo geral.
 turma aumenta o prazo de quem já comprou, antecipar ou apagar a data não diminui. O pedido não é regravado. Se a turma for adiada e depois
 antecipada ou ficar sem data, o prazo maior que apareceu nesse meio-tempo também recua, nunca abaixo do que valia na compra.
 
+**Segunda turma é produto novo.** Trocar a data do mesmo produto para abrir outra turma daria a quem já fez a primeira mais 30 dias para pedir
+o dinheiro de volta. Por isso, quando a turma já começou (o dia do início conta) e há compra paga não estornada, o servidor recusa levar
+`prevenda.inicio` para uma data mais tarde e também recolocar uma data apagada, mesmo que seja a mesma. Vale no painel, na API, na
+importação e em `pnpm labs produtos`. Para a turma nova, cadastre o produto com outro `id`.
+
+Se for a mesma turma, adiada na última hora, envie junto no produto `"confirmarAdiamento"` com a data nova, igual à de `prevenda.inicio`:
+
+```json
+"prevenda": { "inicio": "2027-01-18" },
+"confirmarAdiamento": "2027-01-18"
+```
+
+Quem já pagou ganha prazo novo para desistir. A confirmação vale só para aquele envio e aquela data, não fica no produto e aparece na
+auditoria como `produto.adiar_turma`, com quem fez, a data antiga (`de`) e a nova (`para`). Antes de a turma começar, a data muda sem confirmação.
+
 Cada pedido guarda a regra do dia da compra, então a mudança não altera compras antigas. `/admin/` e `pnpm labs pedidos listar` mostram o
 último dia para desistir. O reembolso continua manual: a loja não recusa nem faz estorno sozinha.
 

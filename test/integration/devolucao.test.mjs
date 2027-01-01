@@ -143,7 +143,8 @@ for (const [caso, atual, aberto] of [['adiada', dias(20), true], ['antecipada', 
   test(`turma ${caso} depois da compra`, async t => {
     const s = await loja(t, { pedido: { paidAt: horas(-24 * 60), desistencia: { dias: 30, contaDe: 'inicio', inicio: comprada } } });
     const { versao, criadoEm, atualizadoEm, publicadoEm, estado, arquivosEnviados, ...produto } = await (await s.lab.admin('GET', '/produtos/kit-teste')).json();
-    assert.equal((await s.lab.admin('PUT', '/produtos/kit-teste', { ...produto, prevenda: atual && { inicio: atual } })).status, 200);
+    const turma = (inicio, confirma) => s.lab.admin('PUT', '/produtos/kit-teste', { ...produto, prevenda: inicio && { inicio }, ...(confirma && { confirmarAdiamento: inicio }) });
+    assert.equal((await turma(comprada, true)).status, 200); assert.equal((await turma(atual, aberto)).status, 200);
     const fim = mais30(aberto ? atual : comprada), gravado = (await s.order()).desistencia;
     const linha = async () => (await (await s.lab.admin('GET', '/pedidos')).json()).pedidos[0].desistenciaAte;
     const conta = await s.eu(); assert.deepEqual([conta.compras[0].desistenciaAte, conta.compras[0].podeDevolver, await linha()], [fim, aberto, fim]);

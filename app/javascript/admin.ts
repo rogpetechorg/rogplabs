@@ -59,7 +59,7 @@ async function produtos() {
     // Ação que muda o produto: atualiza a tabela e avisa o que foi feito.
     const change = (label: string, done: string, run: () => Promise<unknown>) => button(label, async () => { await run(); await produtos(); say(`${done}: ${p.id}`); });
     if (permissions.has('produtos:escrever')) button('Editar', async () => {
-      const full = await api('GET', `/produtos/${p.id}`); const { versao, criadoEm, atualizadoEm, publicadoEm, estado, arquivosEnviados, ...editable } = full;
+      const full = await api('GET', `/produtos/${p.id}`); const { versao, criadoEm, atualizadoEm, publicadoEm, ultimoInicio, estado, arquivosEnviados, ...editable } = full;
       const editor = $<HTMLTextAreaElement>('[data-editor]'); editor.value = JSON.stringify(editable, null, 2); editor.dataset.versao = versao; editor.dataset.id = p.id;
       say(`Editando ${p.id} (versão ${versao}). Arquivos enviados: ${arquivosEnviados.join(', ') || 'nenhum'}`);
     });
