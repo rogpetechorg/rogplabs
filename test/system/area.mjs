@@ -1,9 +1,11 @@
 // Área do cliente em 390 e 1440 px: entrada, painel, guia, aula, recibo, devolução e os desvios. As capturas saem em ARTIFACT_DIR.
 import assert from 'node:assert/strict';
 import { createHmac, randomUUID } from 'node:crypto';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { signer } from '../../lib/tokens.mjs';
-import { abrir, captura, preencher, rogpayFalso, semEstouro, semMedicao } from './apoio.mjs';
+import { abrir, captura, output, preencher, rogpayFalso, semEstouro, semMedicao } from './apoio.mjs';
 
 const larguras = [[390, 844], [1440, 900]];
 const curso = 'curso-ia-para-devs', email = 'marina@example.com';
@@ -89,6 +91,33 @@ describe('área do cliente', { concurrency: 4 }, () => {
       await page.reload(); await page.getByRole('link', { name: 'Compra devolvida' }).waitFor();
       assert.equal(await page.locator('.meu').count(), 0); await tela('painel-devolvida');
       await page.getByRole('link', { name: 'Compra devolvida' }).click(); await page.getByRole('heading', { name: 'Compra devolvida' }).waitFor(); await tela('devolvida');
+      assert.deepEqual(errors, []);
+    });
+
+    it(`${w} px: em rede lenta, a foto do curso tem lugar guardado, vem antes das outras e fica no navegador`, async t => {
+      const { page, ir, origin, context, errors } = await conta(t, w, h);
+      await ir(); // Primeira visita: o resto da página já fica guardado, e o aviso de medição sai da frente.
+      const outra = await context.newPage(), cdp = await context.newCDPSession(outra), fotos = [];
+      cdp.on('Network.requestWillBeSent', ({ request }) => { if (request.url.includes('/fotos/')) fotos.push([request.url.split('/').at(-1), request.initialPriority]); });
+      await cdp.send('Network.enable'); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+      await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 400, downloadThroughput: 50000, uploadThroughput: 50000 }); // 3G lenta: 400 kbit/s.
+      await outra.goto(`${origin}/acesso/`, { waitUntil: 'commit' });
+      const foto = outra.locator('.meu figure img'), lugar = outra.locator('.meu figure');
+      await foto.waitFor({ state: 'attached', timeout: 60000 }); await outra.locator('.meu .datas').waitFor();
+      assert.equal(await foto.evaluate(img => img.complete), false, 'a conferência começa antes de a foto chegar');
+      const medir = async () => { const { width, height } = await lugar.boundingBox(); return { width, height }; };
+      const antes = await medir(); assert.ok(antes.height >= 288, 'o lugar da foto já existe');
+      // Direto do navegador: page.screenshot espera as fontes, e a foto chegaria antes.
+      await writeFile(join(output, `area-rede-lenta-antes-${w}.png`), Buffer.from((await cdp.send('Page.captureScreenshot')).data, 'base64'));
+      assert.equal(await foto.evaluate(img => img.complete), false, 'a captura é de antes da foto');
+      await foto.evaluate(img => img.decode());
+      assert.deepEqual(await medir(), antes, 'o lugar não muda de tamanho quando a foto chega');
+      assert.equal(fotos[0][0].replace('-800', ''), 'mesa-plantas.webp'); assert.equal(fotos[0][1], 'High');
+      assert.deepEqual(await outra.locator('[data-outros] img').evaluateAll(itens => itens.map(img => [img.loading, img.fetchPriority])), [['lazy', 'auto'], ['lazy', 'auto']]);
+      await outra.screenshot({ path: join(output, `area-rede-lenta-depois-${w}.png`) });
+      // Quem volta à página não baixa a foto de novo.
+      await page.reload(); await page.locator('.meu figure img').evaluate(img => img.decode());
+      assert.equal(await page.evaluate(() => performance.getEntriesByType('resource').find(item => item.name.includes('/fotos/mesa-plantas')).transferSize), 0);
       assert.deepEqual(errors, []);
     });
 
