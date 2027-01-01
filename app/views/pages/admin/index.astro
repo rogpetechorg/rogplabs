@@ -75,6 +75,9 @@
           <textarea data-editor rows="22" spellcheck="false" aria-label="JSON do produto"></textarea>
           <div class="row">
             <button type="button" data-salvar>Salvar produto</button>
+          </div>
+          <p role="status" tabindex="-1" data-salvar-resposta></p>
+          <div class="row">
             <label class="file">Enviar arquivo para o produto do editor <input type="file" data-upload /></label>
           </div>
           <h2>Importar vários</h2>
@@ -139,7 +142,7 @@
     .tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; }
     .tabs [aria-current="true"] { font-weight: 700; border-bottom-color: var(--acao); }
     :focus-visible { outline: 3px solid var(--acao); outline-offset: 2px; }
-    [data-status].erro { color: var(--erro); } pre { background: var(--faixa); border-radius: 8px; padding: .75rem; overflow-x: auto; }
+    [data-status].erro, [data-salvar-resposta].erro { color: var(--erro); } [data-salvar-resposta] { overflow-wrap: anywhere; } [data-salvar-resposta]:empty { margin: 0; } pre { background: var(--faixa); border-radius: 8px; padding: .75rem; overflow-x: auto; }
   </style>
 </body>
 </html>
