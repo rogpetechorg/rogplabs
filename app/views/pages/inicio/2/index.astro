@@ -12,10 +12,10 @@ const cursos = cursosDoLancamento();
 const inicio = formatDia(cursos[0]?.prevenda?.inicio ?? '');
 ---
 
-<BaseLayout v="2" title="rogpLabs" canonicalPath="/" description="Laboratório público da ROGPE para testar tecnologia, registrar decisões e transformar perguntas da comunidade em novos experimentos.">
+<BaseLayout v="2" title="rogpLabs" canonicalPath="/" description="Laboratório público da rogpe.tech para testar tecnologia, registrar decisões e transformar perguntas da comunidade em novos experimentos.">
   <Fragment slot="head">
     <link rel="preload" href={titulos} as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fotos/abertura-640.webp" as="image" type="image/webp" fetchpriority="high" />
+    <link rel="preload" href="/fotos/rodolfo-640.webp" as="image" type="image/webp" fetchpriority="high" />
   </Fragment>
 
   <section class="hero" aria-labelledby="hero-title">
@@ -26,19 +26,13 @@ const inicio = formatDia(cursos[0]?.prevenda?.inicio ?? '');
         <a class="button button-primary button-large" href="#fila" data-cta="hero-fila">Entrar na lista</a>
       </div>
       <div class="ciclo" data-ciclo>
-        <svg viewBox="-30 0 740 486" role="img" aria-label="Rodolfo Peixoto no centro de um ciclo com quatro passos: ler, testar, revisar e mudar. A saída só abre quando o teste passa. Foto tratada com IA a partir de um retrato real.">
+        <svg viewBox="-30 0 740 486" role="img" aria-label="Rodolfo Peixoto no centro de um ciclo com quatro passos: ler, testar, revisar e mudar. A saída só abre quando o teste passa. Retrato preto e branco.">
           <defs>
-            <clipPath id="recorte-foto"><path d="M124 270A166 166 0 0 0 456 270L440 200L392 170V-60H188V170L140 200Z" /></clipPath>
-            <clipPath id="recorte-frente"><rect x="60" y="270" width="640" height="240" /></clipPath>
+            <clipPath id="recorte-foto"><circle cx="290" cy="270" r="160" /></clipPath>
           </defs>
-          <circle class="ciclo-fundo" cx="290" cy="270" r="160" />
           <circle class="ciclo-trilho" cx="290" cy="270" r="180" />
           <circle class="ciclo-arco" data-arco cx="290" cy="270" r="180" pathLength="100" stroke-dasharray="25 100" transform="rotate(-90 290 270)" />
-          <image href="/fotos/abertura-640.webp" x="82" y="-46" width="416" height="534" clip-path="url(#recorte-foto)" />
-          <g clip-path="url(#recorte-frente)">
-            <circle class="ciclo-trilho" cx="290" cy="270" r="180" />
-            <circle class="ciclo-arco" data-arco cx="290" cy="270" r="180" pathLength="100" stroke-dasharray="25 100" transform="rotate(-90 290 270)" />
-          </g>
+          <image href="/fotos/rodolfo-640.webp" x="82" y="46" width="416" height="520" clip-path="url(#recorte-foto)" />
           <path class="ciclo-trilho" d="M491 270H700" />
           <path class="ciclo-saida" data-saida d="M491 270H700" pathLength="100" stroke-dasharray="100 100" />
           <rect class="ciclo-porta" data-porta x="484" y="238" width="14" height="64" rx="3" transform="translate(0 -66)" data-aberta />

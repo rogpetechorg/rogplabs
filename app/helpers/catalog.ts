@@ -5,7 +5,7 @@ import seeds from '../../db/seeds/produtos.json';
 
 export type Produto = {
   id: string; tipo: 'aula' | 'curso' | 'kit' | 'pack' | 'arquitetura'; tipoLabel: string; titulo: string; resumo: string; descricao: string;
-  preco: number; estado: 'rascunho' | 'publicado' | 'arquivado'; radar: string[]; entregaveis: string[]; prevenda: { inicio: string } | null; aulas: number; prompts: number; arquivos: number;
+  preco: number; estado: 'rascunho' | 'publicado' | 'arquivado'; radar: string[]; entregaveis: string[]; prevenda: { inicio: string } | null; teste?: boolean; aulas: number; prompts: number; arquivos: number;
 };
 
 const labels: Record<Produto['tipo'], string> = { aula: 'Aula', curso: 'Curso', kit: 'Kit de prompts', pack: 'Pack de skills', arquitetura: 'Arquitetura' };

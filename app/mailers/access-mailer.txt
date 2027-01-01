@@ -1,0 +1,14 @@
+{{- /* Modelo transacional do Listmonk, enviado só como texto simples. Dados: link, titulo, validade e, só no e-mail da compra, desistencia. Instalar: pnpm labs email instalar */ -}}
+rogpLabs
+
+Seu link de acesso
+
+Abra o endereço abaixo para entrar em {{ .Tx.Data.titulo | Safe }}. Não há senha: o link vale por {{ .Tx.Data.validade }} e funciona uma única vez.
+
+{{ .Tx.Data.link | Safe }}
+
+Se o endereço não abrir com um toque, copie e cole no navegador.
+{{ if .Tx.Data.desistencia }}
+{{ .Tx.Data.desistencia | Safe }}
+{{ end }}
+Você recebeu este e-mail porque alguém pediu acesso com este endereço em rogplabs.rogpe.tech. Se não foi você, ignore: nada muda sem abrir o link.

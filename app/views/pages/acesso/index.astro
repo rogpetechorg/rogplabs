@@ -1,148 +1,159 @@
 ---
+// Área do cliente. Uma tela por vez: app/javascript/member.ts troca conforme a sessão e o endereço depois do #.
+import '@fontsource-variable/literata/opsz.css';
+import titulos from '@fontsource-variable/literata/files/literata-latin-opsz-normal.woff2?url';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import Foto from '../../components/Foto.astro';
+import '../../../assets/stylesheets/compra.css';
+import '../../../assets/stylesheets/area.css';
+import vendedor from '../../../../config/vendedor.json';
+import { whatsappUrl } from '../../../helpers/content';
+
+const zap = whatsappUrl('ajuda na área do cliente');
 ---
-<BaseLayout title="Área do cliente" description="Acesse as aulas, prompts e arquivos dos recursos do rogpLabs que você comprou ou recebeu." noindex>
-  <section class="acesso-page" aria-labelledby="acesso-title">
-    <div class="container">
-      <header class="acesso-head">
-        <h1 id="acesso-title">Área do cliente</h1>
-        <p class="acesso-who" data-who hidden></p>
-        <button class="text-link acesso-sair" type="button" data-sair hidden>Sair</button>
-      </header>
+<BaseLayout title="Área do cliente" description="Acesse as aulas, prompts e arquivos dos recursos do rogpLabs que você comprou ou recebeu." noindex atalho={{ href: '/recursos/', label: 'Ver recursos', sair: true }} rodapeCurto>
+  <Fragment slot="head"><link rel="preload" href={titulos} as="font" type="font/woff2" crossorigin /></Fragment>
+  <div class="loja area" data-area>
+    <p class="area-carregando" data-state="carregando" role="status">Abrindo sua área…</p>
 
-      <p class="acesso-loading" data-state="carregando" role="status">Verificando seu acesso…</p>
-
-      <div class="acesso-login" data-state="entrar" hidden>
-        <h2>Entre com o link do e-mail</h2>
-        <p>Digite o e-mail usado na compra. Se houver recursos liberados para ele, enviamos um link de acesso válido por 30 minutos. Não usamos senha.</p>
-        <form class="checkout-form" data-link-form novalidate>
-          <div class="field">
-            <label for="acesso-email">E-mail</label>
-            <input id="acesso-email" name="email" type="email" autocomplete="email" inputmode="email" required aria-describedby="acesso-email-erro" />
-            <p class="field-error" id="acesso-email-erro" data-error="email" hidden></p>
-          </div>
-          <button class="button button-primary" type="submit">Enviar link de acesso</button>
-          <p class="form-message" data-link-message role="status" aria-live="polite"></p>
-        </form>
-        <p class="checkout-hint">Ainda não tem um recurso? <a class="text-link" href="/recursos/">Ver a biblioteca</a></p>
-      </div>
-
-      <p class="notice" data-escopo hidden>Você está vendo só a compra feita neste navegador. Para ver todos os seus recursos, entre pelo link enviado ao seu e-mail.</p>
-      <p class="notice notice-error" data-erro role="alert" hidden></p>
-
-      <div class="acesso-vazio" data-state="vazio" hidden>
-        <h2>Nenhum recurso liberado</h2>
-        <p>Se você acabou de pagar, a confirmação do Pix leva alguns segundos e a do cartão pode levar alguns minutos.</p>
-        <a class="button button-secondary" href="/recursos/">Ver a biblioteca</a>
-      </div>
-
-      <div class="membro" data-state="lista" hidden>
-        <aside class="membro-trilho" aria-label="Seus recursos e aulas">
-          <nav data-trilho-aulas aria-label="Aulas">
-            <p class="meta-line">Aulas</p>
-            <progress aria-label="Aulas concluídas" value="0" max="1"></progress>
-            <p class="meta-line" data-progresso></p>
-            <ol data-aulas></ol>
-          </nav>
-          <nav aria-label="Seus recursos">
-            <p class="meta-line">Seus recursos</p>
-            <ul data-recursos></ul>
-          </nav>
-        </aside>
-        <div class="membro-palco">
-          <header><p class="meta-line" data-meta></p><h2 data-titulo tabindex="-1"></h2></header>
-          <p class="acesso-preparo" data-preparo hidden></p>
-          <div data-player hidden></div>
-          <div data-conteudo hidden>
-            <div class="membro-abas">
-              <div role="tablist" aria-label="Conteúdo do recurso">
-                <button type="button" role="tab" id="aba-aula" data-aba="aula" aria-selected="true">Aula</button>
-                <button type="button" role="tab" id="aba-prompts" data-aba="prompts" aria-selected="false" tabindex="-1">Prompts</button>
-                <button type="button" role="tab" id="aba-arquivos" data-aba="arquivos" aria-selected="false" tabindex="-1">Arquivos</button>
-              </div>
-              <p class="meta-line membro-atalhos">J próxima · K anterior</p>
+    <div class="folha" data-state="entrar" hidden>
+      <div class="papel">
+        <p class="recado" data-erro data-entrada-erro role="alert" hidden></p>
+        <section data-entrada="pedir">
+          <h1 tabindex="-1">Entre pelo seu e-mail</h1>
+          <p class="lead">Você recebe um link e entra. Sem senha para lembrar.</p>
+          <form data-link-form novalidate>
+            <div class="field">
+              <label for="acesso-email">E-mail da compra</label>
+              <input id="acesso-email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" enterkeyhint="send" maxlength="180" required aria-describedby="acesso-email-erro" />
+              <p class="field-error" id="acesso-email-erro" data-error="email" hidden></p>
             </div>
-            <div role="tabpanel" id="painel-aula" aria-labelledby="aba-aula"><div class="membro-painel">
-              <h3 data-aula-titulo></h3>
-              <p data-aula-resumo></p>
-              <div class="aula-acoes">
-                <button class="button button-secondary" type="button" data-concluir>Marcar aula como concluída</button>
-                <button class="button button-secondary" type="button" data-proxima>Próxima aula</button>
-              </div>
-            </div></div>
-            <div role="tabpanel" id="painel-prompts" aria-labelledby="aba-prompts" hidden><div class="membro-painel prompt-list"></div></div>
-            <div role="tabpanel" id="painel-arquivos" aria-labelledby="aba-arquivos" hidden><div class="membro-painel"><ul class="arquivo-list"></ul></div></div>
-          </div>
-        </div>
+            <p class="recado" data-link-message data-erro role="status" aria-live="polite"></p>
+            <button class="button button-primary" type="submit">Receber o link</button>
+          </form>
+        </section>
+        <section data-entrada="enviado" hidden>
+          <h1 tabindex="-1">Veja seu e-mail</h1>
+          <p class="lead">Se houver compra com <strong data-enviado-para></strong>, o link chega em instantes.</p>
+          <p class="apoio">Ele vale por 30 minutos e funciona uma vez. Não chegou? Olhe o spam.</p>
+          <button class="link-acao" type="button" data-outro-email>Usar outro e-mail</button>
+        </section>
       </div>
+      <figure class="foto"><div><Foto nome="livros" alt="Mulher lê um livro sentada no tapete da sala." sizes="(max-width: 56rem) 100vw, 56vw" pos="40% 60%" /></div></figure>
     </div>
-  </section>
+
+    <section class="area-aviso" data-state="falha" hidden>
+      <h1 tabindex="-1">Não conseguimos abrir sua área</h1>
+      <p class="lead">Confira a internet e tente de novo.</p>
+      <button class="button button-primary" type="button" data-tentar>Tentar de novo</button>
+    </section>
+
+    <section class="vazia" data-state="vazio" hidden>
+      <figure><Foto nome="livros" alt="Mulher lê um livro sentada no tapete da sala." sizes="(max-width: 56rem) 100vw, 46vw" pos="40% 60%" /></figure>
+      <div>
+        <h1 tabindex="-1">Nada liberado neste e-mail</h1>
+        <p class="lead">Você entrou como <strong data-who></strong>. Comprou com outro endereço?</p>
+        <button class="button button-primary" type="button" data-sair>Entrar com outro e-mail</button>
+        <p class="apoio">Se acabou de pagar com Pix, espere alguns segundos. Esta página muda sozinha.</p>
+      </div>
+    </section>
+
+    <div class="painel" id="inicio" data-state="lista" hidden>
+      <header class="ola">
+        <h1 data-ola tabindex="-1">Sua área</h1>
+        <button class="link-acao" type="button" data-guia-abrir>Ver o guia</button>
+      </header>
+      <p class="recado" data-escopo hidden>Você está vendo só a compra feita neste navegador. Para ver todas, entre pelo link enviado ao seu e-mail.</p>
+      <div class="meus" data-cartoes></div>
+      <div class="area-duas">
+        <section aria-labelledby="compras-titulo" data-compras-bloco>
+          <h2 id="compras-titulo">Sua compra</h2>
+          <div data-compras></div>
+        </section>
+        <section aria-labelledby="ajuda-titulo" data-ajuda>
+          <h2 id="ajuda-titulo">Ajuda</h2>
+          <ul class="linhas">
+            <li><a href={zap} target="_blank" rel="noreferrer">WhatsApp</a><span>fale com a equipe</span></li>
+            <li><a href={`mailto:${vendedor.email}`}>E-mail</a><span>{vendedor.email}</span></li>
+          </ul>
+          <p class="apoio">Você entrou como <span data-who></span>.</p>
+        </section>
+      </div>
+      <section class="outros" data-outros hidden aria-labelledby="outros-titulo"><h2 id="outros-titulo">Você ainda não tem</h2><div></div></section>
+    </div>
+
+    <article class="aula" data-state="aula" hidden>
+      <div class="cinema" data-player></div>
+      <div class="aula-corpo">
+        <div class="aula-principal">
+          <p class="aula-curso"><a href="#inicio" data-curso></a><span data-aula-n></span></p>
+          <h1 data-aula-titulo tabindex="-1"></h1>
+          <p class="lead" data-aula-resumo></p>
+          <p class="aula-acoes" data-acoes>
+            <button class="button button-primary" type="button" data-concluir>Marcar como vista</button>
+            <a class="link-acao" data-proxima>Próxima aula</a>
+          </p>
+          <section data-bloco="prompts"><h2>Prompts</h2><div class="prompt-list"></div></section>
+          <section data-bloco="arquivos"><h2>Materiais</h2><ul class="linhas arquivo-list"></ul></section>
+        </div>
+        <nav class="aula-lista" data-bloco="aulas" aria-labelledby="aulas-titulo">
+          <h2 id="aulas-titulo">Aulas</h2>
+          <p data-progresso role="status"></p>
+          <progress aria-label="Aulas vistas" value="0" max="1"></progress>
+          <ol data-aulas></ol>
+          <p class="apoio">O que você marca fica só neste navegador.</p>
+        </nav>
+      </div>
+    </article>
+
+    <section class="folha-so" data-state="recibo" hidden>
+      <a class="link-acao" href="#inicio">Voltar</a>
+      <h1 tabindex="-1">Recibo</h1>
+      <dl class="recibo" data-recibo></dl>
+      <p class="apoio">Vendido por {vendedor.razaoSocial}, CNPJ {vendedor.cnpj}. {vendedor.endereco}.</p>
+      <button class="button button-primary" type="button" data-imprimir>Imprimir ou salvar</button>
+    </section>
+
+    <div class="folha-so" data-state="devolucao" hidden>
+      <a class="link-acao" href="#inicio">Voltar</a>
+      <section data-devolucao="pedir">
+        <h1 tabindex="-1">Quer desistir da compra?</h1>
+        <p class="lead">Você pode pedir a devolução de <span data-valor></span> até <strong data-prazo></strong>.</p>
+        <p data-regra></p>
+        <p>Nossa equipe faz a devolução. Depois dela, o acesso a <span data-titulo></span> é encerrado.</p>
+        <form data-devolucao-form>
+          <div class="field">
+            <label for="devolucao-motivo">O que não funcionou para você?</label>
+            <p class="field-hint" id="devolucao-dica">Só se quiser contar.</p>
+            <textarea id="devolucao-motivo" name="motivo" rows="3" maxlength="600" aria-describedby="devolucao-dica"></textarea>
+          </div>
+          <p class="recado" data-devolucao-erro data-erro role="alert"></p>
+          <p class="aula-acoes"><button class="button button-primary" type="submit">Pedir a devolução</button><a class="link-acao" href="#inicio">Manter a compra</a></p>
+        </form>
+      </section>
+      <section data-devolucao="pedida" hidden>
+        <h1 tabindex="-1">Recebemos seu pedido</h1>
+        <p class="lead">Você pediu a devolução de <span data-valor></span> em <strong data-pedida></strong>.</p>
+        <p>Nossa equipe faz a devolução. Até lá, seu acesso continua.</p>
+        <p><a href={whatsappUrl('pedido de devolução')} target="_blank" rel="noreferrer">Falar no WhatsApp</a></p>
+      </section>
+      <section data-devolucao="devolvida" hidden>
+        <h1 tabindex="-1">Compra devolvida</h1>
+        <p class="lead">Devolvemos <span data-valor></span>. O acesso a <span data-titulo></span> foi encerrado.</p>
+        <p>O dinheiro volta pela mesma forma de pagamento. Não apareceu? <a href={whatsappUrl('devolução que não chegou')} target="_blank" rel="noreferrer">Fale no WhatsApp</a>.</p>
+      </section>
+      <section data-devolucao="fora" hidden>
+        <h1 tabindex="-1">O prazo terminou</h1>
+        <p class="lead">Dava para desistir até <strong data-prazo></strong>. Se algo deu errado, fale com a gente.</p>
+        <p data-regra></p>
+        <p class="aula-acoes"><a class="button button-primary" href={whatsappUrl('devolução fora do prazo')} target="_blank" rel="noreferrer">Falar no WhatsApp</a><a class="link-acao" href={`mailto:${vendedor.email}`}>{vendedor.email}</a></p>
+      </section>
+    </div>
+    <noscript><section class="area-aviso"><h1>Ligue o JavaScript para entrar</h1><p class="lead">A área do cliente precisa dele. Se preferir, escreva para <a href={`mailto:${vendedor.email}`}>{vendedor.email}</a>.</p></section></noscript>
+  </div>
 </BaseLayout>
 
 <script>
-  import { PENDING_KEY, pollOrder } from '../../../javascript/checkout';
-  import { mountMember, type Recurso } from '../../../javascript/member';
-  const show = (name: string) => document.querySelectorAll<HTMLElement>('[data-state]').forEach((el) => { el.hidden = el.dataset.state !== name; });
-  const erro = document.querySelector<HTMLElement>('[data-erro]')!;
-  let mounted = '';
-
-  function render(data: { email: string; escopo: string; produtos: Recurso[] }) {
-    const who = document.querySelector<HTMLElement>('[data-who]')!;
-    who.textContent = `Conectado como ${data.email}`; who.hidden = false;
-    document.querySelector<HTMLElement>('[data-sair]')!.hidden = false;
-    document.querySelector<HTMLElement>('[data-escopo]')!.hidden = data.escopo === 'conta';
-    if (!data.produtos.length) return show('vazio');
-    // Um pagamento confirmado chama render de novo; só monta outra vez se a lista mudou.
-    const ids = data.produtos.map((item) => item.id).join();
-    if (mounted) { if (ids !== mounted) location.reload(); return; }
-    mounted = ids;
-    mountMember(document.querySelector<HTMLElement>('.membro')!, data.produtos);
-    show('lista');
-  }
-
-  async function load() {
-    const response = await fetch('/api/acesso/eu', { credentials: 'same-origin' }).catch(() => null);
-    if (!response) { erro.textContent = 'Sem conexão com o servidor. Recarregue a página para tentar de novo.'; erro.hidden = false; return show('none'); }
-    if (response.status === 401) return show('entrar');
-    render(await response.json());
-  }
-
-  async function start() {
-    const params = new URLSearchParams(location.search);
-    const token = params.get('entrar');
-    if (token) {
-      history.replaceState({}, '', '/acesso/');
-      const response = await fetch('/api/acesso/entrar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) }).catch(() => null);
-      if (!response?.ok) { erro.textContent = 'Este link expirou ou já foi usado. Peça um novo link abaixo.'; erro.hidden = false; }
-    }
-    try {
-      const pending = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null');
-      if (pending) void pollOrder(pending, (state) => { if (state === 'pago') void load(); });
-    } catch { /* sem armazenamento */ }
-    await load();
-  }
-
-  document.querySelector('[data-link-form]')?.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const form = event.currentTarget as HTMLFormElement;
-    const input = form.querySelector<HTMLInputElement>('input[name="email"]')!;
-    const fieldError = form.querySelector<HTMLElement>('[data-error="email"]')!;
-    const message = form.querySelector<HTMLElement>('[data-link-message]')!;
-    const button = form.querySelector<HTMLButtonElement>('button')!;
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.value.trim())) { fieldError.textContent = 'Informe um e-mail válido, como nome@exemplo.com'; fieldError.hidden = false; input.setAttribute('aria-invalid', 'true'); input.focus(); return; }
-    fieldError.hidden = true; input.removeAttribute('aria-invalid');
-    button.disabled = true; button.textContent = 'Enviando…';
-    try {
-      const response = await fetch('/api/acesso/link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: input.value.trim() }) });
-      message.textContent = response.status === 202 ? 'Se este e-mail tiver recursos liberados, o link chega em instantes. Confira também o spam' : response.status === 503 ? 'O envio de e-mail está fora do ar agora. Tente de novo em alguns minutos' : 'Não foi possível enviar agora. Tente de novo em um minuto';
-    } catch { message.textContent = 'Sem conexão com o servidor. Tente de novo'; }
-    finally { button.disabled = false; button.textContent = 'Enviar link de acesso'; }
-  });
-
-  document.querySelector('[data-sair]')?.addEventListener('click', async () => {
-    await fetch('/api/acesso/sair', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
-    location.reload();
-  });
-
-  void start();
+  import { mountArea } from '../../../javascript/member';
+  mountArea(document.querySelector<HTMLElement>('[data-area]')!);
 </script>

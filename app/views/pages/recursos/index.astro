@@ -19,7 +19,7 @@ const tipos = [...new Map(recursos.map((item) => [item.tipo, item.tipoLabel]))];
   <section class="page-body" aria-labelledby="recursos-title">
     <div class="container">
       <h2 id="recursos-title" class="sr-only">Biblioteca</h2>
-      {mostrarRascunhos && <p class="notice">Homologação: itens em rascunho aparecem aqui e usam o Asaas sandbox.</p>}
+      {mostrarRascunhos && <p class="notice">Ambiente de teste. Os recursos em rascunho aparecem aqui, e nenhuma compra é cobrada de verdade.</p>}
       {recursos.length > 0 ? (
         <>
         {tipos.length > 1 && (

@@ -11,6 +11,10 @@ const paid = new Set(['confirmed', 'received']);
 const held = new Set(['canceled', 'disputed']);
 const open = new Set(['pending', 'overdue']);
 const chargeId = /^chg_[A-Za-z0-9_-]{1,120}$/;
+// Compra de teste recusada pelo Pay antes de gravar: sem janela aberta, limite de compras ou valor alto demais.
+const testRefusals = new Set(['test_window_closed', 'test_window_full', 'test_amount_too_high']);
+// Cadastro do comprador recusado: formato que o Pay não aceita ou documento que o provedor recusou.
+const documentRefusals = new Set(['invalid_request', 'provider_rejected']);
 const storeMethods = new Map([['pix', 'pix'], ['credit_card', 'cartao']]);
 const SALES_FRESH_MS = 60000, SALES_STALE_MS = 300000;
 const restrictive = new Set(['disputed', 'canceled', 'refunded']);
@@ -151,6 +155,10 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
   // Nenhuma cobrança existe para este pedido. A compra recomeça com outro.
   const expire = order => save({ ...order, estado: 'vencido', paymentIssue: 'prazo_sem_cobranca', updatedAt: new Date().toISOString() });
 
+  const closeTest = ({ chargeAttempted, ...order }) => save({ ...order, estado: 'vencido', paymentIssue: 'teste_fechado', updatedAt: new Date().toISOString() });
+
+  const refuseDocument = order => save({ ...order, estado: 'falhou', paymentIssue: 'documento_recusado', updatedAt: new Date().toISOString() });
+
   // Falha temporária ou falta de vaga: o pedido fica como estava e o navegador reenvia depois de `wait` segundos.
   const later = (order, wait = RETRY_SECONDS) => ({ order, status: 202, wait });
 
@@ -201,6 +209,8 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
       const link = await client.customer(order.customerRef, buyer, expected.accountRef);
       if (temporary(link.status)) return { ...later(order, link.retryAfter), busy: link.status === 0 };
       const { status, data } = link;
+      // Documento recusado: nada foi cobrado, e a referência recusada não serve de novo. A compra recomeça com outro pedido.
+      if (status === 422 && documentRefusals.has(data?.code)) return { order: await refuseDocument(order), status: 422 };
       if (status === 409 || !accountMatches(order, data) || data.customer_ref !== order.customerRef) {
         const reason = data?.code === 'account_mismatch' || (data?.account_ref && data.account_ref !== expected.accountRef)
           ? 'conta_incompativel' : 'vinculo_cliente';
@@ -221,6 +231,7 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
     // O dia virou entre a conferência e o envio. O Pay valida o vencimento antes de gravar.
     const refusedDate = { ...order, chargeAttempted: undefined };
     if (status === 422 && data?.code === 'invalid_request' && expired(refusedDate)) return { order: await expire(refusedDate), status: 202 };
+    if (order.teste && [409, 422].includes(status) && testRefusals.has(data?.code)) return { order: await closeTest(order), status: 202 };
     if ([200, 201, 202].includes(status) && matches(order, data) && accountMatches(order, data)) {
       return { order: await apply(order, data), status };
     }
@@ -262,6 +273,8 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
             order_id: order.id, amount_cents: order.valor, currency: 'BRL',
             method: order.metodo === 'pix' ? 'pix' : 'credit_card', customer_ref: order.customerRef, due_date: order.dueDate,
             expected_account_ref: client.identity.accountRef,
+            // Só na compra do produto de teste. Nas outras o campo não existe: o Pay recusa `false`.
+            ...(order.teste === true && { test: true }),
           },
         },
       };
@@ -274,6 +287,7 @@ export function createPaymentsOrders({ client, store, grants, outbox, locked, fu
         if (found.status === 404) return later(found.order);
         return { order: found.order, status: found.status === 200 && found.order.estado !== 'processando' ? 200 : 202 };
       }
+      if (order.paymentIssue === 'documento_recusado') return { order, status: 422 };
       if (order.paymentReview || order.estado === 'vencido') return { order, status: 202 };
       if (expired(order)) return { order: await expire(order), status: 202 };
       if (!hasIdentity(order) || order.paymentAttempt.body.customer_ref !== order.customerRef) {

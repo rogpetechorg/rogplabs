@@ -1,11 +1,5 @@
 /* Abertura com o ciclo de teste que a pessoa gira; cursos em abas. Títulos em Literata (OFL). */
-.home :is(h1, h2, .course-tablist strong) { font-family: "Literata Variable", "Literata reserva", Georgia, serif; font-weight: 500; letter-spacing: -0.015em; }
-
-@font-face {
-  font-family: "Literata reserva";
-  src: local("Georgia"), local("Times New Roman"), local("Liberation Serif");
-  size-adjust: 104%;
-}
+.home :is(h1, h2, .course-tablist strong) { font-family: var(--font-title); font-weight: 500; letter-spacing: -0.015em; }
 
 .hero { padding-block: 2rem 6.5rem; }
 .hero h1 { font-size: clamp(2.5rem, 1.35rem + 4.6vw, 4.75rem); line-height: 1.04; }
@@ -25,7 +19,6 @@
 
 .ciclo-estado { min-height: 1.875rem; font-size: 1.125rem; }
 .ciclo-estado strong { font-weight: 600; }
-.ciclo-fundo { fill: var(--color-campo); }
 :is(.ciclo-trilho, .ciclo-arco, .ciclo-saida) { fill: none; stroke-width: 40; }
 .ciclo-trilho { stroke: var(--color-border); }
 .ciclo-arco { stroke: var(--color-accent); }

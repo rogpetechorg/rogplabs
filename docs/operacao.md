@@ -9,7 +9,7 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 
 1. **Segredos e administradores.** Gera `ACCESS_SECRET` e `ADMIN_TOKEN` se faltarem e define quem entra em `/admin/`:
    `pnpm labs app configurar --app homologacao --admins "voce@exemplo.com:admin"`
-2. **E-mail do link de acesso.** Instala `app/mailers/access-mailer.html` como modelo transacional no Listmonk e grava o id:
+2. **E-mail do link de acesso.** Instala `app/mailers/access-mailer.txt`, o aviso de reembolso e o aviso de devolução para a equipe como modelos transacionais no Listmonk e grava os ids:
    `LISTMONK_URL=… LISTMONK_CREDENTIALS=usuario:token pnpm labs email instalar --app homologacao`
    Grave também `ACCESS_MAIL_CREDENTIALS`: conta de API só do rogpLabs, com `tx:send`, `subscribers:get` e `subscribers:manage`.
    Ela não precisa de `templates`; a instalação do modelo usa outra credencial, uma vez. Em homologação a conta é
@@ -20,6 +20,17 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
    A chave diz o ambiente (`_hmlg_` sandbox, `_prod_` produção); o comando recusa chave de produção em homologação e vice-versa.
 4. **Produtos.** `pnpm labs produtos importar db/seeds/produtos.json`, conteúdo, arquivos e publicar ([produtos.md](produtos.md)).
 5. **Teste com dinheiro real** em homologação (ver checklist abaixo) e repita 1–4 com `--app producao`.
+
+## E-mail que dá acesso
+
+Entrada, senha, convite e confirmação saem só em texto simples, sem parte HTML nem botão. A Brevo troca os links do HTML pelo contador de
+cliques dela e não deixa desligar isso por mensagem. O link de entrada é de uso único e abre a conta, então não pode passar por ali. Vale
+para todas as marcas. O aviso de reembolso continua em HTML porque não leva link de acesso. `test/integration/checkout.test.mjs` recusa a volta do HTML.
+
+**Ao publicar esta mudança, instale o modelo antes, em cada ambiente:** anote o `ACCESS_MAIL_TEMPLATE_ID` atual, rode
+`pnpm labs email instalar --app <app>` e só depois publique. O modelo novo se chama "rogpLabs · link de acesso em texto". O antigo fica no
+Listmonk e atende a versão no ar até a troca. Sem esse passo, o cliente recebe o código HTML do modelo antigo como texto. Para voltar à
+versão anterior do código, restaure também o id anotado.
 
 ## Variáveis
 
@@ -35,6 +46,7 @@ Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece 
 | `ACCESS_MAIL_FROM` | Remetente dos três e-mails da loja (link de acesso, entrada no `/admin/` e reembolso): `rogpLabs <noreply@notify.rogpe.tech>`, autorizado na Brevo. **Obrigatória:** vazia, a loja não envia e o `/healthz` mostra `email: false`. Grave antes de publicar |
 | `ACCESS_MAIL_REPLY_TO` | Endereço que recebe as respostas a esses e-mails: `contato@rogpe.tech` |
 | `ACCESS_MAIL_REFUND_TEMPLATE_ID` | Modelo do aviso de reembolso total. Vazio, o reembolso encerra o acesso sem avisar o comprador. Instale com `pnpm labs email instalar` e confira `emailReembolso` em `/healthz` |
+| `ACCESS_MAIL_ALERT_TEMPLATE_ID` | Modelo do aviso de pedido de devolução para a equipe. Vazio, o pedido fica gravado e o aviso espera na outbox até o modelo existir. Instale com `pnpm labs email instalar` e confira `emailEquipe` em `/healthz` |
 | `ASAAS_API_KEY`, `ASAAS_BASE_URL`, `ASAAS_WEBHOOK_TOKEN` | Pagamentos. Gravadas por `pnpm labs asaas conectar` |
 | `PAYMENTS_ENABLED` | Use `true` para encaminhar novos pedidos pagos ao rogp-payments. O padrão é desligado. |
 | `PAYMENTS_METHODS` | Formas que a loja vende pelo Pay: `pix`, `cartao` ou as duas, separadas por vírgula. Sem a variável, produção vende só por Pix e homologação aceita as duas. O cartão só entra em produção com autorização do Rodolfo. |
@@ -88,6 +100,10 @@ pnpm labs pay conectar --app homologacao --deploy
 A cobrança vence no dia seguinte ao pedido, e a tela do Pix mostra essa data. O QR Code do Asaas pode valer até um
 ano, mas a loja não mostra essa validade. Um Pix pago depois do vencimento libera o acesso normalmente.
 
+**Pix sem QR Code.** Em casos raros o Pay devolve a cobrança pendente sem o bloco `pix` e o entrega até 20 segundos depois. A página mostra
+"Estamos gerando o seu Pix", consulta o mesmo pedido a cada 5 segundos e troca sozinha para o QR Code. Depois de 60 segundos avisa da
+demora e oferece o WhatsApp. Ela nunca cria outro pedido por isso. A página de cobrança do Asaas só é oferecida no cartão.
+
 A loja consulta `GET /v1/account` a cada minuto. A compra só abre com a conta esperada disponível, e a página
 mostra apenas os métodos de `allowed_methods` que a loja conhece (Pix e cartão). Conta divergente ou fechada
 esconde o formulário e leva à fila. Uma queda do Pay mantém a última resposta boa por cinco minutos.
@@ -111,6 +127,8 @@ O Pay aceita 600 chamadas por minuto da loja, com no máximo 10 compras em emiss
   leva a uma nova consulta.
 - **Prazo.** Se o vencimento passar antes de existir cobrança, o pedido termina como `vencido` com
   `paymentIssue: prazo_sem_cobranca`, e o próximo envio cria outro.
+- **CPF ou CNPJ recusado** (422 `invalid_request` ou `provider_rejected` no cadastro do comprador). O pedido termina como `falhou`, com
+  `paymentIssue: documento_recusado`, sem cobrança. A pessoa vê o erro ao lado do campo, e a nova tentativa cria outro pedido.
 
 Cadastre `/webhooks/payments` como destino autorizado do produto no Payments.
 Se `ASAAS_API_KEY` estiver preenchida, `pay desligar` não fecha a compra: a loja passa a vender direto pelo Asaas. É o caso
@@ -222,13 +240,33 @@ Pela API, com chave: `GET /api/admin/versoes` e `PUT /api/admin/versoes` com `{ 
 
 ## Prazo de desistência
 
-`config/desistencia.json` guarda a regra. `dias` é o prazo geral, contado do pagamento. `prevenda.dias` vale para quem compra antes do
-início da turma, contado de `prevenda.contaDe`: `"pagamento"` ou `"inicio"`. Com `null`, a pré-venda segue o prazo geral e o site não anuncia
-outro. Mudar esse valor e publicar atualiza os termos e a página do curso. Rodolfo escolheu `"inicio"` em
-28/12/2026.
+`config/desistencia.json` guarda a regra. `dias` é o prazo geral, contado do pagamento. `turma.dias` vale para recurso com data de início:
+
+| Pagamento | Último dia para desistir |
+|---|---|
+| antes do início da turma | 30 dias depois do início |
+| no dia do início ou depois | 30 dias depois do pagamento |
+
+Nos dois casos a devolução é do valor inteiro. Rodolfo decidiu a primeira linha em 28/12/2026 e a segunda em 01/01/2027. Vale o dia do pagamento em
+Brasília, não o dia em que o pedido foi criado. A frase da regra é uma só, `withdrawalText` em `app/models/withdrawal.mjs`, usada na página
+do curso, na compra, na área do cliente, nos termos, no e-mail da compra e no aviso à equipe. Não apague a data de início depois que a turma
+começar: sem ela, a compra cai no prazo geral.
 
 Cada pedido guarda a regra do dia da compra, então a mudança não altera compras antigas. `/admin/` e `pnpm labs pedidos listar` mostram o
 último dia para desistir. O reembolso continua manual: a loja não recusa nem faz estorno sozinha.
+
+### Pedido de devolução
+
+Na área do cliente, a compra paga mostra "Pedir devolução" até o último dia do prazo. Depois dele, a tela mostra o contato. O pedido grava
+`devolucaoPedida` (`em`, `motivo` opcional e `avisadaEm`) no próprio pedido, sem mudar o estado nem o acesso. `/admin/` e
+`pnpm labs pedidos listar` mostram a data; o motivo aparece só em `/admin/`.
+
+A equipe recebe um e-mail em `alertas@rogpe.tech` com o número do pedido, o valor, a data do pedido e o prazo, sem dado da pessoa. É o job
+`payments.devolucao`, um por pedido, que repete sem limite até sair. Depois de fazer a devolução no rogpay, o aviso de cobrança devolvida
+encerra o acesso como antes.
+
+**Volta de versão.** A versão anterior abre os pedidos com `devolucaoPedida` e conserva o campo. Ela não conhece o job: tenta 12 vezes e o marca
+como `falhou`. Ao publicar de novo, repita esses jobs em `POST /api/admin/outbox/<id>/repetir`.
 
 ## Teste com a loja fechada, abertura e volta
 

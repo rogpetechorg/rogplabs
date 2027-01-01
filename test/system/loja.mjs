@@ -2,65 +2,20 @@
 // A aplicação é a real, com o build de dist/. Asaas e Listmonk são simulados: nada é cobrado nem enviado.
 // Uso: pnpm build && TEST_TOOLS_PACKAGE=<pasta com @playwright/test>/package.json pnpm test:e2e
 import assert from 'node:assert/strict';
-import { mkdir, readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
-import { join, resolve } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { setup } from '../support.mjs';
-
-const require = createRequire(process.env.TEST_TOOLS_PACKAGE || resolve('.launch-local/tools/package.json'));
-const { chromium } = require('@playwright/test');
-const output = process.env.ARTIFACT_DIR || resolve('.launch-local/artifacts/e2e');
-await mkdir(output, { recursive: true });
-
-const freePort = () => new Promise(done => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
-
-async function abrir(t, { viewport = { width: 1440, height: 900 }, env = {}, handle } = {}) {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const ctx = await setup({ root: resolve('dist'), port, handle, env: { PUBLIC_ORIGIN: origin, ...env } });
-  t.after(ctx.close);
-  const { produtos } = JSON.parse(await readFile('db/seeds/produtos.json', 'utf8'));
-  const { prevenda } = JSON.parse(await readFile('config/lancamento.json', 'utf8'));
-  assert.equal((await ctx.admin('POST', '/produtos/importar', { produtos })).status, 200);
-  for (const id of prevenda) assert.equal((await ctx.admin('POST', `/produtos/${id}/publicar`)).status, 200);
-  const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--disable-dev-shm-usage', '--no-sandbox'] });
-  t.after(() => browser.close());
-  const context = await browser.newContext({ viewport, timezoneId: 'America/Sao_Paulo' });
-  context.setDefaultTimeout(10000);
-  const errors = [];
-  const page = await context.newPage();
-  page.on('pageerror', error => errors.push(error.message));
-  page.on('response', r => { if (r.url().startsWith(origin) && r.status() >= 500) errors.push(`${r.status()} ${r.url()}`); });
-  const foto = nome => page.screenshot({ path: join(output, `${nome}.png`), fullPage: true });
-  return { ...ctx, origin, browser, page, errors, foto };
-}
-
-// O exemplo de negócios também tem um botão Recusar; aqui vale o do aviso de medição.
-const semMedicao = page => page.locator('.measurement-notice').getByRole('button', { name: 'Recusar', exact: true }).click();
-const semEstouro = async page => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `estouro horizontal em ${page.url()}`);
-
-// Contraste do texto com o fundo do próprio botão (WCAG AA). Pega cor herdada que apaga o rótulo.
-async function legivel(locator) {
-  const razao = await locator.evaluate(el => {
-    const lum = cor => { const v = cor.match(/[\d.]+/g).slice(0, 3).map(x => { const c = x / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
-    const { color, backgroundColor } = getComputedStyle(el);
-    const [a, b] = [lum(color), lum(backgroundColor)].sort((x, y) => y - x);
-    return (a + 0.05) / (b + 0.05);
-  });
-  assert.ok(razao >= 4.5, `texto do botão com contraste ${razao.toFixed(2)}`);
-}
+import { abrir, captura, legivel, output, QR, semEstouro, semMedicao } from './apoio.mjs';
 
 async function comprar(page) {
   const form = page.locator('[data-checkout-form]');
-  await form.getByRole('button', { name: 'Gerar cobrança' }).click();
+  await form.getByRole('button', { name: 'Gerar o Pix' }).click();
   await form.locator('[data-error=email]:not([hidden])').waitFor();
   await form.getByLabel('Nome completo').fill('Pessoa de Teste');
   await form.getByLabel('E-mail').fill('compra@example.com');
-  await form.getByLabel('CPF ou CNPJ').fill('529.982.247-25');
+  await form.getByLabel('CPF ou CNPJ', { exact: true }).fill('529.982.247-25');
   await form.locator('[name=aceite]').check();
-  await form.getByRole('button', { name: 'Gerar cobrança' }).click();
+  await form.getByRole('button', { name: 'Gerar o Pix' }).click();
   await page.locator('[data-pix]:not([hidden])').waitFor();
   assert.equal(await page.locator('[data-pix-code]').inputValue(), '000201PIX');
 }
@@ -97,10 +52,12 @@ describe('loja no navegador', { concurrency: 4 }, () => {
 
   it('curso em pré-venda: da home ao Pix pago e à área do cliente', async t => {
     const { origin, page, errors, asaas, foto, browser } = await abrir(t);
-    await page.goto(origin); await semMedicao(page);
+    // Versão fixa: `/` sorteia, e na versão 2 este link fica dentro de uma aba.
+    await page.goto(`${origin}/?versao=1`); await semMedicao(page);
     await page.locator('main a[href="/recursos/curso-ia-para-negocios/"]:visible').first().click();
     await page.waitForURL('**/recursos/curso-ia-para-negocios/');
     assert.match(await page.locator('.checkout-price').textContent(), /99,90/);
+    await page.getByRole('link', { name: 'Comprar o curso' }).click(); await page.waitForURL('**/comprar/');
     await comprar(page);
     await foto('curso-pix');
     assert.equal(asaas.charges, 1);
@@ -128,12 +85,13 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     await page.getByRole('navigation', { name: 'Menu móvel' }).getByRole('link', { name: 'Recursos' }).click();
     await page.waitForURL('**/recursos/'); await semEstouro(page);
     await page.locator('main a[href="/recursos/kit-teste/"]').first().click();
-    await page.waitForURL('**/recursos/kit-teste/');
+    await page.waitForURL('**/recursos/kit-teste/'); await semEstouro(page);
+    await page.locator('.compra-fixa a').click(); await page.waitForURL('**/comprar/');
     await comprar(page); await semEstouro(page);
     asaas.status = 'RECEIVED';
     await page.locator('[data-paid]:not([hidden])').waitFor({ timeout: 30000 });
     await page.getByRole('link', { name: 'Abrir na área do cliente' }).click();
-    await page.getByRole('tab', { name: 'Arquivos' }).click();
+    await page.getByRole('link', { name: 'Abrir', exact: true }).click();
     const [arquivo] = await Promise.all([page.waitForEvent('download'), page.locator('.arquivo-list a').first().click()]);
     assert.equal(await readFile(await arquivo.path(), 'utf8'), 'ZIPDATA');
     await semEstouro(page); await foto('area-kit-390');
@@ -142,9 +100,9 @@ describe('loja no navegador', { concurrency: 4 }, () => {
 
   it('venda fechada: o público não vê o formulário; quem entra na administração compra', async t => {
     const { browser, origin, page, errors, asaas, foto } = await abrir(t, { viewport: { width: 390, height: 844 }, env: { VENDA_PARA: 'equipe' } });
-    const curso = `${origin}/recursos/curso-ia-para-devs/`;
+    const curso = `${origin}/recursos/curso-ia-para-devs/comprar/`;
     await page.goto(curso); await semMedicao(page);
-    await page.getByText('Compra ainda não aberta').waitFor();
+    await page.getByRole('heading', { name: 'A compra ainda não abriu' }).waitFor();
     assert.equal(await page.locator('[data-checkout-form]').count(), 0);
     await fetch(`${origin}/api/admin/sessao/link`, { method: 'POST', headers: { 'content-type': 'application/json', origin }, body: JSON.stringify({ email: 'chefe@example.com' }) });
     const [entrada] = await Promise.all([page.waitForResponse(r => r.url().endsWith('/api/admin/sessao/entrar')), page.goto(asaas.mails.at(-1).data.link)]);
@@ -176,15 +134,15 @@ describe('loja no navegador', { concurrency: 4 }, () => {
         return Response.json(cobranca());
       },
     });
-    await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);
+    await page.goto(`${origin}/recursos/curso-ia-para-devs/comprar/`); await semMedicao(page);
     assert.deepEqual(await page.locator('[name=metodo]').evaluateAll(els => els.map(el => el.value)), ['pix']);
     await comprar(page); await semEstouro(page); await foto('curso-pay-pix-390');
-    const vencimento = `Vence em ${pay.vencimento.split('-').reverse().join('/')}`;
-    assert.equal(await page.locator('[data-pix-vence]').textContent(), vencimento);
+    const vencimento = pay.vencimento.split('-').reverse().join('/');
+    assert.ok((await page.locator('[data-pix-vence]').textContent()).endsWith(`${vencimento}.`));
     assert.doesNotMatch(await page.locator('[data-pix]').textContent(), /2030|Válido até/);
     await page.reload();
     await page.locator('[data-pix]:not([hidden])').waitFor();
-    assert.equal(await page.locator('[data-pix-vence]').textContent(), vencimento);
+    assert.ok((await page.locator('[data-pix-vence]').textContent()).endsWith(`${vencimento}.`));
     pay.estado = 'received'; pay.sequencia = 1;
     await page.locator('[data-paid]:not([hidden])').waitFor({ timeout: 30000 });
     await page.getByRole('link', { name: 'Abrir na área do cliente' }).click();
@@ -200,7 +158,7 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     const pay = { origem: 'http://127.0.0.1:3100', envios: [], recusar: 'emissao', recusas: 0, estado: 'pending', sequencia: 0 };
     const cobranca = () => ({ charge_id: 'chg_limite', order_id: pay.pedido, account_ref: conta.account_ref, amount_cents: 9990, currency: 'BRL', status: pay.estado, sequence: pay.sequencia,
       pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: '2030-01-01T00:00:00Z' } });
-    const recusa = () => { pay.recusas++; return Response.json({ code: 'rate_limited', retryable: true }, { status: 429, headers: { 'retry-after': '2' } }); };
+    const recusa = () => { pay.recusas++; return Response.json({ code: 'rate_limited', retryable: true }, { status: 429, headers: { 'retry-after': '4' } }); };
     const { origin, page, errors, foto } = await abrir(t, {
       viewport: { width: 390, height: 844 },
       env: {
@@ -213,7 +171,7 @@ describe('loja no navegador', { concurrency: 4 }, () => {
         if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), account_ref: conta.account_ref, status: 'linked' });
         if (init.method === 'POST') {
           pay.envios.push(init.headers['idempotency-key'] + init.body);
-          if (pay.recusar === 'emissao') return recusa();
+          if (pay.recusar === 'emissao') { pay.recusar = 'consulta'; return recusa(); } // recusa uma vez, por mais lenta que a máquina esteja
           pay.pedido = JSON.parse(init.body).order_id;
           return Response.json(cobranca(), { status: 201 });
         }
@@ -221,20 +179,19 @@ describe('loja no navegador', { concurrency: 4 }, () => {
       },
     });
     await page.addInitScript(() => { Math.random = () => 0; }); // sem o atraso sorteado
-    await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);
+    await page.goto(`${origin}/recursos/curso-ia-para-devs/comprar/`); await semMedicao(page);
     const form = page.locator('[data-checkout-form]');
     await form.getByLabel('Nome completo').fill('Pessoa de Teste');
     await form.getByLabel('E-mail').fill('limite@example.com');
-    await form.getByLabel('CPF ou CNPJ').fill('529.982.247-25');
+    await form.getByLabel('CPF ou CNPJ', { exact: true }).fill('529.982.247-25');
     await form.locator('[name=aceite]').check();
-    await form.getByRole('button', { name: 'Gerar cobrança' }).click();
+    await form.getByRole('button', { name: 'Gerar o Pix' }).click();
     const espera = form.getByRole('button', { name: 'Aguardando a vez…' });
     await espera.waitFor();
     assert.ok(await espera.isDisabled());
     assert.match(await form.locator('[data-checkout-message]').textContent(), /Nada foi cobrado/);
     await semEstouro(page); await foto('curso-limite-390');
 
-    pay.recusar = 'consulta';
     const pix = page.locator('[data-pix]:not([hidden])');
     await pix.waitFor();
     while (pay.recusas < 3) { assert.ok(await pix.isVisible(), 'QR Code sumiu'); await page.waitForTimeout(100); }
@@ -269,12 +226,152 @@ describe('loja no navegador', { concurrency: 4 }, () => {
           pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: '2030-01-01T00:00:00Z' } }, { status: init.method === 'POST' ? 201 : 200 });
       },
     });
-    await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);
+    await page.goto(`${origin}/recursos/curso-ia-para-devs/comprar/`); await semMedicao(page);
     await comprar(page);
     assert.equal(pay.provas, 1);
     assert.equal(pay.envios.length, 2);
     assert.equal(pay.envios[0], pay.envios[1]);
     assert.deepEqual(errors, []);
+  });
+
+  // Cobrança Pix pendente que nasce sem o QR Code, como o rogpay devolve em casos raros.
+  async function pixSemQr(t, { viewport = { width: 390, height: 844 } } = {}) {
+    const conta = { product_ref: 'rogplabs', environment: 'sandbox', account_ref: 'conta-teste' };
+    const pay = { origem: 'http://127.0.0.1:3100', pedidos: [], consultas: [], estado: 'pending', sequencia: 0, qr: false };
+    const cobranca = () => ({ charge_id: 'chg_tardio', order_id: pay.pedidos[0], account_ref: conta.account_ref, amount_cents: 9990, currency: 'BRL', status: pay.estado, sequence: pay.sequencia,
+      checkout_url: 'https://sandbox.asaas.com/i/chg_tardio', ...(pay.qr && { pix: { payload: '000201PIX', encoded_image: QR, expires_at: '2030-01-01T00:00:00Z' } }) });
+    const loja = await abrir(t, {
+      viewport,
+      env: {
+        ASAAS_API_KEY: '', PAYMENTS_ENABLED: 'true', PAYMENTS_BASE_URL: pay.origem, PAYMENTS_TOKEN: 'fixture', PAYMENTS_WEBHOOK_SECRET: 'p'.repeat(40),
+        PAYMENTS_EXPECTED_PRODUCT_REF: conta.product_ref, PAYMENTS_EXPECTED_ENVIRONMENT: conta.environment, PAYMENTS_EXPECTED_ACCOUNT_REF: conta.account_ref,
+      },
+      async handle(url, init) {
+        if (!url.startsWith(`${pay.origem}/`)) return null;
+        if (url.endsWith('/v1/account')) return Response.json({ ...conta, available: true, allowed_methods: ['pix'] });
+        if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), account_ref: conta.account_ref, status: 'linked' });
+        if (init.method === 'POST') { pay.pedidos.push(JSON.parse(init.body).order_id); return Response.json(cobranca(), { status: 201 }); }
+        pay.consultas.push(Date.now());
+        return Response.json(cobranca());
+      },
+    });
+    const { page, origin } = loja;
+    await page.goto(`${origin}/recursos/curso-ia-para-devs/comprar/`); await semMedicao(page);
+    const form = page.locator('[data-checkout-form]');
+    await form.getByLabel('Nome completo').fill('Pessoa de Teste');
+    await form.getByLabel('E-mail').fill('qr@example.com');
+    await form.getByLabel('CPF ou CNPJ', { exact: true }).fill('529.982.247-25');
+    await form.locator('[name=aceite]').check();
+    await form.getByRole('button', { name: 'Gerar o Pix' }).press('Enter');
+    const gerando = page.locator('[data-gerando]:not([hidden])'), aviso = page.locator('[data-pagamento-aviso]');
+    await gerando.waitFor();
+    assert.match(await gerando.textContent(), /Estamos gerando o seu Pix/);
+    assert.ok(await page.locator('[data-card]').isHidden(), 'a página do cartão apareceu no Pix');
+    assert.ok(await page.locator('[data-gerando-ajuda]').isHidden());
+    const umPedido = async () => {
+      assert.equal(pay.pedidos.length, 1);
+      assert.equal((await loja.app.storage.all('orders')).length, 1);
+      assert.deepEqual(loja.errors, []);
+    };
+    return { ...loja, pay, gerando, aviso, form, umPedido, pix: page.locator('[data-pix]:not([hidden])') };
+  }
+
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    it(`Pix sem QR Code em ${viewport.width}px: mostra que está gerando e troca sozinho quando ele chega`, async t => {
+      const { page, pay, gerando, aviso, pix, foto, umPedido } = await pixSemQr(t, { viewport });
+      assert.ok(await gerando.locator('h1').evaluate(el => el === document.activeElement), 'foco perdido ao enviar pelo teclado');
+      assert.match(await aviso.textContent(), /Estamos gerando o seu Pix/);
+      // Na página inteira o link fixo aparece solto no meio; o que vale é a janela.
+      const pular = page.locator('.skip-link');
+      const pularNaJanela = () => pular.evaluate(el => el.getBoundingClientRect().bottom > 0);
+      assert.equal(await pularNaJanela(), false, 'link de pular visível sem foco');
+      await page.screenshot({ path: join(output, `pix-gerando-janela-${viewport.width}.png`) });
+      await semEstouro(page); await foto(`pix-gerando-${viewport.width}`);
+      await page.waitForTimeout(10000);
+      assert.ok(await gerando.isVisible());
+      const espacos = pay.consultas.slice(1).map((em, i) => em - pay.consultas[i]);
+      assert.ok(espacos.length >= 1 && espacos.every(ms => ms >= 4900 && ms < 10000), `consultas a cada ${espacos} ms`);
+      pay.qr = true;
+      await pix.waitFor();
+      assert.equal(await page.locator('[data-pix-code]').inputValue(), '000201PIX');
+      assert.ok(await gerando.isHidden());
+      assert.match(await aviso.textContent(), /QR Code do Pix está pronto/);
+      assert.ok(await pix.locator('h1').evaluate(el => el === document.activeElement), 'foco perdido na troca');
+      await page.keyboard.press('Tab');
+      assert.ok(await page.locator('[data-pix-code]').evaluate(el => el === document.activeElement));
+      await semEstouro(page); await foto(`pix-chegou-${viewport.width}`);
+      await pular.focus();
+      assert.equal(await pularNaJanela(), true, 'link de pular escondido com foco');
+      await umPedido();
+    });
+  }
+
+  it('Pix sem QR Code: recarregar no meio continua o mesmo pedido, e depois de 60 s avisa da demora com o WhatsApp', async t => {
+    const { page, pay, gerando, aviso, pix, foto, umPedido } = await pixSemQr(t);
+    const guardado = () => page.evaluate(() => JSON.parse(localStorage.getItem('rogplabs:pedido')));
+    const { desde } = await guardado();
+    // A primeira consulta depois de recarregar falha: o pedido guardado continua, sem formulário pronto para gerar outro.
+    let falhas = 0;
+    await page.route('**/api/pedidos/*', route => falhas++ ? route.continue() : route.abort());
+    await page.reload();
+    await gerando.waitFor();
+    assert.equal((await guardado()).desde, desde);
+    assert.ok(await page.evaluate(() => document.activeElement === document.body), 'recarregar puxou o foco');
+    await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('rogplabs:pedido')); localStorage.setItem('rogplabs:pedido', JSON.stringify({ ...p, desde: p.desde - 61000 })); });
+    await page.reload();
+    await gerando.filter({ hasText: 'O seu Pix está demorando' }).waitFor();
+    assert.match(await gerando.textContent(), /pedido está guardado e nada foi cobrado/);
+    assert.match(await aviso.textContent(), /demorando/);
+    assert.match(await gerando.getByRole('link', { name: 'Falar no WhatsApp' }).getAttribute('href'), /^https:\/\/wa\.me\//);
+    await semEstouro(page); await foto('pix-demorando-390');
+    pay.qr = true;
+    await pix.waitFor();
+    await umPedido();
+  });
+
+  it('Pix sem QR Code: pagamento confirmado antes de o QR Code aparecer libera o recurso', async t => {
+    const { page, pay, gerando, aviso, umPedido } = await pixSemQr(t);
+    pay.estado = 'received'; pay.sequencia = 1;
+    await page.locator('[data-paid]:not([hidden])').waitFor();
+    assert.ok(await gerando.isHidden());
+    assert.equal(await aviso.textContent(), 'Pagamento confirmado');
+    await umPedido();
+  });
+
+  for (const [estado, titulo] of [['canceled', 'O pagamento foi cancelado'], ['overdue', 'Este Pix venceu']]) {
+    it(`cobrança ${estado} sem pagamento mostra o próprio texto, com e sem o QR Code na tela`, async t => {
+      const { page, pay, pix, umPedido } = await pixSemQr(t);
+      pay.qr = estado === 'canceled';
+      if (pay.qr) await pix.waitFor();
+      pay.estado = estado; pay.sequencia = 1;
+      await page.getByRole('heading', { name: titulo }).waitFor({ timeout: 20000 });
+      assert.match(await page.locator('[data-pagamento-aviso]').textContent(), /Nada foi cobrado/);
+      assert.ok(await pix.isHidden());
+      await umPedido();
+    });
+  }
+
+  it('Pix sem QR Code: em segundo plano com o relógio atrasado, voltar para a aba consulta na hora; movimento reduzido fica parado', async t => {
+    const { page, pay, gerando, pix, umPedido } = await pixSemQr(t);
+    const animacoes = () => gerando.evaluate(el => el.getAnimations({ subtree: true }).length);
+    assert.equal(await animacoes(), 3);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.equal(await animacoes(), 0);
+    // O navegador segura os temporizadores da aba escondida: os próximos só venceriam em dez minutos.
+    await page.evaluate(() => {
+      window.relogio = window.setTimeout; const real = window.setTimeout.bind(window);
+      window.setTimeout = (fn, ms, ...args) => real(fn, ms >= 1000 ? 600000 : ms, ...args);
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.escondida });
+      window.escondida = true;
+    });
+    await page.waitForTimeout(11000);
+    const antes = pay.consultas.length;
+    pay.qr = true;
+    await page.waitForTimeout(1000);
+    assert.equal(pay.consultas.length, antes);
+    await page.evaluate(() => { window.escondida = false; window.setTimeout = window.relogio; document.dispatchEvent(new Event('visibilitychange')); });
+    await pix.waitFor();
+    await umPedido();
   });
 
   it('502 do proxy depois de a cobrança nascer: o novo clique segue o mesmo pedido, com uma cobrança só', async t => {
@@ -303,17 +400,17 @@ describe('loja no navegador', { concurrency: 4 }, () => {
       const response = await route.fetch(), erro = erros[chaves.length - 1];
       return route.fulfill(erro ?? { response });
     });
-    await page.goto(`${origin}/recursos/curso-ia-para-devs/`); await semMedicao(page);
+    await page.goto(`${origin}/recursos/curso-ia-para-devs/comprar/`); await semMedicao(page);
     const form = page.locator('[data-checkout-form]');
     await form.getByLabel('Nome completo').fill('Pessoa de Teste');
     await form.getByLabel('E-mail').fill('gateway@example.com');
-    await form.getByLabel('CPF ou CNPJ').fill('529.982.247-25');
+    await form.getByLabel('CPF ou CNPJ', { exact: true }).fill('529.982.247-25');
     await form.locator('[name=aceite]').check();
     for (let i = 0; i < erros.length; i++) {
-      await form.getByRole('button', { name: 'Gerar cobrança' }).click();
+      await form.getByRole('button', { name: 'Gerar o Pix' }).click();
       await form.locator('[data-checkout-message]').filter({ hasText: 'Não recebemos a resposta' }).waitFor();
     }
-    await form.getByRole('button', { name: 'Gerar cobrança' }).click();
+    await form.getByRole('button', { name: 'Gerar o Pix' }).click();
     await page.locator('[data-pix]:not([hidden])').waitFor();
     assert.equal(await page.locator('[data-pix-code]').inputValue(), '000201PIX');
     assert.equal(chaves.length, 4);
@@ -329,7 +426,7 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     assert.match(await page.locator('.checkout-price').textContent(), /99,90/);
     assert.equal(await page.locator('[data-checkout-form]').count(), 0);
     await semEstouro(page); await foto('curso-sem-cobranca-390');
-    const entrar = page.getByRole('link', { name: 'Entrar na lista da pré-venda' });
+    const entrar = page.getByRole('link', { name: 'Entrar na lista', exact: true });
     await legivel(entrar);
     await entrar.click();
     await page.waitForURL(`${origin}/#fila`);
@@ -437,6 +534,89 @@ describe('loja no navegador', { concurrency: 4 }, () => {
     const [pedido] = await Promise.all([page.waitForRequest('**/api/leads'), enviar.click()]);
     assert.equal(pedido.postDataJSON().whatsapp, '(11) 90000-0000');
     await semEstouro(page);
+    assert.deepEqual(errors, []);
+  });
+
+  it('produto de teste: 404 e fora da lista e do mapa para o público; a equipe compra em 390 e 1440; trocar o produto no formulário não funciona', async t => {
+    const conta = { product_ref: 'rogplabs', environment: 'sandbox', account_ref: 'conta-teste' };
+    const pay = { origem: 'http://127.0.0.1:3100', cobrancas: new Map(), marcas: [], fechado: false };
+    const { browser, origin, page, errors, asaas, admin } = await abrir(t, {
+      env: {
+        ASAAS_API_KEY: '', PAYMENTS_ENABLED: 'true', PAYMENTS_BASE_URL: pay.origem, PAYMENTS_TOKEN: 'fixture', PAYMENTS_WEBHOOK_SECRET: 'p'.repeat(40),
+        PAYMENTS_EXPECTED_PRODUCT_REF: conta.product_ref, PAYMENTS_EXPECTED_ENVIRONMENT: conta.environment, PAYMENTS_EXPECTED_ACCOUNT_REF: conta.account_ref,
+      },
+      async handle(url, init) {
+        if (!url.startsWith(`${pay.origem}/`)) return null;
+        if (url.endsWith('/v1/account')) return Response.json({ ...conta, available: true, allowed_methods: ['pix'] });
+        if (init.method === 'PUT') return Response.json({ customer_ref: url.split('/').at(-1), account_ref: conta.account_ref, status: 'linked' });
+        if (init.method === 'POST') {
+          const { order_id, amount_cents, test } = JSON.parse(init.body);
+          pay.marcas.push(test);
+          if (pay.fechado) return Response.json({ code: 'test_window_closed', retryable: false }, { status: 409 });
+          pay.cobrancas.set(order_id, { charge_id: `chg_${pay.cobrancas.size}`, order_id, amount_cents, account_ref: conta.account_ref, currency: 'BRL', status: 'pending', sequence: 0,
+            pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: '2030-01-01T00:00:00Z' } });
+          return Response.json(pay.cobrancas.get(order_id), { status: 201 });
+        }
+        return Response.json(pay.cobrancas.get(url.split('/').at(-1)));
+      },
+    });
+    const { produtos: [teste] } = JSON.parse(await readFile('db/seeds/produto-teste.json', 'utf8'));
+    assert.equal((await admin('POST', '/produtos/importar', { produtos: [teste] })).status, 200);
+    assert.equal((await admin('POST', `/produtos/${teste.id}/publicar`)).status, 200);
+    const curso = `${origin}/recursos/${teste.id}/`, endereco = `${curso}comprar/`;
+
+    // Público, com a venda aberta: igual a um produto que não existe.
+    const inexistente = await page.request.get(`${origin}/recursos/nao-existe/`);
+    for (const url of [curso, endereco]) {
+      const oculto = await page.request.get(url);
+      assert.deepEqual([oculto.status(), await oculto.text()], [404, await inexistente.text()]);
+    }
+    for (const caminho of ['/', '/?versao=2', '/recursos/', '/sitemap.xml', '/llms.txt', '/api/produtos']) assert.doesNotMatch(await (await page.request.get(origin + caminho)).text(), new RegExp(`${teste.id}|${teste.titulo}`), caminho);
+    await page.goto(`${origin}/recursos/curso-ia-para-devs/comprar/`); await semMedicao(page);
+    await page.locator('[data-compra]').evaluate((el, id) => { el.dataset.produto = id; }, teste.id);
+    await page.route('**/api/pedidos', route => route.continue({ postData: JSON.stringify({ ...route.request().postDataJSON(), produto: teste.id, preco: 1 }) }));
+    const form = page.locator('[data-checkout-form]');
+    await form.getByLabel('Nome completo').fill('Pessoa de Teste');
+    await form.getByLabel('E-mail').fill('comum@example.com');
+    await form.getByLabel('CPF ou CNPJ', { exact: true }).fill('529.982.247-25');
+    await form.locator('[name=aceite]').check();
+    await form.getByRole('button', { name: 'Gerar o Pix' }).click();
+    await form.locator('[data-checkout-message]').filter({ hasText: 'não está disponível' }).waitFor();
+    assert.equal(pay.cobrancas.size, 0);
+
+    await fetch(`${origin}/api/admin/sessao/link`, { method: 'POST', headers: { 'content-type': 'application/json', origin }, body: JSON.stringify({ email: 'chefe@example.com' }) });
+    const equipe = await browser.newContext(), entrada = await equipe.newPage();
+    await Promise.all([entrada.waitForResponse(r => r.url().endsWith('/api/admin/sessao/entrar')), entrada.goto(asaas.mails.at(-1).data.link)]);
+    for (const [i, width] of [390, 1440].entries()) {
+      const tela = await equipe.newPage(); await tela.setViewportSize({ width, height: 900 });
+      await tela.goto(endereco);
+      if (!i) await semMedicao(tela);
+      await tela.evaluate(() => localStorage.removeItem('rogplabs:pedido')); await tela.reload();
+      await tela.getByText('Produto de teste da equipe').waitFor();
+      assert.match(await tela.locator('meta[name=robots]').getAttribute('content'), /noindex/);
+      await semEstouro(tela);
+      await captura(tela, `produto-teste-${width}`);
+      if (!i) {
+        pay.fechado = true;
+        const compra = tela.locator('[data-checkout-form]');
+        await compra.getByLabel('Nome completo').fill('Pessoa de Teste');
+        await compra.getByLabel('E-mail').fill('compra@example.com');
+        await compra.getByLabel('CPF ou CNPJ', { exact: true }).fill('529.982.247-25');
+        await compra.locator('[name=aceite]').check();
+        await compra.getByRole('button', { name: 'Gerar o Pix' }).click();
+        await compra.locator('[data-checkout-message]').filter({ hasText: 'O teste está fechado agora' }).waitFor();
+        await semEstouro(tela); await captura(tela, 'produto-teste-fechado-390');
+        pay.fechado = false;
+        await tela.reload();
+      }
+      await comprar(tela);
+      assert.equal([...pay.cobrancas.values()].at(-1).amount_cents, teste.preco);
+      await tela.close();
+    }
+    assert.equal(pay.cobrancas.size, 2);
+    assert.deepEqual(pay.marcas, [true, true, true]);
+    // A lista e o mapa não mostram o teste nem para a equipe.
+    for (const caminho of ['/recursos/', '/sitemap.xml']) assert.doesNotMatch(await (await equipe.request.get(origin + caminho)).text(), new RegExp(teste.id));
     assert.deepEqual(errors, []);
   });
 

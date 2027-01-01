@@ -17,13 +17,13 @@ export function createAccess({ config, store, mailer }) {
   return {
     enabled: Boolean(tokens),
     canEmail: Boolean(tokens && mailer),
-    async sendLink(email, { para = 'conta', titulo, conservative = false } = {}) {
+    async sendLink(email, { para = 'conta', titulo, desistencia, conservative = false } = {}) {
       if (!tokens || !mailer) return false;
       const token = tokens.sign({ k: `link-${para}`, e: email, n: crypto.randomUUID(), x: Date.now() + LINK_MINUTES * 60000 });
       return mailer.send(email, {
         link: `${config.publicOrigin}${linkPath[para]}?entrar=${encodeURIComponent(token)}`,
         titulo: titulo || (para === 'admin' ? 'a administração do rogpLabs' : 'seus recursos'),
-        validade: `${LINK_MINUTES} minutos`,
+        validade: `${LINK_MINUTES} minutos`, ...(desistencia && { desistencia }),
       }, { conservative });
     },
     // Consome o link (uma vez) e devolve o cabeçalho Set-Cookie da sessão.

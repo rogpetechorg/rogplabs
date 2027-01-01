@@ -6,7 +6,8 @@
 .hero .button-primary { background: var(--color-on-campo); color: light-dark(#ffffff, #42279f); }
 .hero .button-primary:hover { background: light-dark(#352a57, #e6dffc); }
 .hero :focus-visible, .site-header :focus-visible { outline-color: currentColor; }
-.hero > .container > img { position: absolute; right: max(2.5rem, calc(50% - 36.25rem)); bottom: 0; width: min(41vw, 36.25rem); height: auto; }
+/* O retrato ocupa a lateral inteira da abertura, com o fundo original. */
+.hero > .container > img { position: absolute; top: 0; right: 0; width: 40%; height: 100%; object-fit: cover; object-position: 50% 30%; }
 
 .etapas {
   position: relative;
@@ -50,7 +51,7 @@
 
 @media (max-width: 48rem) {
   .hero-copy { padding-block: 0.75rem 0; }
-  .hero > .container > img { position: static; display: block; width: min(100%, 22rem); aspect-ratio: 1000 / 1010; margin: 1.5rem auto -4.375rem; object-fit: cover; object-position: bottom; }
+  .hero > .container > img { position: static; display: block; width: 100vw; max-width: none; height: auto; aspect-ratio: 1; margin: 1.5rem calc(50% - 50vw) -4.375rem; object-position: 50% 45%; }
   .etapas { grid-template-columns: minmax(0, 1fr); gap: 0.625rem; margin-top: 0; padding-bottom: 1.25rem; }
   .etapas li { padding: 0.875rem 1rem 0.875rem 3rem; }
   .etapas li::before { margin: 0.4375rem 0 0 -2rem; }

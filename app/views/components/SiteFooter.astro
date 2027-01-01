@@ -2,13 +2,21 @@
 import Logo from './Logo.astro';
 import { labsYouTubeUrl } from '../../helpers/content';
 import vendedor from '../../../config/vendedor.json';
+interface Props { /** Compra e área do cliente. */ curto?: boolean }
+const { curto = false } = Astro.props;
 ---
 
+{curto ? (
+<footer class="footer-curto">
+  <p>{vendedor.razaoSocial} · CNPJ {vendedor.cnpj}</p>
+  <p><a href={`mailto:${vendedor.email}`}>{vendedor.email}</a><a href="/termos/#compras">Termos de compra</a><a href="/privacidade/">Privacidade</a></p>
+</footer>
+) : (
 <footer class="site-footer">
   <div class="container footer-inner">
     <div class="footer-brand">
       <a class="brand" href="/" aria-label="rogpLabs, início"><Logo repetida /></a>
-      <p>Laboratório aberto da ROGPE. O processo, as fontes e as mudanças de decisão ficam públicos.</p>
+      <p>Laboratório aberto da rogpe.tech. O processo, as fontes e as mudanças de decisão ficam públicos.</p>
     </div>
     <nav class="footer-links" aria-label="Links de rodapé">
       <a href="/recursos/">Recursos</a>
@@ -27,3 +35,4 @@ import vendedor from '../../../config/vendedor.json';
     <p class="footer-legal">{vendedor.razaoSocial} · CNPJ {vendedor.cnpj} · {vendedor.endereco} · <a href={`mailto:${vendedor.email}`}>{vendedor.email}</a></p>
   </div>
 </footer>
+)}

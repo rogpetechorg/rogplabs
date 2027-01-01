@@ -1,4 +1,4 @@
-import { RULE, presaleTerms } from '../../app/models/withdrawal.mjs';
+import { RULE, withdrawalText } from '../../app/models/withdrawal.mjs';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 
@@ -43,9 +43,23 @@ function resolveInternalPath(href) {
   return join(dist, path.replace(/^\//, ''), 'index.html');
 }
 
+function verifyPublicBrand(file, text) {
+  const spelling = text.match(/\bROGPE\b|\bROGP(?:\s|&nbsp;)/);
+  if (spelling) throw new Error(`${file.slice(dist.length + 1)}: grafia pública em maiúsculas (${spelling[0].trim()}).`);
+}
+
 const htmlFiles = walk(dist).filter((file) => file.endsWith('.html'));
 for (const file of htmlFiles) {
   const html = readFileSync(file, 'utf8');
+  const publicText = html
+    .replace(/<!--[\s\S]*?-->|<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
+    .replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (_, attrs, body) =>
+      attrs.includes('type="application/ld+json"') ? `\n${body}\n` : '')
+    .replace(/<\/?[a-z][^>]*>/gi, (tag) => {
+      const labels = [...tag.matchAll(/\s(?:aria-label|alt|title|placeholder|content)="([^"]*)"/g)];
+      return ` ${labels.map(([, value]) => value).join('\n')} `;
+    });
+  verifyPublicBrand(file, publicText);
   for (const marker of ['<title>', 'name="description"', 'rel="canonical"', 'href="/favicon.svg"']) {
     if (!html.includes(marker)) throw new Error(`${file.replace(`${dist}/`, '')}: metadado ausente (${marker}).`);
   }
@@ -62,6 +76,12 @@ for (const file of htmlFiles) {
   }
 }
 
+const llms = join(dist, 'llms.txt');
+const manifest = join(dist, 'manifest.json');
+const { name, short_name, description } = JSON.parse(readFileSync(manifest, 'utf8'));
+verifyPublicBrand(llms, readFileSync(llms, 'utf8'));
+verifyPublicBrand(manifest, [name, short_name, description].join('\n'));
+
 // Quem vende: razão social, CNPJ, endereço e e-mail aparecem nos termos, na privacidade e no rodapé de todas as páginas.
 const vendedor = JSON.parse(readFileSync('config/vendedor.json', 'utf8'));
 for (const [arquivo, vezes] of [['index.html', 1], ['termos/index.html', 2], ['privacidade/index.html', 2]]) {
@@ -70,9 +90,9 @@ for (const [arquivo, vezes] of [['index.html', 1], ['termos/index.html', 2], ['p
 }
 
 // O prazo de desistência dos termos é o de config/desistencia.json.
-const termos = readFileSync(join(dist, 'termos/index.html'), 'utf8'), prevenda = presaleTerms();
-if (!termos.includes(`até ${RULE.dias} dias depois do pagamento`)) throw new Error('termos: prazo geral de desistência diferente da configuração.');
-if (prevenda ? !termos.includes(prevenda) : termos.includes('Na pré-venda, você pode desistir')) throw new Error('termos: prazo da pré-venda diferente da configuração.');
+const termos = readFileSync(join(dist, 'termos/index.html'), 'utf8');
+if (!termos.includes(withdrawalText())) throw new Error('termos: prazo geral de desistência diferente da configuração.');
+if (!termos.includes(withdrawalText({ dias: RULE.turma.dias, inicio: 'turma' }))) throw new Error('termos: prazo dos cursos com turma diferente da configuração.');
 
 // As duas páginas iniciais. A segunda é servida em / para parte das visitas; por isso o endereço canônico é a raiz.
 for (const [arquivo, v, proprios] of [['index.html', '1', ['data-etapas']], ['inicio/2/index.html', '2', ['data-course-tabs']]]) {

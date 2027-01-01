@@ -228,6 +228,7 @@ test('reembolso total avisa o comprador uma única vez, com recurso, valor e ped
   await refund.lab.app.retry();
   assert.equal(refund.sent.length, 1);
   const [message] = refund.sent;
+  assert.equal(message.content_type, 'html'); // aviso sem link de acesso
   assert.deepEqual([message.subscriber_email, message.template_id, message.from_email, message.headers], [buyer.email, 9, 'rogpLabs <loja@example.com>', [{ 'Reply-To': 'contato@example.com' }]]);
   assert.deepEqual({ ...message.data, valor: message.data.valor.replace(/\s/g, ' ') }, { titulo: 'Kit de teste', valor: 'R$ 39,00', pedido: refund.id });
   const order = await refund.order(); assert.deepEqual([order.estado, order.refundMail], ['estornado', 'enviado']);
@@ -327,6 +328,46 @@ test('PUT fixa a conta já persistida e uma resposta incompatível bloqueia o re
   assert.equal(puts.length, cases.length);
   assert.deepEqual(charges, []);
   assert.deepEqual(await lab.app.storage.all('grants'), []);
+});
+
+test('documento recusado pelo Pay: erro no campo, nada preso em revisão, e outra tentativa vende', async t => {
+  let recusa = null, orderId;
+  const puts = [], emissoes = [];
+  const lab = await setup({
+    env: { ...payEnv, PAYMENTS_ENABLED: 'true' },
+    async handle(url, init) {
+      if (!url.startsWith(`${payOrigin}/`)) return null;
+      if (url.endsWith('/v1/account')) return accountReply();
+      const customer_ref = url.split('/').at(-1);
+      if (init.method === 'PUT') {
+        puts.push(JSON.parse(init.body));
+        return recusa ? Response.json({ code: recusa }, { status: 422 }) : Response.json({ customer_ref, account_ref: 'lab', status: 'linked' });
+      }
+      emissoes.push(init.method);
+      return Response.json({ charge_id: 'chg_documento', order_id: orderId, amount_cents: 3900, currency: 'BRL', account_ref: 'lab', status: 'pending', sequence: 0,
+        pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: '2099-01-01T00:00:00Z' } }, { status: 201 });
+    },
+  });
+  t.after(lab.close);
+  const comprar = (cpfCnpj, headers) => post(lab.base, '/api/pedidos', { ...buyer, cpfCnpj }, headers);
+  const chaves = () => { orderId = randomUUID(); return { 'x-idempotency-key': orderId, 'x-pedido-segredo': randomBytes(32).toString('hex') }; };
+
+  for (recusa of ['provider_rejected', 'invalid_request']) {
+    const headers = chaves(), antes = puts.length;
+    for (let vez = 0; vez < 2; vez++) {
+      const response = await comprar('12.ABC.345/01DE-35', headers), corpo = await response.json();
+      assert.equal(response.status, 422, recusa); assert.equal(corpo.error, 'documento_recusado'); assert.ok(corpo.campos.cpfCnpj);
+    }
+    assert.equal(puts.length, antes + 1, 'a mesma compra não pergunta de novo');
+    assert.equal(puts.at(-1).tax_id, '12ABC34501DE35');
+    const order = await lab.app.storage.get('orders', orderId);
+    assert.deepEqual([order.estado, order.paymentIssue, order.paymentReview, order.chargeAttempted], ['falhou', 'documento_recusado', undefined, undefined]);
+  }
+  assert.deepEqual(emissoes, []);
+  recusa = null;
+  const response = await comprar(buyer.cpfCnpj, chaves());
+  assert.equal(response.status, 201); assert.equal((await response.json()).pix.copiaECola, '000201PIX');
+  assert.equal(emissoes.length, 1);
 });
 
 test('vínculo de cliente anterior sem conta comprovada fica em revisão antes de cobrar', async t => {
@@ -604,11 +645,11 @@ test('em produção a compra fica fechada com VENDA_PARA vazio ou desconhecido, 
 
 const umAno = () => new Date(Date.now() + 365 * 86400000).toISOString();
 
-async function pixEmitido(t) {
+async function pixEmitido(t, { semQr = false } = {}) {
   const id = randomUUID(), secret = randomBytes(32).toString('hex');
   const headers = { 'x-idempotency-key': id, 'x-pedido-segredo': secret };
   const charge = { charge_id: 'chg_vencimento', order_id: id, amount_cents: 3900, currency: 'BRL', account_ref: 'lab', status: 'pending', sequence: 0,
-    pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: umAno() } };
+    checkout_url: 'https://sandbox.asaas.com/i/chg_vencimento', ...(!semQr && { pix: { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: umAno() } }) };
   let due;
   const lab = await setup({
     env: { ...payEnv, PAYMENTS_ENABLED: 'true' },
@@ -648,6 +689,37 @@ test('o comprador recebe o vencimento do pedido, e não a validade do QR Code', 
   }
 });
 
+test('Pix pendente sem QR Code: o pedido fica guardado, sem página do Asaas, e o código chega na mesma cobrança', async t => {
+  const pix = await pixEmitido(t, { semQr: true });
+  assert.deepEqual([pix.created.estado, pix.created.metodo, pix.created.pix, pix.created.invoiceUrl], ['aguardando', 'pix', undefined, undefined]);
+  assert.equal((await pix.show()).pix, undefined);
+  pix.charge.pix = { payload: '000201PIX', encoded_image: 'iVBORw==', expires_at: umAno() };
+  await pix.lab.app.storage.save('orders', { ...await pix.order(), checkedAt: undefined });
+  const pronto = await pix.show();
+  assert.deepEqual([pronto.pedido, pronto.pix.copiaECola, pronto.invoiceUrl], [pix.id, '000201PIX', undefined]);
+  assert.equal((await pix.lab.app.storage.all('orders')).length, 1);
+});
+
+test('só o cancelamento sem pagamento diz que nada foi cobrado', async t => {
+  const consultar = async (pix, mudanca) => {
+    Object.assign(pix.charge, { pix: undefined }, mudanca);
+    await pix.lab.app.storage.save('orders', { ...await pix.order(), checkedAt: undefined });
+    const { estado, semPagamento } = await pix.show(); return [estado, semPagamento];
+  };
+  const novo = await pixEmitido(t);
+  assert.equal(novo.created.semPagamento, undefined);
+  assert.deepEqual(await consultar(novo, { status: 'overdue', sequence: 1 }), ['vencido', undefined]);
+  assert.deepEqual(await consultar(novo, { status: 'canceled', sequence: 2 }), ['cancelado', true]);
+  const pago = await pixEmitido(t);
+  await pago.pay();
+  assert.deepEqual(await consultar(pago, { status: 'canceled', sequence: 2 }), ['cancelado', undefined]);
+  for (const [status, estado] of [['disputed', 'em_revisao'], ['refunded', 'estornado']]) {
+    const outro = await pixEmitido(t);
+    await outro.pay();
+    assert.deepEqual(await consultar(outro, { status, sequence: 2, ...(status === 'refunded' && { refunded_amount_cents: 3900 }) }), [estado, undefined]);
+  }
+});
+
 test('o pedido guarda a regra de desistência da compra, e a administração vê o último dia depois do pagamento', async t => {
   const pix = await pixEmitido(t);
   const row = async () => (await (await pix.lab.admin('GET', '/pedidos')).json()).pedidos[0];
@@ -656,8 +728,13 @@ test('o pedido guarda a regra de desistência da compra, e a administração vê
   assert.equal(await pix.pay(), 204);
   const { paidAt, desistenciaAte } = await row();
   assert.equal(desistenciaAte, withdrawalDeadline({ paidAt }));
+  assert.equal(pix.created.desistenciaAte, undefined);
+  assert.equal((await pix.show()).desistenciaAte, desistenciaAte);
   // A entrega do e-mail também grava no pedido: espera ela terminar para não perder a mudança abaixo.
   for (let i = 0; i < 200 && (await pix.order()).mailDelivery !== 'enviado'; i++) await new Promise(r => setTimeout(r, 20));
+  // O e-mail da compra traz o último dia e a regra; o link pedido depois, na tela de entrada, não.
+  const fim = new Date(`${desistenciaAte}T12:00:00-03:00`).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'long' });
+  assert.equal(pix.lab.asaas.mails.at(-1).data.desistencia, `Último dia para desistir: ${fim}. Dá para desistir em até 7 dias depois do pagamento. Devolvemos o valor inteiro.`);
   await pix.lab.app.storage.save('orders', { ...await pix.order(), desistencia: { dias: 30, contaDe: 'inicio', inicio: '2099-01-11' } });
   assert.equal((await row()).desistenciaAte, '2099-02-10');
 });
