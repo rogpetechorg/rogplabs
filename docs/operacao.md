@@ -5,7 +5,7 @@ Configuração, integrações e publicação. Todas as variáveis são lidas em 
 
 ## Colocar a loja no ar (passo a passo)
 
-Rode do seu computador ou de um agente, com `DOKPLOY_TOKEN` no ambiente. Comece por `--app homologacao`.
+Rode na VPS Linux ou de um agente, com `DOKPLOY_TOKEN` no ambiente (carregado do cofre da VPS Linux). Comece por `--app homologacao`.
 
 1. **Segredos e administradores.** Gera `ACCESS_SECRET` e `ADMIN_TOKEN` se faltarem e define quem entra em `/admin/`:
    `pnpm labs app configurar --app homologacao --admins "voce@exemplo.com:admin"`
@@ -296,6 +296,8 @@ feitos depois dela. Restaure só se os dados estiverem corrompidos, com a loja p
 - [ ] Backup do volume `DATA_DIR` configurado no Dokploy.
 
 ## Publicação
+
+Os comandos de publicação usam `DOKPLOY_TOKEN` no ambiente, carregado do cofre da VPS Linux.
 
 ```bash
 pnpm labs app publicar --app homologacao   # constrói develop em https://labs.stage.rogpe.tech; rode depois de cada merge
