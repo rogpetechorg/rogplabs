@@ -33,7 +33,7 @@ test('sem turma: 7 dias depois do pagamento. Sem pagamento não há prazo, e o p
 test('dá para pedir até o fim do último dia, e não no dia seguinte', () => {
   for (const [pago, fim] of [['2027-01-05T15:00:00Z', '2027-02-10'], ['2027-01-11T15:00:00Z', '2027-02-10'], ['2027-01-20T15:00:00Z', '2027-02-19']]) {
     const pedido = { estado: 'pago', valor: 9990, paidAt: pago, desistencia: withdrawalFor(curso, Date.parse(pago)) }, vira = Date.parse(`${fim}T03:00:00Z`) + 86400000;
-    assert.equal(canWithdraw(pedido, vira - 1000), true, pago); assert.equal(canWithdraw(pedido, vira), false, pago);
+    assert.equal(canWithdraw(pedido, curso, vira - 1000), true, pago); assert.equal(canWithdraw(pedido, curso, vira), false, pago);
   }
 });
 
@@ -53,4 +53,16 @@ test('o pedido guarda a regra num formato que a versão anterior entende', () =>
   assert.deepEqual(withdrawalFor(curso, Date.parse('2027-01-10T15:00:00Z')), { dias: 30, contaDe: 'inicio', inicio: '2027-01-11' });
   assert.deepEqual(withdrawalFor(curso, Date.parse('2027-01-11T15:00:00Z')), { dias: 30, contaDe: 'pagamento', inicio: '2027-01-11' });
   assert.deepEqual(withdrawalFor({}), { dias: 7, contaDe: 'pagamento' });
+});
+
+test('turma adiada aumenta o prazo; antecipada, sem data ou produto apagado não diminuem', () => {
+  const em = inicio => ({ prevenda: inicio && { inicio } });
+  const compra = pago => ({ estado: 'pago', valor: 9990, paidAt: pago, desistencia: withdrawalFor(curso, Date.parse(pago)) });
+  const antes = compra('2027-01-05T15:00:00Z'), depois = compra('2027-01-20T15:00:00Z');
+  for (const [produto, doAntes, doDepois] of [[em('2027-03-10'), '2027-04-09', '2027-04-09'], [em('2027-01-15'), '2027-02-14', '2027-02-19'], [curso, '2027-02-10', '2027-02-19'], [em('2027-01-02'), '2027-02-10', '2027-02-19'], [em(''), '2027-02-10', '2027-02-19'], [em(null), '2027-02-10', '2027-02-19'], [null, '2027-02-10', '2027-02-19'], [undefined, '2027-02-10', '2027-02-19']]) {
+    assert.deepEqual([withdrawalDeadline(antes, produto), withdrawalDeadline(depois, produto)], [doAntes, doDepois], JSON.stringify(produto));
+  }
+  assert.equal(canWithdraw(antes, em('2027-03-10'), Date.parse('2027-04-09T15:00:00Z')), true); assert.equal(canWithdraw(antes, curso, Date.parse('2027-04-09T15:00:00Z')), false);
+  // Compra sem turma guarda 7 dias, mesmo que o produto ganhe uma data depois.
+  assert.equal(withdrawalDeadline({ paidAt: '2027-01-05T15:00:00Z', desistencia: withdrawalFor({}) }, em('2027-03-10')), '2027-01-12');
 });

@@ -250,7 +250,11 @@ Pela API, com chave: `GET /api/admin/versoes` e `PUT /api/admin/versoes` com `{ 
 Nos dois casos a devolução é do valor inteiro. Rodolfo decidiu a primeira linha em 28/12/2026 e a segunda em 01/01/2027. Vale o dia do pagamento em
 Brasília, não o dia em que o pedido foi criado. A frase da regra é uma só, `withdrawalText` em `app/models/withdrawal.mjs`, usada na página
 do curso, na compra, na área do cliente, nos termos, no e-mail da compra e no aviso à equipe. Não apague a data de início depois que a turma
-começar: sem ela, a compra cai no prazo geral.
+começar: sem ela, a compra nova cai no prazo geral.
+
+**Turma adiada.** O pedido guarda a data de início do dia da compra. O prazo usa a mais tarde entre ela e a data atual do produto: adiar a
+turma aumenta o prazo de quem já comprou, antecipar ou apagar a data não diminui. O pedido não é regravado. Se a turma for adiada e depois
+antecipada ou ficar sem data, o prazo maior que apareceu nesse meio-tempo também recua, nunca abaixo do que valia na compra.
 
 Cada pedido guarda a regra do dia da compra, então a mudança não altera compras antigas. `/admin/` e `pnpm labs pedidos listar` mostram o
 último dia para desistir. O reembolso continua manual: a loja não recusa nem faz estorno sozinha.
