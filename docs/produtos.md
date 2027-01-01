@@ -35,6 +35,7 @@ o exemplo completo está em `db/seeds/produtos.json`.
 | `conteudo.aulas[].video` | ID do vídeo **não listado** no YouTube |
 | `conteudo.arquivos[].arquivo` | Nome de um arquivo enviado para o produto |
 | `prevenda.inicio` | Opcional. Produto vendido antes do conteúdo existir; a data `AAAA-MM-DD` aparece na página e na área do cliente |
+| `confirmarAdiamento` | Só no envio, não fica no produto. Repete a data de `prevenda.inicio` para adiar uma turma que já começou e tem compra paga ([regra](operacao.md#prazo-de-desistência)) |
 | `teste` | Opcional. `true` cria o produto de teste da equipe ([abaixo](#produto-de-teste-da-equipe)). Não muda depois de criado |
 | `estado` | `rascunho` → `publicado` → `arquivado`. Muda só pelas ações publicar, despublicar e arquivar |
 

@@ -5,12 +5,13 @@ import { join, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { SLUG } from '../../lib/store.mjs';
 import { HttpError } from '../../lib/http/respond.mjs';
+import { dayOf } from './withdrawal.mjs';
 
 export const TYPES = { aula: 'Aula', curso: 'Curso', kit: 'Kit de prompts', pack: 'Pack de skills', arquitetura: 'Arquitetura' };
 export const STATES = ['rascunho', 'publicado', 'arquivado'];
 export const FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
-const FIELDS = ['id', 'tipo', 'titulo', 'resumo', 'descricao', 'preco', 'estado', 'ordem', 'radar', 'entregaveis', 'conteudo', 'prevenda', 'teste'];
+const FIELDS = ['id', 'tipo', 'titulo', 'resumo', 'descricao', 'preco', 'estado', 'ordem', 'radar', 'entregaveis', 'conteudo', 'prevenda', 'teste', 'confirmarAdiamento'];
 // Teto do produto de teste da equipe (`teste: true`), em centavos. Ele também não pode ser gratuito.
 const TEST_MAX = 1000;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -22,7 +23,7 @@ const list = (value, max, each) => Array.isArray(value) ? value.slice(0, max).ma
 export function validate(input) {
   const errors = {};
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { errors: { produto: 'Envie um objeto JSON' } };
-  for (const key of Object.keys(input)) if (!FIELDS.includes(key) && !['versao', 'criadoEm', 'atualizadoEm', 'publicadoEm'].includes(key)) errors[key] = 'Campo desconhecido';
+  for (const key of Object.keys(input)) if (!FIELDS.includes(key) && !['versao', 'criadoEm', 'atualizadoEm', 'publicadoEm', 'ultimoInicio'].includes(key)) errors[key] = 'Campo desconhecido';
   const product = {
     id: str(input.id, 80),
     tipo: input.tipo,
@@ -53,6 +54,11 @@ export function validate(input) {
   if (!STATES.includes(product.estado)) errors.estado = `Use um de: ${STATES.join(', ')}`;
   if (!Number.isSafeInteger(product.ordem)) errors.ordem = 'Número inteiro (menor aparece antes)';
   if (product.prevenda?.inicio && (!DATE.test(product.prevenda.inicio) || Number.isNaN(Date.parse(product.prevenda.inicio)))) errors['prevenda.inicio'] = 'Data no formato AAAA-MM-DD';
+  // Vale só para este envio e só para a data escrita nele. Não fica no produto.
+  if (input.confirmarAdiamento !== undefined) {
+    if (!product.prevenda?.inicio || input.confirmarAdiamento !== product.prevenda.inicio) errors.confirmarAdiamento = 'Repita a data de prevenda.inicio, no formato AAAA-MM-DD';
+    else product.confirmarAdiamento = input.confirmarAdiamento;
+  }
   if (product.radar.some(slug => !SLUG.test(slug))) errors.radar = 'Lista de slugs do radar, como "coding-com-gates"';
   product.conteudo.aulas.forEach((a, i) => { if (!a.titulo || !YOUTUBE_ID.test(a.video)) errors[`conteudo.aulas[${i}]`] = 'Cada aula precisa de titulo e video (ID de 11 caracteres do YouTube, não listado)'; });
   product.conteudo.prompts.forEach((p, i) => { if (!p.titulo || !p.texto) errors[`conteudo.prompts[${i}]`] = 'Cada prompt precisa de titulo e texto'; });
@@ -79,8 +85,25 @@ export function createProducts({ store, locked, dataDir, showDrafts }) {
     try { return await readdir(join(filesRoot, id)); } catch { return []; }
   }
 
+  // Turma que já começou e tem compra paga: levar o início para mais tarde, ou recolocar uma data apagada, daria a quem já fez o curso
+  // um prazo novo para pedir o dinheiro de volta. Turma nova é produto novo. O adiamento de verdade passa com `confirmarAdiamento`.
+  // Devolve { de, para } quando a mudança passou pela confirmação.
+  async function checkPostponement(current, inicio, confirmed) {
+    const atual = current?.prevenda?.inicio;
+    if (!current || !inicio || (atual && inicio <= atual)) return null;
+    const paidStarts = [];
+    for await (const order of store.records('orders')) {
+      if (order.produto === current.id && order.valor > 0 && order.paidAt && order.estado !== 'estornado') paidStarts.push(order.desistencia?.inicio);
+    }
+    // Data apagada antes de `ultimoInicio` existir: vale a turma mais antiga entre as compras pagas.
+    const de = atual || current.ultimoInicio || paidStarts.filter(Boolean).sort()[0];
+    if (!paidStarts.length || !de || de > dayOf(Date.now())) return null;
+    if (confirmed === inicio) return { de, para: inicio };
+    throw new HttpError(422, 'produto_invalido', { campos: { 'prevenda.inicio': `A turma de ${de} já começou e tem compra paga. Turma nova é produto novo: cadastre com outro id. Se esta mesma turma foi adiada, envie também "confirmarAdiamento": "${inicio}" no produto. Quem já pagou ganha prazo novo para desistir, e a confirmação fica na auditoria` } });
+  }
+
   // Confere a entrada contra o que está gravado e monta o registro, sem gravar. Chamar com o produto travado.
-  async function prepare(product, { keepState, expectedVersion }) {
+  async function prepare({ confirmarAdiamento, ...product }, { keepState, expectedVersion }) {
     const current = (await load()).get(product.id);
     if (keepState && current) product.estado = current.estado;
     if (expectedVersion !== undefined && (current?.versao ?? 0) !== expectedVersion) throw new HttpError(409, 'versao_desatualizada', { versaoAtual: current?.versao ?? 0 });
@@ -88,10 +111,13 @@ export function createProducts({ store, locked, dataDir, showDrafts }) {
     if (!current && product.estado !== 'rascunho') throw new HttpError(422, 'produto_invalido', { campos: { estado: 'Produto novo entra como rascunho. Publique depois de enviar o conteúdo' } });
     // Quem pagou o valor de teste guarda o acesso por id: o mesmo id nunca pode virar produto de verdade, nem o contrário.
     if (current && Boolean(current.teste) !== Boolean(product.teste)) throw new HttpError(422, 'produto_invalido', { campos: { teste: 'Não muda depois de criado. Use outro id' } });
+    const adiamento = await checkPostponement(current, product.prevenda?.inicio, confirmarAdiamento);
     const now = new Date().toISOString();
-    const record = { ...product, versao: (current?.versao ?? 0) + 1, criadoEm: current?.criadoEm ?? now, atualizadoEm: now, ...(current?.publicadoEm ? { publicadoEm: current.publicadoEm } : {}) };
+    // Sem data, guarda a última que valeu: é por ela que se sabe se a turma já tinha começado.
+    const ultimoInicio = product.prevenda?.inicio ? undefined : current?.prevenda?.inicio || current?.ultimoInicio;
+    const record = { ...product, ...(ultimoInicio && { ultimoInicio }), versao: (current?.versao ?? 0) + 1, criadoEm: current?.criadoEm ?? now, atualizadoEm: now, ...(current?.publicadoEm ? { publicadoEm: current.publicadoEm } : {}) };
     if (record.estado === 'publicado') await api.assertPublishable(record);
-    return { record, current };
+    return { record, current, adiamento };
   }
   // Trava vários produtos, sempre na mesma ordem, para duas importações não esperarem uma pela outra.
   const lockAll = ([id, ...rest], task) => id === undefined ? task() : locked(`product:${id}`, () => lockAll(rest, task));
@@ -113,9 +139,9 @@ export function createProducts({ store, locked, dataDir, showDrafts }) {
       const { product, errors } = validate(input);
       if (errors) throw new HttpError(422, 'produto_invalido', { campos: errors });
       return locked(`product:${product.id}`, async () => {
-        const { record, current } = await prepare(product, { keepState, expectedVersion });
+        const { record, current, adiamento } = await prepare(product, { keepState, expectedVersion });
         await store.save('products', record); (await load()).set(record.id, record);
-        return { product: record, created: !current };
+        return { product: record, created: !current, adiamento };
       });
     },
 
@@ -152,7 +178,7 @@ export function createProducts({ store, locked, dataDir, showDrafts }) {
           const map = await load();
           for (const { record } of plan) map.set(record.id, record);
         }
-        return plan.map(({ record, current }) => ({ product: record, created: !current }));
+        return plan.map(({ record, current, adiamento }) => ({ product: record, created: !current, adiamento }));
       });
     },
 

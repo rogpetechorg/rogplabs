@@ -1,6 +1,7 @@
 // Página inicial em duas versões, administração e compra repetida, no navegador e com o build de dist/.
 // Uso: igual ao de test/system/loja.mjs (pnpm test:e2e roda os dois).
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
@@ -108,6 +109,23 @@ it('administração: quadro das versões, ações de produto e chave avisam e at
   await page.getByRole('button', { name: 'Chaves de API' }).click(); await page.locator('[data-chave-form] [name=nome]').fill('agente'); await page.getByRole('button', { name: 'Criar chave' }).click(); await says('Chave criada');
   await page.locator('[data-chaves] tr', { hasText: 'agente' }).getByRole('button', { name: 'Revogar' }).click(); await says('Chave revogada: agente');
   assert.match(await page.locator('[data-chaves] tr', { hasText: 'agente' }).textContent(), /revogada/); assert.equal(await status.evaluate(el => el.classList.contains('erro')), false);
+  assert.deepEqual(lab.errors, []);
+});
+
+it('painel: a segunda turma é recusada com a saída escrita na tela, e o adiamento confirmado aparece na auditoria', async t => {
+  const lab = await abrir(t), dia = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10), id = 'curso-turma', de = dia(-4), para = dia(7);
+  assert.equal((await lab.admin('PUT', `/produtos/${id}`, { id, tipo: 'curso', titulo: 'Curso com turma', resumo: 'Curso com turma para o teste', preco: 9990, prevenda: { inicio: de } })).status, 201);
+  await lab.app.storage.create('orders', { id: randomUUID(), estado: 'pago', valor: 9990, produto: id, email: 'cliente@example.com', createdAt: new Date().toISOString(), paidAt: new Date().toISOString(), desistencia: { dias: 30, inicio: de } });
+  const { page } = await lab.visitante(); await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${lab.origin}/admin/`); await page.locator('#adm-email').fill('chefe@example.com'); await page.getByRole('button', { name: 'Enviar link' }).click();
+  await espera(() => lab.asaas.mails.length, 'link de administração'); await page.goto(lab.asaas.mails[0].data.link);
+  const says = text => page.waitForFunction(expected => document.querySelector('[data-status]').textContent.includes(expected), text);
+  await page.getByRole('button', { name: 'Produtos', exact: true }).click(); await page.locator('[data-produtos] tr', { hasText: id }).getByRole('button', { name: 'Editar' }).click(); await says(`Editando ${id}`);
+  const editor = page.locator('[data-editor]'), salvar = async extra => { await editor.fill(JSON.stringify({ ...JSON.parse(await editor.inputValue()), ...extra }, null, 2)); await page.getByRole('button', { name: 'Salvar produto' }).click(); };
+  await salvar({ prevenda: { inicio: para } }); await says('Turma nova é produto novo'); await says(`"confirmarAdiamento": "${para}"`);
+  if (process.env.ARTIFACT_DIR) await page.screenshot({ path: join(process.env.ARTIFACT_DIR, 'admin-segunda-turma-390.png') });
+  await salvar({ confirmarAdiamento: para }); await says(`Salvo: ${id}, versão 2`);
+  await page.getByRole('button', { name: 'Auditoria' }).click(); await page.locator('[data-auditoria] tr', { hasText: 'produto.adiar_turma' }).waitFor();
   assert.deepEqual(lab.errors, []);
 });
 

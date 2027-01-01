@@ -19,7 +19,8 @@ export default ({ products, store, audit }) => {
     async upsert({ req, params, actor, json }) {
       const input = await readJson(req, 1024 * 1024);
       if (input?.id && input.id !== params.id) throw new HttpError(422, 'produto_invalido', { campos: { id: 'O id do corpo difere do id da URL' } });
-      const { product, created } = await products.save({ ...input, id: params.id }, { expectedVersion: version(req) });
+      const { product, created, adiamento } = await products.save({ ...input, id: params.id }, { expectedVersion: version(req) });
+      if (adiamento) await audit.log(actor, 'produto.adiar_turma', product.id, adiamento);
       await audit.log(actor, created ? 'produto.criar' : 'produto.editar', product.id, { versao: product.versao });
       return json(created ? 201 : 200, product);
     },
@@ -34,7 +35,8 @@ export default ({ products, store, audit }) => {
       if (Object.keys(states).length) throw new HttpError(422, 'importacao_invalida', { produtos: states });
       const simulate = input?.simular === true;
       const saved = await products.saveAll(items, { simulate });
-      if (simulate) return json(200, { simulado: true, plano: saved.map(({ product, created }) => ({ id: product.id, acao: created ? 'criar' : 'atualizar' })) });
+      if (simulate) return json(200, { simulado: true, plano: saved.map(({ product, created, adiamento }) => ({ id: product.id, acao: created ? 'criar' : 'atualizar', ...(adiamento && { adiamento }) })) });
+      for (const { product, adiamento } of saved) if (adiamento) await audit.log(actor, 'produto.adiar_turma', product.id, adiamento);
       await audit.log(actor, 'produto.importar', saved.map(({ product }) => product.id).join(','), { total: saved.length });
       return json(200, { importados: saved.map(({ product, created }) => ({ id: product.id, acao: created ? 'criado' : 'atualizado', versao: product.versao, estado: product.estado })) });
     },
